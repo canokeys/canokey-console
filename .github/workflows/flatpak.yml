@@ -1,8 +1,16 @@
-name: Test Flatpak bundles
+name: Build and Publish Flatpak
 
 on:
   push:
-    branches: [codex/flatpak-ci-check]
+    branches: [develop]
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - '.github/workflows/flatpak.yml'
+      - 'linux/**'
+  release:
+    types: [published]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -82,3 +90,23 @@ jobs:
           name: canokey-console-flatpak-${{ matrix.arch }}
           path: build/flatpak/*.flatpak
           if-no-files-found: error
+
+  publish:
+    name: Upload bundles to GitHub Release
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: canokey-console-flatpak-*
+          path: bundles
+          merge-multiple: true
+      - name: Upload release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$RELEASE_TAG" bundles/*.flatpak --clobber
