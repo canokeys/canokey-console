@@ -1,0 +1,34 @@
+app-id: org.canokeys.console
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.llvm20
+command: canokey-console
+default-branch: stable
+
+build-options:
+  no-debuginfo: true
+
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pcsc
+  - --device=dri
+
+modules:
+  - name: pcsc-lite
+    buildsystem: simple
+    # Build the client libraries only. This version negotiates with older host daemons.
+    build-commands:
+      - meson setup build -Dlibsystemd=false -Dlibudev=false -Dpolkit=false -Dusb=false -Dserial=false
+      - ninja -C build libpcsclite.so.1 libpcsclite_real.so.1
+      - install -Dm644 build/libpcsclite.so.1 build/libpcsclite_real.so.1 -t /app/lib
+      - install -Dm644 COPYING /app/share/licenses/pcsc-lite/COPYING
+    sources:
+      - type: archive
+        url: https://pcsclite.apdu.fr/files/pcsc-lite-2.5.4.tar.xz
+        sha256: 23b1c644ab4f13269d3a9ff26734f473f622deff6ed60492171a9a25f603f078
+
+  - canokey-console.yml

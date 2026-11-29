@@ -1,0 +1,18 @@
+name: canokey-console
+buildsystem: simple
+build-commands:
+  - bash install-bundle.sh bundle . icon-256.png LICENSE
+sources:
+  - type: dir
+    path: bundle
+    dest: bundle
+  - type: file
+    path: install-bundle.sh
+  - type: file
+    path: org.canokeys.console.desktop
+  - type: file
+    path: org.canokeys.console.metainfo.xml
+  - type: file
+    path: icon-256.png
+  - type: file
+    path: LICENSE
