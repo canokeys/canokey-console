@@ -79,7 +79,7 @@ jobs:
             os: macos-latest
             pre-build-script: ""
             build-args: ""
-            artifact-path: build/macos/Build/Products/Release/*.app
+            artifact-path: build/macos/canokey-console-*-macos.zip
           - target: ios
             job-name: ios-release
             artifact-name: canokey-console-ios-release
@@ -143,6 +143,14 @@ jobs:
         flutter build ${{ matrix.target }} --release ${{ matrix.build-args }} --verbose \
           --dart-define=BUILD_COMMIT="${{ github.event.pull_request.head.sha || github.sha }}" \
           --dart-define=BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+    - name: Archive macOS app
+      if: matrix.target == 'macos'
+      run: |
+        version="$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)"
+        ditto -c -k --sequesterRsrc --keepParent \
+          build/macos/Build/Products/Release/*.app \
+          "build/macos/canokey-console-${version}-macos.zip"
 
     # upload build artifacts
     - uses: actions/upload-artifact@v7

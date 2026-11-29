@@ -4,6 +4,8 @@ CanoKey Console manages your CanoKey over USB or NFC. Use it to manage OATH one-
 
 ## Install
 
+[CanoKey Console 1.3.6](https://github.com/canokeys/canokey-console/releases/tag/v1.3.6) is available as a GitHub prerelease for desktop testing. It includes Windows and macOS archives and Linux Snap, Flatpak, and AppImage packages.
+
 | Platform | Where to get Console |
 | --- | --- |
 | Web | [CanoKey Console Web](https://console.canokeys.org) in Chrome or another browser with WebUSB |

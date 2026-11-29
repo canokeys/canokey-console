@@ -106,7 +106,7 @@ jobs:
 
       - name: Pack Linux Snap
         id: snap
-        if: ${{ !cancelled() && steps.bundle.outcome == 'success' && github.event_name != 'release' && !contains(github.event.head_commit.message, 'ci skip') }}
+        if: ${{ !cancelled() && steps.bundle.outcome == 'success' && !contains(github.event.head_commit.message, 'ci skip') }}
         env:
           SNAP_ARCH: ${{ matrix.snap_arch }}
         run: |
@@ -147,4 +147,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$RELEASE_TAG" bundles/*.flatpak bundles/*.AppImage --clobber
+        run: gh release upload "$RELEASE_TAG" bundles/*.snap bundles/*.flatpak bundles/*.AppImage --clobber
