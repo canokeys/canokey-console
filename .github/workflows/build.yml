@@ -68,6 +68,7 @@ jobs:
             artifact-path: build/app/outputs/flutter-apk/app-release.apk
           - target: linux
             arch: amd64
+            flutter-arch: x64
             job-name: linux-amd64-release
             artifact-name: canokey-console-linux-amd64-release
             os: ubuntu-24.04
@@ -80,6 +81,7 @@ jobs:
             artifact-path: build/linux/*.snap
           - target: linux
             arch: arm64
+            flutter-arch: arm64
             job-name: linux-arm64-release
             artifact-name: canokey-console-linux-arm64-release
             os: ubuntu-24.04-arm
@@ -180,11 +182,25 @@ jobs:
         flutter build ${{ matrix.target }} --release ${{ matrix.build-args }} --verbose \
           --dart-define=BUILD_COMMIT="${{ github.event.pull_request.head.sha || github.sha }}" \
           --dart-define=BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-        if [ "${{ matrix.target }}" == "linux" ]; then
-          sudo sh -c 'umask 022; exec /snap/bin/snapcraft pack --destructive-mode --platform "$1"' _ "${{ matrix.arch }}"
-          sudo chown "$USER:$USER" ./*.snap
-          mv ./*.snap build/linux/
-        fi
+
+    - name: Pack Linux Snap
+      if: matrix.target == 'linux'
+      env:
+        SNAP_ARCH: ${{ matrix.arch }}
+        FLUTTER_ARCH: ${{ matrix.flutter-arch }}
+      run: |
+        snap_project="$(mktemp -d "$RUNNER_TEMP/canokey-snap.XXXXXX")"
+        bundle="build/linux/$FLUTTER_ARCH/release/bundle"
+        test -x "$bundle/canokey-console"
+        cp -a "$bundle" "$snap_project/bundle"
+        cp -a linux/packaging/snap/. "$snap_project/"
+        install -m644 assets/images/logo/logo_icon_dark.png "$snap_project/canokey-console.png"
+        (
+          cd "$snap_project"
+          sudo sh -c 'umask 022; exec /snap/bin/snapcraft pack --destructive-mode --platform "$1"' _ "$SNAP_ARCH"
+        )
+        sudo chown "$(id -u):$(id -g)" "$snap_project"/*.snap
+        mv "$snap_project"/*.snap build/linux/
 
     # upload build artifacts
     - uses: actions/upload-artifact@v7
