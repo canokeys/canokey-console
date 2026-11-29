@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+
+app_dir=${APPDIR:-$(dirname -- "$(realpath -- "$0")")}
+export LD_LIBRARY_PATH="$app_dir/usr/bin/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec "$app_dir/usr/bin/canokey-console" "$@"

@@ -11,7 +11,7 @@ CanoKey Console manages your CanoKey over USB or NFC. Use it to manage OATH one-
 | iPhone and iPad | [App Store](https://apps.apple.com/app/canokey-console/id6476454147) |
 | Windows | [GitHub Releases](https://github.com/canokeys/canokey-console/releases/latest) |
 | macOS | [Homebrew](https://github.com/canokeys/homebrew-tap) |
-| Linux | [Snap Store](https://snapcraft.io/canokey-console) |
+| Linux | [Snap Store](https://snapcraft.io/canokey-console) or [GitHub Releases](https://github.com/canokeys/canokey-console/releases) for Flatpak and AppImage |
 
 On **Windows**, extract the entire ZIP and run `canokey-console.exe`. Keep the DLLs and `data` folder alongside it.
 
@@ -28,6 +28,28 @@ sudo snap install canokey-console
 sudo snap connect canokey-console:pcscd
 snap run canokey-console
 ```
+
+For releases with Linux packages, download the `.flatpak` or `.AppImage` for
+your architecture (`x86_64` or `aarch64`). Both use the host's PC/SC service
+(`pcscd`) and CCID driver to access a CanoKey over USB.
+
+For **Flatpak**, install and run it from the download directory.
+
+```sh
+flatpak install --user ./canokey-console-*.flatpak
+flatpak run org.canokeys.console
+```
+
+The **AppImage** is built on Ubuntu 24.04 and needs GTK 3 and the host's graphics libraries,
+including `libgles2` on Ubuntu.
+USB access also needs the host's PC/SC client library.
+
+```sh
+chmod +x ./canokey-console-*.AppImage
+./canokey-console-*.AppImage
+```
+
+On systems without FUSE, launch it with `--appimage-extract-and-run`.
 
 ## Use your CanoKey
 
