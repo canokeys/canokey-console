@@ -2,12 +2,9 @@ name: Build and Publish Linux Bundles
 
 on:
   push:
-    branches: [develop]
+    branches: [main, develop]
   pull_request:
     branches: [main, develop]
-    paths:
-      - '.github/workflows/flatpak.yml'
-      - 'linux/**'
   release:
     types: [published]
   workflow_dispatch:
@@ -21,19 +18,23 @@ env:
 
 jobs:
   build:
-    name: Flatpak and AppImage (${{ matrix.arch }})
+    name: Linux packages (${{ matrix.arch }})
     strategy:
       fail-fast: false
       matrix:
         include:
           - arch: x86_64
+            snap_arch: amd64
             runner: ubuntu-24.04
             flutter_arch: x64
           - arch: aarch64
+            snap_arch: arm64
             runner: ubuntu-24.04-arm
             flutter_arch: arm64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
+    env:
+      BUNDLE_PATH: build/linux/${{ matrix.flutter_arch }}/release/bundle
     steps:
       - uses: actions/checkout@v6
         with:
@@ -72,30 +73,60 @@ jobs:
           python tool/subset_cjk_font.py
           git diff --exit-code -- assets/fonts/CanoKeyCJK-Bold.ttf assets/fonts/CanoKeyCJK-Regular.ttf
       - name: Build Linux release
+        id: bundle
         env:
           BUILD_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
-          PUB_CACHE: ${{ runner.temp }}/canokey-flatpak-pub-cache
+          PUB_CACHE: ${{ runner.temp }}/canokey-linux-pub-cache
         run: |
           flutter --disable-analytics
           flutter pub get
+          dart analyze
           git -C "$PUB_CACHE/hosted/pub.dev/flutter_webrtc-1.6.1" apply \
             "$GITHUB_WORKSPACE/linux/packaging/flatpak/flutter-webrtc-linux-capture-frame.patch"
           flutter build linux --release --no-pub \
             --dart-define=BUILD_COMMIT="$BUILD_COMMIT" \
             --dart-define=BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
       - name: Build Flatpak bundle
-        run: bash linux/packaging/flatpak/build-bundle.sh build/linux/${{ matrix.flutter_arch }}/release/bundle
+        run: bash linux/packaging/flatpak/build-bundle.sh "$BUNDLE_PATH"
       - uses: actions/upload-artifact@v7
         with:
           name: canokey-console-flatpak-${{ matrix.arch }}
           path: build/flatpak/*.flatpak
           if-no-files-found: error
       - name: Build AppImage
-        run: bash linux/packaging/appimage/build-appimage.sh build/linux/${{ matrix.flutter_arch }}/release/bundle
+        id: appimage
+        if: ${{ !cancelled() && steps.bundle.outcome == 'success' }}
+        run: bash linux/packaging/appimage/build-appimage.sh "$BUNDLE_PATH"
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.appimage.outcome == 'success' }}
         with:
           name: canokey-console-appimage-${{ matrix.arch }}
           path: build/appimage/*.AppImage
+          if-no-files-found: error
+
+      - name: Pack Linux Snap
+        id: snap
+        if: ${{ !cancelled() && steps.bundle.outcome == 'success' && github.event_name != 'release' && !contains(github.event.head_commit.message, 'ci skip') }}
+        env:
+          SNAP_ARCH: ${{ matrix.snap_arch }}
+        run: |
+          sudo snap install snapcraft --classic
+          snap_project="$(mktemp -d "$RUNNER_TEMP/canokey-snap.XXXXXX")"
+          test -x "$BUNDLE_PATH/canokey-console"
+          cp -a "$BUNDLE_PATH" "$snap_project/bundle"
+          cp -a linux/packaging/snap/. "$snap_project/"
+          install -m644 assets/images/logo/logo_icon_dark.png "$snap_project/canokey-console.png"
+          (
+            cd "$snap_project"
+            sudo sh -c 'umask 022; exec /snap/bin/snapcraft pack --destructive-mode --platform "$1"' _ "$SNAP_ARCH"
+          )
+          sudo chown "$(id -u):$(id -g)" "$snap_project"/*.snap
+          mv "$snap_project"/*.snap build/linux/
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.snap.outcome == 'success' }}
+        with:
+          name: canokey-console-linux-${{ matrix.snap_arch }}-release
+          path: build/linux/*.snap
           if-no-files-found: error
 
   publish:
