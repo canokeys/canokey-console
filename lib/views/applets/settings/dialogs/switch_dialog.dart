@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/theme/admin_theme.dart';
@@ -10,7 +12,7 @@ import 'package:get/get.dart';
 class SwitchDialog extends BaseDialog with UIMixin {
   final String title;
   final bool initialValue;
-  final Function(bool) onConfirm;
+  final FutureOr<void> Function(bool) onConfirm;
 
   const SwitchDialog({
     super.key,
@@ -22,7 +24,7 @@ class SwitchDialog extends BaseDialog with UIMixin {
   static Future<void> show({
     required String title,
     required bool initialValue,
-    required Function(bool) onConfirm,
+    required FutureOr<void> Function(bool) onConfirm,
   }) {
     return AppDialog.show(
       SwitchDialog(

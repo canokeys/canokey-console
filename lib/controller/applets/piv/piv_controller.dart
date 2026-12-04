@@ -402,21 +402,30 @@ class PivController extends PollingController {
   bool hasCertificate(int slot) =>
       certificateSlots.contains(slot) || certificateBytes.containsKey(slot);
 
-  Future<SlotInfo?> loadSlotDetails(int slot) async {
+  Future<bool> loadSlotDetails(int slot) async {
     log.t('Call PivController.loadSlotDetails');
-    final current = slots[slot];
-    final needsKeyMetadata = current != null && current.public.isEmpty;
-    final needsCertificate =
-        hasCertificate(slot) && !certificateBytes.containsKey(slot);
-    if (!needsKeyMetadata && !needsCertificate) {
-      return current;
-    }
+    final expectedSerial = _dataSerial;
+    if (!slots.containsKey(slot) && !hasCertificate(slot)) return true;
 
-    SlotInfo? loaded = current;
+    var available = false;
     await SmartCard.process((String sn) async {
-      await _client.prepare();
+      if (expectedSerial != null &&
+          (sn != expectedSerial || _dataSerial != expectedSerial)) {
+        if (_dataSerial == expectedSerial) _markDataStale();
+        Prompts.showPrompt(
+          S.current.pivSlotCardChanged,
+          ContentThemeColor.warning,
+        );
+        return;
+      }
+
+      var loaded = slots[slot];
+      final needsKeyMetadata = loaded != null && loaded.public.isEmpty;
+      final needsCertificate =
+          hasCertificate(slot) && !certificateBytes.containsKey(slot);
+      if (needsKeyMetadata || needsCertificate) await _client.prepare();
       if (needsKeyMetadata) {
-        loaded = await _readKeyMetadata(slot) ?? current;
+        loaded = await _readKeyMetadata(slot) ?? loaded;
       }
       if (needsCertificate) {
         await _readSlotCertificate(slot, loaded);
@@ -427,9 +436,10 @@ class PivController extends PollingController {
         metadata.certBytes = certificateBytes[slot];
         slots[slot] = metadata;
       }
+      available = true;
       update();
     });
-    return loaded;
+    return available;
   }
 
   Future<void> _refreshSlotsLegacy() async {

@@ -250,6 +250,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "ndefDeviceVersion": MessageLookupByLibrary.simpleMessage(
       "Version (optional)",
     ),
+    "ndefDiscardDraftDescription": MessageLookupByLibrary.simpleMessage(
+      "Refreshing will discard your unsaved changes if the tag is read successfully.",
+    ),
     "ndefEditRecord": MessageLookupByLibrary.simpleMessage("Edit record"),
     "ndefEncoding": MessageLookupByLibrary.simpleMessage("Text encoding"),
     "ndefExternal": MessageLookupByLibrary.simpleMessage("External type"),
@@ -320,7 +323,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "The NFC tag is read-only.",
     ),
     "ndefReadOnlyDescription": MessageLookupByLibrary.simpleMessage(
-      "Writing is disabled. Turn off NFC Tag Readonly in Settings to edit these records.",
+      "Writing is disabled while the NFC tag is read-only.",
     ),
     "ndefReadOnlyStatus": MessageLookupByLibrary.simpleMessage("Read-only"),
     "ndefRecordId": MessageLookupByLibrary.simpleMessage(
@@ -375,6 +378,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "ndefUri": MessageLookupByLibrary.simpleMessage("Link"),
     "ndefUriValue": MessageLookupByLibrary.simpleMessage("Link address"),
+    "ndefUseOriginalCard": MessageLookupByLibrary.simpleMessage(
+      "Scan or reconnect the CanoKey you used to read this NFC tag.",
+    ),
     "ndefWifi": MessageLookupByLibrary.simpleMessage("Wi-Fi"),
     "ndefWifiAuthentication": MessageLookupByLibrary.simpleMessage(
       "Authentication",
@@ -1212,6 +1218,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivSlotCardAuthenticationHint": MessageLookupByLibrary.simpleMessage(
       "For verifying the card\'s identity. Some uses do not require a PIN.",
     ),
+    "pivSlotCardChanged": MessageLookupByLibrary.simpleMessage(
+      "A different CanoKey was detected. Refresh PIV to load its slot information.",
+    ),
     "pivSlotCertificateOnly": MessageLookupByLibrary.simpleMessage(
       "Certificate only",
     ),
@@ -1362,6 +1371,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "seconds": MessageLookupByLibrary.simpleMessage("seconds"),
     "select": MessageLookupByLibrary.simpleMessage("Select"),
     "settings": MessageLookupByLibrary.simpleMessage("Settings"),
+    "settingsAppearance": MessageLookupByLibrary.simpleMessage("Appearance"),
     "settingsAppletStorageUsage": MessageLookupByLibrary.simpleMessage(
       "Storage used by each applet",
     ),
@@ -1475,6 +1485,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "settingsStorageFree": MessageLookupByLibrary.simpleMessage("Free"),
     "settingsStorageUsage": MessageLookupByLibrary.simpleMessage(
       "Storage Usage",
+    ),
+    "settingsThemeDark": MessageLookupByLibrary.simpleMessage("Dark"),
+    "settingsThemeLight": MessageLookupByLibrary.simpleMessage("Light"),
+    "settingsThemeSystem": MessageLookupByLibrary.simpleMessage(
+      "Follow system",
     ),
     "settingsWebAuthnApplet": MessageLookupByLibrary.simpleMessage("WebAuthn"),
     "settingsWebAuthnSm2Support": MessageLookupByLibrary.simpleMessage(

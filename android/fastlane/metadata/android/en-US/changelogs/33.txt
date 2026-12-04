@@ -1,0 +1,4 @@
+- Added dark mode.
+- The NFC Tag toolbar now lets you turn read-only mode on or off.
+- TOTP codes are cleared as soon as they expire and cannot be copied if the refresh fails.
+- Improved PIV and NFC Tag workflows.

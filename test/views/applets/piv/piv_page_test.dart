@@ -188,7 +188,7 @@ void main() {
             controller.publicKeyDerForSlot(0x9A),
             api.certificate.subjectPublicKeyInfo,
           );
-          expect(controller.detailsLoadCount, 0);
+          expect(controller.detailsLoadCount, 1);
           expect(tester.takeException(), isNull);
         },
       );
@@ -1274,12 +1274,12 @@ class _TestPivController extends PivController {
   }
 
   @override
-  Future<SlotInfo?> loadSlotDetails(int slot) async {
+  Future<bool> loadSlotDetails(int slot) async {
     detailsLoadCount++;
     if (certificateSlots.contains(slot)) {
-      certificateBytes[slot] = Uint8List.fromList([1]);
+      certificateBytes.putIfAbsent(slot, () => Uint8List.fromList([1]));
     }
-    return slots[slot];
+    return true;
   }
 
   // Widget tests run without the Rust bridge, so metadata parsing always

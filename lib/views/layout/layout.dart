@@ -26,8 +26,6 @@ class Layout extends StatelessWidget {
   final bool scrollable;
 
   final LayoutController controller;
-  final topBarTheme = AdminTheme.theme.topBarTheme;
-  final contentTheme = AdminTheme.theme.contentTheme;
 
   Layout({
     super.key,
@@ -147,6 +145,7 @@ class Layout extends StatelessWidget {
   }
 
   Widget largeScreen(BuildContext context) {
+    final topBarTheme = AdminTheme.theme.topBarTheme;
     final statusBarStyle =
         ThemeData.estimateBrightnessForColor(topBarTheme.background) ==
             Brightness.dark

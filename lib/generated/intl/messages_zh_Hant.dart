@@ -197,6 +197,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "ndefDeviceUniqueName": MessageLookupByLibrary.simpleMessage("唯一名稱（可選）"),
     "ndefDeviceVendor": MessageLookupByLibrary.simpleMessage("廠商"),
     "ndefDeviceVersion": MessageLookupByLibrary.simpleMessage("版本（可選）"),
+    "ndefDiscardDraftDescription": MessageLookupByLibrary.simpleMessage(
+      "重新整理並成功讀取標籤後，未儲存的修改將被捨棄。",
+    ),
     "ndefEditRecord": MessageLookupByLibrary.simpleMessage("編輯記錄"),
     "ndefEncoding": MessageLookupByLibrary.simpleMessage("文字編碼"),
     "ndefExternal": MessageLookupByLibrary.simpleMessage("外部類型"),
@@ -253,7 +256,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "ndefPhoneNumber": MessageLookupByLibrary.simpleMessage("電話號碼"),
     "ndefReadOnly": MessageLookupByLibrary.simpleMessage("NFC 標籤目前為唯讀。"),
     "ndefReadOnlyDescription": MessageLookupByLibrary.simpleMessage(
-      "目前無法寫入。請先在設定中關閉「NFC 標籤唯讀」。",
+      "NFC 標籤為唯讀，無法寫入。",
     ),
     "ndefReadOnlyStatus": MessageLookupByLibrary.simpleMessage("唯讀"),
     "ndefRecordId": MessageLookupByLibrary.simpleMessage("記錄 ID（可選，十六進位）"),
@@ -290,6 +293,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "ndefUnsavedChanges": MessageLookupByLibrary.simpleMessage("有尚未儲存的修改"),
     "ndefUri": MessageLookupByLibrary.simpleMessage("連結"),
     "ndefUriValue": MessageLookupByLibrary.simpleMessage("連結網址"),
+    "ndefUseOriginalCard": MessageLookupByLibrary.simpleMessage(
+      "請重新掃描或連接讀取此 NFC 標籤時使用的 CanoKey。",
+    ),
     "ndefWifi": MessageLookupByLibrary.simpleMessage("Wi-Fi"),
     "ndefWifiAuthentication": MessageLookupByLibrary.simpleMessage("驗證方式"),
     "ndefWifiEncryption": MessageLookupByLibrary.simpleMessage("加密方式"),
@@ -934,6 +940,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivSlotCardAuthenticationHint": MessageLookupByLibrary.simpleMessage(
       "用於驗證智慧卡身分，是否需要 PIN 取決於使用情境。",
     ),
+    "pivSlotCardChanged": MessageLookupByLibrary.simpleMessage(
+      "偵測到另一把 CanoKey。請重新整理 PIV 以載入這把鑰匙的插槽資訊。",
+    ),
     "pivSlotCertificateOnly": MessageLookupByLibrary.simpleMessage("僅憑證"),
     "pivSlotCleared": MessageLookupByLibrary.simpleMessage("槽位已清空"),
     "pivSlotColumn": MessageLookupByLibrary.simpleMessage("槽位"),
@@ -1044,6 +1053,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "seconds": MessageLookupByLibrary.simpleMessage("秒"),
     "select": MessageLookupByLibrary.simpleMessage("選擇"),
     "settings": MessageLookupByLibrary.simpleMessage("設定"),
+    "settingsAppearance": MessageLookupByLibrary.simpleMessage("外觀"),
     "settingsAppletStorageUsage": MessageLookupByLibrary.simpleMessage(
       "各應用程式使用空間",
     ),
@@ -1126,6 +1136,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "settingsStartPage": MessageLookupByLibrary.simpleMessage("起始頁"),
     "settingsStorageFree": MessageLookupByLibrary.simpleMessage("可用"),
     "settingsStorageUsage": MessageLookupByLibrary.simpleMessage("儲存用量"),
+    "settingsThemeDark": MessageLookupByLibrary.simpleMessage("深色"),
+    "settingsThemeLight": MessageLookupByLibrary.simpleMessage("淺色"),
+    "settingsThemeSystem": MessageLookupByLibrary.simpleMessage("跟隨系統"),
     "settingsWebAuthnApplet": MessageLookupByLibrary.simpleMessage("WebAuthn"),
     "settingsWebAuthnSm2Support": MessageLookupByLibrary.simpleMessage(
       "WebAuthn SM2",

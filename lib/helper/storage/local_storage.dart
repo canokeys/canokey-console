@@ -1,11 +1,13 @@
 import 'package:canokey_console/helper/localization/language.dart';
 import 'package:canokey_console/helper/utils/logging.dart';
+import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final log = Logging.logger('Console:helper:storage');
 
 class LocalStorage {
   static const String _languageKey = 'lang_code';
+  static const String _themeModeKey = 'theme_mode';
   static const String _startPageKey = 'start_page';
   static const String _nfcSoundKey = 'nfc_sound';
   static const String _oathSortKey = 'oath_sort_alphabetically';
@@ -32,6 +34,17 @@ class LocalStorage {
 
   static String? getLanguage() {
     return preferences.getString(_languageKey);
+  }
+
+  static Future<bool> setThemeMode(ThemeMode mode) =>
+      preferences.setString(_themeModeKey, mode.name);
+
+  static ThemeMode getThemeMode() {
+    final saved = preferences.get(_themeModeKey);
+    return ThemeMode.values.firstWhere(
+      (mode) => mode.name == saved,
+      orElse: () => ThemeMode.system,
+    );
   }
 
   static Future<bool> setStartPage(String page) {

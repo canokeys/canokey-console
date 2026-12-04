@@ -177,11 +177,14 @@ class AdminTheme {
       AdminTheme(leftBarTheme: LeftBarTheme.lightLeftBarTheme, topBarTheme: TopBarTheme.lightTopBarTheme, contentTheme: ContentTheme.lightContentTheme);
 
   static void setTheme() {
+    final dark = ThemeCustomizer.instance.brightness == Brightness.dark;
     theme = AdminTheme(
-        leftBarTheme: ThemeCustomizer.instance.theme == ThemeMode.dark ? LeftBarTheme.darkLeftBarTheme : LeftBarTheme.darkLeftBarTheme,
-        topBarTheme: ThemeCustomizer.instance.theme == ThemeMode.dark ? TopBarTheme.darkTopBarTheme : TopBarTheme.lightTopBarTheme,
-        contentTheme: ThemeCustomizer.instance.theme == ThemeMode.dark ? ContentTheme.darkContentTheme : ContentTheme.lightContentTheme);
+      leftBarTheme: LeftBarTheme.darkLeftBarTheme,
+      topBarTheme: dark ? TopBarTheme.darkTopBarTheme : TopBarTheme.lightTopBarTheme,
+      contentTheme: dark ? ContentTheme.darkContentTheme : ContentTheme.lightContentTheme,
+    );
 
-    AppTheme.themeType = ThemeCustomizer.instance.theme == ThemeMode.light ? ThemeType.light : ThemeType.dark;
+    AppTheme.themeType = dark ? ThemeType.dark : ThemeType.light;
+    AppTheme.theme = AppTheme.getTheme();
   }
 }

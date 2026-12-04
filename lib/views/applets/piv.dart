@@ -292,7 +292,7 @@ class _PivPageState extends State<PivPage>
                   color: topBarTheme.onBackground,
                   icon: Icon(LucideIcons.settings),
                 ),
-              if (isWeb() || isIOSApp())
+              if (isWeb() || isIOSApp() || controller.dataRefreshFailed)
                 IconButton(
                   tooltip: S.of(context).refresh,
                   onPressed: controller.refreshData,
@@ -1762,12 +1762,26 @@ class _PivPageState extends State<PivPage>
 
   Future<void> _exportSlotCertificate(String slotNumber) async {
     final id = int.parse(slotNumber, radix: 16);
-    if (controller.supportsMetadataDirectory) {
-      await controller.loadSlotDetails(id);
-    }
+    if (!await _loadSlotDetails(id)) return;
     if (!mounted) return;
     final bytes = controller.certificateBytes[id];
     if (bytes != null) _showExportDialog(bytes);
+  }
+
+  Future<bool> _loadSlotDetails(int slot) async {
+    try {
+      return await controller.loadSlotDetails(slot);
+    } catch (error, stack) {
+      controller.log.w(
+        'Could not read PIV slot details',
+        error: error,
+        stackTrace: stack,
+      );
+      if (mounted) {
+        Prompts.showPrompt(S.current.operationFailed, ContentThemeColor.danger);
+      }
+      return false;
+    }
   }
 
   Widget _slotActionGroups(
@@ -1896,16 +1910,12 @@ class _PivPageState extends State<PivPage>
   Future<void> _showSlotDetailDialog(
     String title,
     String slotNumber,
-    SlotInfo? slot,
+    SlotInfo? _,
   ) async {
     controller.log.t('Call _PivPageState._showSlotDetailDialog');
     final slotId = int.parse(slotNumber, radix: 16);
-    if (controller.supportsMetadataDirectory) {
-      slot = await controller.loadSlotDetails(slotId) ?? slot;
-      if (!mounted) {
-        return;
-      }
-    }
+    if (!await _loadSlotDetails(slotId) || !mounted) return;
+    final slot = controller.slots[slotId];
     final certBytes = controller.certificateBytes[slotId];
     final certificate = controller.certificates[slotId];
     final isX25519Slot = slot?.algorithm == AlgorithmType.x25519;
@@ -1994,7 +2004,7 @@ class _PivPageState extends State<PivPage>
           text: S.of(context).pivDecapsulateFile,
           onPressed: () {
             Navigator.pop(Get.context!);
-            _decapsulateFile(slotNumber, slot!.algorithm);
+            _decapsulateFile(slotNumber, slot.algorithm);
           },
         ),
       if (slot != null &&
@@ -2005,14 +2015,14 @@ class _PivPageState extends State<PivPage>
           builder: (dialogContext) => _slotActionButton(
             text: S.of(context).pivSignMessage,
             onPressed: () =>
-                _showMessageSignDialog(dialogContext, slotNumber, slot!),
+                _showMessageSignDialog(dialogContext, slotNumber, slot),
           ),
         ),
         _slotActionButton(
           text: S.of(context).pivSignFile,
           onPressed: () {
             Navigator.pop(Get.context!);
-            _showFileSignDialog(slotNumber, slot!);
+            _showFileSignDialog(slotNumber, slot);
           },
         ),
         if (!isMlDsaSlot)
@@ -2020,7 +2030,7 @@ class _PivPageState extends State<PivPage>
             text: S.of(context).pivVerifyFile,
             onPressed: () {
               Navigator.pop(Get.context!);
-              _showFileVerifyDialog(slot!);
+              _showFileVerifyDialog(slot);
             },
           ),
       ],

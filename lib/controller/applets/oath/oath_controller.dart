@@ -37,6 +37,8 @@ class OathController extends PollingController {
   final Map<String, OathItem> oathMap = {};
   OathVersion version = OathVersion.v1;
   AppLifecycleListener? _lifecycleListener;
+  Timer? _totpExpiryTimer;
+  void Function()? _onTotpExpiry;
   int? _totpChallenge;
 
   int get _currentChallenge => _now().millisecondsSinceEpoch ~/ _totpPeriodMs;
@@ -48,26 +50,24 @@ class OathController extends PollingController {
   void onReady() {
     // The timer is started inside a card session and inherits its zone.
     // Run expiry handling in the page's zone so a refresh opens a new session.
-    final onExpiry = Zone.current.bindCallback(_expireTotpCodes);
-    timerController.addListener(() {
-      if (timerController.value.status != TimerStatus.finished) return;
-      if (isMobile()) {
-        final state = WidgetsBinding.instance.lifecycleState;
-        if (state == AppLifecycleState.hidden ||
-            state == AppLifecycleState.paused ||
-            state == AppLifecycleState.detached) {
-          // Leave the challenge available for the foreground time check.
-          return;
-        }
-      }
-      onExpiry();
-    });
+    _onTotpExpiry = Zone.current.bindCallback(_handleTotpExpiry);
     if (isMobile()) {
       _lifecycleListener = AppLifecycleListener(
         onResume: Zone.current.bindCallback(_resumeTotpCountdown),
       );
     }
     super.onReady();
+  }
+
+  void _handleTotpExpiry() {
+    if (isMobile()) {
+      final state = WidgetsBinding.instance.lifecycleState;
+      if (state == AppLifecycleState.hidden ||
+          state == AppLifecycleState.paused ||
+          state == AppLifecycleState.detached)
+        return;
+    }
+    _resumeTotpCountdown();
   }
 
   void _resumeTotpCountdown() {
@@ -78,22 +78,23 @@ class OathController extends PollingController {
     if (challenge == nowMs ~/ _totpPeriodMs) {
       _restartCountdown(challenge, nowMs);
     } else {
-      timerController.reset();
       _expireTotpCodes();
     }
   }
 
   void _clearExpiredTotpCodes() {
     for (final item in oathMap.values) {
-      if (item.type == OathType.totp && (item.requireTouch || isMobile())) {
+      if (item.type == OathType.totp) {
         item.code = '';
       }
     }
   }
 
   void _expireTotpCodes() {
+    _totpExpiryTimer?.cancel();
     _totpChallenge = null;
     _clearExpiredTotpCodes();
+    timerController.reset();
     update();
 
     final connection = SmartCard.connectionType;
@@ -108,9 +109,18 @@ class OathController extends PollingController {
     );
   }
 
+  String copyableCode(OathItem item) {
+    if (item.type == OathType.totp && _totpChallenge != _currentChallenge) {
+      return '';
+    }
+    return item.code;
+  }
+
   @override
   void onClose() {
     _lifecycleListener?.dispose();
+    _totpExpiryTimer?.cancel();
+    _onTotpExpiry = null;
     _client.cancelPendingOperations();
     timerController.dispose();
     super.onClose();
@@ -623,6 +633,15 @@ class OathController extends PollingController {
 
   void _restartCountdown(int challenge, int nowMs) {
     final remainingMs = (challenge + 1) * _totpPeriodMs - nowMs;
+    _totpExpiryTimer?.cancel();
+    final onExpiry = _onTotpExpiry;
+    if (onExpiry != null) {
+      // Expire at the wall-clock boundary, even though the UI ticks in seconds.
+      _totpExpiryTimer = Timer(
+        Duration(milliseconds: remainingMs > 0 ? remainingMs : 1000),
+        onExpiry,
+      );
+    }
     timerController.reset();
     timerController.value = TimerValue(
       // A read that crossed the boundary expires after the card session ends.

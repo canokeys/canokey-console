@@ -423,7 +423,7 @@ class CustomizedText extends StatelessWidget {
       style: style ??
           CustomizedTextStyle.getStyle(
             textStyle: style,
-            color: color,
+            color: color ?? Theme.of(context).colorScheme.onSurface,
             fontWeight: fontWeight ?? CustomizedTextStyle.defaultTextFontWeight[textType] ?? 500,
             muted: muted,
             letterSpacing: letterSpacing ?? CustomizedTextStyle.defaultLetterSpacing[textType] ?? 0.15,

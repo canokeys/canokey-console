@@ -10,6 +10,7 @@ import 'package:timer_controller/timer_controller.dart';
 
 class _OathClient extends OathCardClient {
   final challenges = <int>[];
+  bool fail = false;
 
   @override
   Future<void> prepare() async {}
@@ -25,6 +26,7 @@ class _OathClient extends OathCardClient {
   }) async {
     final challenge = int.parse(challengeHex, radix: 16);
     challenges.add(challenge);
+    if (fail) throw StateError('card read failed');
     return [_TotpEntry(challenge)];
   }
 }
@@ -82,6 +84,41 @@ void main() {
       SmartCard.nfcState = previousNfcState;
     }
   });
+
+  testWidgets(
+    'desktop TOTP expires at the fractional boundary even if refresh fails',
+    (tester) async {
+      final previousConnection = SmartCard.connectionType;
+      SmartCard.connectionType = ConnectionType.ccid;
+      var now = DateTime.fromMillisecondsSinceEpoch(59750);
+      final client = _OathClient();
+      final controller = OathController(client: client, now: () => now);
+      try {
+        controller.onReady();
+        await tester.pump();
+        final totp = controller.oathMap['TOTP']!;
+        controller.oathMap['HOTP'] = OathItem(
+          '',
+          'HOTP',
+          type: OathType.hotp,
+          code: '123456',
+        );
+        expect(controller.copyableCode(totp), '000001');
+
+        client.fail = true;
+        now = now.add(const Duration(milliseconds: 250));
+        expect(controller.copyableCode(totp), isEmpty);
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(client.challenges, [1, 2]);
+        expect(totp.code, isEmpty);
+        expect(controller.copyableCode(controller.oathMap['HOTP']!), '123456');
+      } finally {
+        controller.onClose();
+        SmartCard.connectionType = previousConnection;
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
 
   for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
     testWidgets('${platform.name} USB TOTP resyncs to wall time on resume', (

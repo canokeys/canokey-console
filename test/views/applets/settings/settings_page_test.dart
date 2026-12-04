@@ -3,8 +3,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/foundation.dart';
 import 'package:canokey_console/controller/applets/settings/settings_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
+import 'package:canokey_console/helper/theme/admin_theme.dart';
+import 'package:canokey_console/helper/theme/app_notifier.dart';
 import 'package:canokey_console/helper/theme/app_theme.dart';
+import 'package:canokey_console/helper/theme/theme_customizer.dart';
 import 'package:canokey_console/helper/utils/screenshot_mode.dart';
+import 'package:canokey_console/main.dart';
 import 'package:canokey_console/models/webauthn.dart';
 import 'package:canokey_console/models/canokey.dart';
 import 'package:canokey_console/views/applets/settings/dialogs/applet_switches_dialog.dart';
@@ -17,6 +21,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:provider/provider.dart';
 
 class _SettingsController extends SettingsController {
   Map<Func, bool>? submittedSwitches;
@@ -61,6 +66,84 @@ void main() {
     );
   });
   tearDown(Get.reset);
+
+  testWidgets(
+    'appearance works without a key and tracks the system on demand',
+    (tester) async {
+      tester.view.physicalSize = const Size(1366, 1000);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      final previousMode = ThemeCustomizer.instance.theme;
+      addTearDown(() {
+        ThemeCustomizer.instance.theme = previousMode;
+        AdminTheme.setTheme();
+      });
+
+      await LocalStorage.setStartPage('/settings');
+      ThemeCustomizer.instance.theme = LocalStorage.getThemeMode();
+      Get.put<SettingsController>(_SettingsController());
+      await tester.pumpWidget(
+        ChangeNotifierProvider(
+          create: (_) => AppNotifier(),
+          child: const MyApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Brightness brightness() =>
+          Theme.of(tester.element(find.byType(SettingsPage))).brightness;
+      expect(brightness(), Brightness.dark);
+      expect(AdminTheme.theme.topBarTheme, TopBarTheme.darkTopBarTheme);
+      expect(find.byType(InfoCard), findsNothing);
+      expect(find.text(S.current.settingsThemeSystem), findsOneWidget);
+
+      final appearance = find.text(S.current.settingsAppearance);
+      await tester.ensureVisible(appearance);
+      await tester.tap(appearance);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(S.current.settingsThemeLight));
+      await tester.pumpAndSettle();
+      expect(brightness(), Brightness.dark);
+      await tester.tap(find.text(S.current.save));
+      await tester.pumpAndSettle();
+      expect(LocalStorage.getThemeMode(), ThemeMode.light);
+      expect(find.text(S.current.settingsThemeLight), findsOneWidget);
+      expect(brightness(), Brightness.light);
+      expect(AdminTheme.theme.topBarTheme, TopBarTheme.lightTopBarTheme);
+
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      await tester.pumpAndSettle();
+      expect(brightness(), Brightness.light);
+
+      await tester.tap(appearance);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(S.current.settingsThemeSystem));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(S.current.save));
+      await tester.pumpAndSettle();
+      expect(LocalStorage.getThemeMode(), ThemeMode.system);
+      expect(brightness(), Brightness.dark);
+
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      await tester.pumpAndSettle();
+      expect(brightness(), Brightness.light);
+      expect(AdminTheme.theme.topBarTheme, TopBarTheme.lightTopBarTheme);
+
+    await tester.tap(appearance);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.current.settingsThemeDark));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.current.save));
+    await tester.pumpAndSettle();
+    expect(LocalStorage.getThemeMode(), ThemeMode.dark);
+    expect(brightness(), Brightness.dark);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   for (final firmware in ['1.0.0', '1.5.2', '1.6.2', '3.0.0']) {
     testWidgets('$firmware shows applet switches when NDEF is supported', (

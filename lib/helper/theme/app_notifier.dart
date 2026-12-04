@@ -1,23 +1,25 @@
-import 'package:canokey_console/helper/theme/app_theme.dart';
+import 'package:canokey_console/helper/theme/admin_theme.dart';
 import 'package:canokey_console/helper/theme/theme_customizer.dart';
-import 'package:canokey_console/helper/theme/theme_type.dart';
 import 'package:flutter/material.dart';
 
-class AppNotifier extends ChangeNotifier {
-  AppNotifier();
-
-  Future<void> init() async {
-    _changeTheme();
-    notifyListeners();
+class AppNotifier extends ChangeNotifier with WidgetsBindingObserver {
+  AppNotifier() {
+    AdminTheme.setTheme();
+    ThemeCustomizer.addListener(notifyListeners);
+    WidgetsBinding.instance.addObserver(this);
   }
 
-  void updateTheme(ThemeCustomizer themeCustomizer) {
-    _changeTheme();
-    notifyListeners();
+  ThemeMode get themeMode => ThemeCustomizer.instance.theme;
+
+  @override
+  void didChangePlatformBrightness() {
+    ThemeCustomizer.systemBrightnessChanged();
   }
 
-  void _changeTheme() {
-    AppTheme.themeType = ThemeCustomizer.instance.theme == ThemeMode.light ? ThemeType.light : ThemeType.dark;
-    AppTheme.theme = AppTheme.getTheme();
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    ThemeCustomizer.removeListener(notifyListeners);
+    super.dispose();
   }
 }
