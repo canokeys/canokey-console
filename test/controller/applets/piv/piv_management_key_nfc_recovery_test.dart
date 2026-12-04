@@ -167,6 +167,18 @@ void main() {
             ..pinOnlyMode = true;
       await scan(controller.refreshData());
       expect(controller.slots.keys, [0x9A]);
+
+      final originalSlot = controller.slots[0x9A];
+      final originalPreparations = client.preparations;
+      serial = '05060708';
+      expect(await scan(controller.loadSlotDetails(0x9A)), isFalse);
+      expect(controller.slots[0x9A], same(originalSlot));
+      expect(controller.certificateBytes, isEmpty);
+      expect(client.preparations, originalPreparations);
+      expect(controller.dataRefreshFailed, isTrue);
+      serial = '01020304';
+      await scan(controller.refreshData());
+
       expect(
         await scan(
           controller.changeManagementKey(

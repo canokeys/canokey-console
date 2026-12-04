@@ -3,6 +3,7 @@ import 'package:canokey_console/controller/applets/ndef/ndef_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/utils/ui_mixins.dart';
 import 'package:canokey_console/helper/widgets/applet_disabled_screen.dart';
+import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:canokey_console/helper/widgets/lucide_icons.dart';
 import 'package:canokey_console/helper/widgets/poll_canokey_screen.dart';
@@ -10,6 +11,7 @@ import 'package:canokey_console/helper/widgets/responsive.dart';
 import 'package:canokey_console/helper/widgets/spacing.dart';
 import 'package:canokey_console/models/ndef.dart';
 import 'package:canokey_console/views/applets/ndef/dialogs/ndef_record_dialog.dart';
+import 'package:canokey_console/views/applets/settings/dialogs/switch_dialog.dart';
 import 'package:canokey_console/views/layout/layout.dart';
 import 'package:canokey_console/views/layout/top_bar.dart';
 import 'package:flutter/material.dart';
@@ -26,6 +28,40 @@ class NdefPage extends StatefulWidget {
 class _NdefPageState extends State<NdefPage> with UIMixin {
   final NdefController _controller = Get.put(NdefController());
 
+  Future<void> _refresh() async {
+    if (_controller.writing) return;
+    if (!_controller.dirty) {
+      await _controller.refreshData();
+      return;
+    }
+    final s = S.of(context);
+    final discard = await AppDialog.show<bool>(
+      AppConfirmationDialog(
+        title: s.ndefUnsavedChanges,
+        message: s.ndefDiscardDraftDescription,
+        confirmLabel: s.refresh,
+        destructive: true,
+      ),
+    );
+    if (discard == true && mounted && !_controller.writing) {
+      await _controller.discardDraftAndRefresh();
+    }
+  }
+
+  void _showReadOnlySetting(String serial) {
+    SwitchDialog.show(
+      title: S.of(context).settingsNDEFReadonly,
+      initialValue: _controller.readOnly,
+      onConfirm: (value) async {
+        final saved = await _controller.changeReadOnly(
+          value,
+          expectedSerial: serial,
+        );
+        if (saved && mounted) Navigator.of(context, rootNavigator: true).pop();
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final mobile = ScreenMedia.getTypeFromWidth(
@@ -33,10 +69,26 @@ class _NdefPageState extends State<NdefPage> with UIMixin {
     ).isMobile;
     return Layout(
       title: 'NFC Tag',
-      onRefresh: _controller.refreshData,
-      topActions: isWeb() || isIOSApp()
-          ? TopBarRefreshButton(onPressed: _controller.refreshData)
-          : null,
+      onRefresh: _refresh,
+      topActions: GetBuilder<NdefController>(
+        builder: (_) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_controller.cardSerial case final serial?
+                when _controller.polled && _controller.disabledMessage == null)
+              IconButton(
+                tooltip: S.of(context).settingsNDEFReadonly,
+                onPressed: _controller.writing
+                    ? null
+                    : () => _showReadOnlySetting(serial),
+                color: topBarTheme.onBackground,
+                icon: Icon(LucideIcons.settings),
+              ),
+            if (isWeb() || isIOSApp() || _controller.dirty)
+              TopBarRefreshButton(onPressed: _refresh),
+          ],
+        ),
+      ),
       child: GetBuilder<NdefController>(
         init: _controller,
         builder: (_) {

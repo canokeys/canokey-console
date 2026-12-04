@@ -6,6 +6,7 @@ import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/views/applets/settings/dialogs/language_dialog.dart';
 import 'package:canokey_console/views/applets/settings/dialogs/applet_switches_dialog.dart';
 import 'package:canokey_console/views/applets/settings/dialogs/switch_dialog.dart';
+import 'package:canokey_console/views/applets/settings/dialogs/theme_mode_dialog.dart';
 import 'package:canokey_console/models/canokey.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -36,6 +37,7 @@ void main() {
         tester.view.physicalSize = size;
         for (final dialog in <Widget>[
           const LanguageDialog(),
+          const ThemeModeDialog(),
           AppletSwitchesDialog(
             canokey: card,
             functionSet: card.getFunctionSet(),

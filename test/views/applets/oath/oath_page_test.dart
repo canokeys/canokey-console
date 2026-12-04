@@ -17,6 +17,9 @@ import 'package:timer_controller/timer_controller.dart';
 class _Controller extends OathController {
   final calculations = <(String, OathType)>[];
   @override
+  String copyableCode(OathItem item) => item.code;
+
+  @override
   void onReady() {}
   @override
   Future<String> calculate(String name, OathType type) async {

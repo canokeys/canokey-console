@@ -1,6 +1,8 @@
+import 'package:canokey_console/controller/base/admin.dart';
 import 'package:canokey_console/controller/base/polling_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/theme/admin_theme.dart';
+import 'package:canokey_console/helper/utils/admin_card.dart';
 import 'package:canokey_console/helper/utils/applet_switches.dart';
 import 'package:canokey_console/helper/utils/logging.dart';
 import 'package:canokey_console/helper/utils/ndef_card.dart';
@@ -11,9 +13,20 @@ import 'package:canokey_console/models/ndef.dart';
 import 'package:logger/logger.dart';
 import 'package:ndef/ndef.dart';
 
-class NdefController extends PollingController {
+class NdefController extends PollingController with AdminApplet {
+  NdefController({NdefCardClient? client, AdminCardClient? adminClient})
+    : _client = client ?? NdefCardClient(),
+      _adminClient = adminClient;
+
   static const int defaultMaxMessageLength = 1022;
-  final NdefCardClient _client = NdefCardClient();
+  final NdefCardClient _client;
+  final AdminCardClient? _adminClient;
+
+  @override
+  AdminCardClient get adminCardClient => _adminClient ?? super.adminCardClient;
+
+  String? _cardSerial;
+  String? get cardSerial => _cardSerial;
 
   List<NDEFRecord> records = [];
   int maxMessageLength = defaultMaxMessageLength;
@@ -47,7 +60,21 @@ class NdefController extends PollingController {
   }
 
   @override
-  Future<void> doRefreshData() async {
+  Future<void> doRefreshData() => _readData();
+
+  Future<void> discardDraftAndRefresh() async {
+    if (writing) return;
+    writing = true;
+    update();
+    try {
+      await _readData(discardDraft: true);
+    } finally {
+      writing = false;
+      update();
+    }
+  }
+
+  Future<void> _readData({bool discardDraft = false}) async {
     log.t('Call NdefController.doRefreshData');
     if (ScreenshotMode.enabled) {
       records = ScreenshotMode.ndefRecords();
@@ -62,7 +89,9 @@ class NdefController extends PollingController {
       return;
     }
 
-    await SmartCard.process((_) async {
+    await SmartCard.process((String sn) async {
+      if (dirty && !discardDraft && !_matchesCard(sn, _cardSerial)) return;
+
       final cardData = await _client.read();
       if (cardData == null) {
         disabledMessage = AppletSwitches.disabledMessage('NFC Tag');
@@ -70,26 +99,82 @@ class NdefController extends PollingController {
         update();
         return;
       }
+      _cardSerial = sn.isEmpty ? null : sn;
       maxMessageLength = cardData.maxMessageLength;
       readOnly = cardData.readOnly;
-      try {
-        records = NdefDocument.decode(cardData.message).records;
-        decodeError = null;
-      } catch (error, stackTrace) {
-        records = [];
-        decodeError = S.current.ndefInvalidMessage;
-        log.w(
-          'Failed to decode NDEF message',
-          error: error,
-          stackTrace: stackTrace,
-        );
+      if (!dirty || discardDraft) {
+        try {
+          records = NdefDocument.decode(cardData.message).records;
+          decodeError = null;
+        } catch (error, stackTrace) {
+          records = [];
+          decodeError = S.current.ndefInvalidMessage;
+          log.w(
+            'Failed to decode NDEF message',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
+        dirty = false;
       }
 
       disabledMessage = null;
-      dirty = false;
       polled = true;
       update();
     });
+  }
+
+  bool _matchesCard(String serial, String? expectedSerial) {
+    if (serial.isNotEmpty && serial == expectedSerial) return true;
+    Prompts.showPrompt(
+      S.current.ndefUseOriginalCard,
+      ContentThemeColor.warning,
+    );
+    return false;
+  }
+
+  Future<bool> changeReadOnly(
+    bool value, {
+    required String expectedSerial,
+  }) async {
+    if (writing || !polled || !_matchesCard(expectedSerial, _cardSerial)) {
+      return false;
+    }
+    if (value == readOnly) return true;
+
+    writing = true;
+    update();
+    try {
+      var saved = false;
+      await SmartCard.process((String sn) async {
+        if (!_matchesCard(sn, expectedSerial) ||
+            !_matchesCard(sn, _cardSerial) ||
+            !await authenticate(sn)) {
+          return;
+        }
+
+        await adminCardClient.setNdefReadOnly(
+          value,
+          pin: adminPinForCurrentLease,
+        );
+        saved = true;
+        readOnly = value;
+        Prompts.showPrompt(
+          S.current.successfullyChanged,
+          ContentThemeColor.success,
+        );
+        await refreshAfterWrite(() async {
+          final cardData = await _client.read();
+          if (cardData == null) throw StateError('NDEF applet unavailable');
+          readOnly = cardData.readOnly;
+          maxMessageLength = cardData.maxMessageLength;
+        });
+      });
+      return saved;
+    } finally {
+      writing = false;
+      update();
+    }
   }
 
   void addRecord(NDEFRecord record) {
@@ -123,6 +208,7 @@ class NdefController extends PollingController {
     log.t('Call NdefController.save');
     if (!canSave) return;
 
+    final expectedSerial = _cardSerial;
     final message = NdefDocument(records).encode();
     if (message.length > maxMessageLength) {
       Prompts.showPrompt(
@@ -135,7 +221,8 @@ class NdefController extends PollingController {
     writing = true;
     update();
     try {
-      await SmartCard.process((_) async {
+      await SmartCard.process((String sn) async {
+        if (!_matchesCard(sn, expectedSerial)) return;
         if (!await _client.write(message)) {
           disabledMessage = AppletSwitches.disabledMessage('NFC Tag');
           polled = false;
@@ -152,6 +239,7 @@ class NdefController extends PollingController {
         log.i('Successfully wrote ${message.length} bytes of NDEF data');
       });
     } on NdefReadOnlyException {
+      readOnly = true;
       Prompts.showPrompt(S.current.ndefReadOnly, ContentThemeColor.danger);
     } finally {
       writing = false;

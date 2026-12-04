@@ -5,10 +5,12 @@ abstract class Controller extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    ThemeCustomizer.addListener((old, newVal) {
-      if (old.theme != newVal.theme) {
-        update();
-      }
-    });
+    ThemeCustomizer.addListener(update);
+  }
+
+  @override
+  void onClose() {
+    ThemeCustomizer.removeListener(update);
+    super.onClose();
   }
 }

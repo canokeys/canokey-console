@@ -1,6 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:convert/convert.dart';
 import 'package:canokey_console/src/rust/frb_generated.dart';
+import 'package:canokey_console/controller/applets/piv/piv_controller.dart';
+import 'package:canokey_console/helper/utils/applet_switches.dart';
+import 'package:canokey_console/helper/utils/smartcard.dart';
 
 import 'package:canokey_console/helper/utils/admin_card.dart';
 import 'package:canokey_console/helper/utils/apdu_transport.dart';
@@ -13,6 +17,8 @@ import 'package:canokey_console/helper/utils/protocol_operation.dart';
 import 'package:canokey_console/helper/utils/webauthn_card.dart';
 import 'package:canokey_console/models/canokey.dart';
 import 'package:canokey_console/models/oath.dart';
+import 'package:canokey_console/models/piv.dart';
+import 'package:canokey_console/src/rust/api/piv_crypto.dart';
 import 'package:canokey_console/models/openpgp.dart';
 import 'package:canokey_console/models/pass.dart';
 import 'package:ccid/ccid.dart';
@@ -668,8 +674,233 @@ class ConsoleSmoke {
       await _pivClient.readAlgorithmExtensions(
         managementKey: _defaultPivManagementKey,
       );
+      if (firmware.compareTo(const FirmwareVersion(3, 0, 1)) >= 0) {
+        await _pivExtensionKeys();
+      }
       stdout.writeln('ok: piv.client.read_change_and_restore');
     });
+  }
+
+  // Runs only on the runner's disposable virtual device. Re-probe before
+  // authentication reproduces 3.0.x's missing, management-gated configuration.
+  Future<void> _pivExtensionKeys() async {
+    await _pivClient.prepare();
+    _expect(
+      await _pivClient.authenticateManagementKey(
+        _defaultPivManagementKey,
+        (await _pivClient.readMetadata(0x9b))!.algorithm,
+      ),
+      'PIV management authentication failed',
+    );
+    final original = await _pivClient.readAlgorithmExtensions();
+    _expect(original != null && original.enabled, 'Extensions are disabled');
+    final firmware = FirmwareVersion.parse(expectedVersion);
+    final modern = firmware.compareTo(const FirmwareVersion(3, 1, 0)) >= 0;
+    final hasNewAlgorithms =
+        firmware.major == 4 && firmware.minor == 0 && original!.mldsa44 != null;
+    final configureThroughClient =
+        modern && (firmware.major < 4 || hasNewAlgorithms);
+    final raw = Uint8List.fromList(
+      modern
+          ? original!.encode()
+          : [
+              1,
+              original!.ed25519,
+              original.rsa3072,
+              original.rsa4096,
+              original.x25519,
+              original.secp256k1,
+              original.sm2,
+            ],
+    );
+    try {
+      await _generatePivExtensionKeys('default', hasNewAlgorithms);
+      final custom = Uint8List.fromList(raw);
+      custom[1] = 0x61; // Ed25519
+      custom[4] = 0x64; // X25519
+      custom[5] = 0x65; // secp256k1
+      custom[raw.length == 7 ? 6 : 7] = 0x66; // SM2
+      if (hasNewAlgorithms) {
+        custom[10] = 0x67; // ML-DSA-44
+        custom[11] = 0x68; // ML-KEM-512
+      }
+      await _setPivTestAlgorithmConfig(
+        custom,
+        throughClient: configureThroughClient,
+      );
+      await _generatePivExtensionKeys('custom', hasNewAlgorithms);
+    } finally {
+      await _pivClient.prepare();
+      _expect(
+        await _pivClient.authenticateManagementKey(
+          _defaultPivManagementKey,
+          (await _pivClient.readMetadata(0x9b))!.algorithm,
+        ),
+        'PIV authentication failed while restoring configuration',
+      );
+      await _setPivTestAlgorithmConfig(
+        raw,
+        throughClient: configureThroughClient,
+      );
+    }
+  }
+
+  Future<void> _setPivTestAlgorithmConfig(
+    Uint8List raw, {
+    required bool throughClient,
+  }) async {
+    if (throughClient) {
+      await _pivClient.setAlgorithmConfig(raw);
+      return;
+    }
+    // 3.0.x and the early 4.0.0 snapshot accept shorter layouts than libcanokey
+    // permits for writes. Configure only the disposable fixture directly.
+    final binding = _pivClient.preparedBinding;
+    try {
+      final response = await _clientTransport('piv.fixture').transceive(
+        '00EE0200${raw.length.toRadixString(16).padLeft(2, '0')}'
+        '${hex.encode(raw)}00',
+      );
+      _expect(
+        ApduResponse.parse(response).statusWord == '9000',
+        'Could not configure the virtual PIV algorithm IDs',
+      );
+    } finally {
+      _pivClient.discardProfile(binding);
+    }
+  }
+
+  Future<void> _generatePivExtensionKeys(
+    String mapping,
+    bool hasNewAlgorithms,
+  ) async {
+    for (final algorithm in [
+      AlgorithmType.secp256k1,
+      AlgorithmType.ed25519,
+      AlgorithmType.x25519,
+      AlgorithmType.sm2,
+      if (hasNewAlgorithms) ...[AlgorithmType.mldsa44, AlgorithmType.mlkem512],
+    ]) {
+      await _pivClient.prepare();
+      _expect(
+        await _pivClient.authenticateManagementKey(
+          _defaultPivManagementKey,
+          (await _pivClient.readMetadata(0x9b))!.algorithm,
+        ),
+        'PIV authentication failed before ${algorithm.name}',
+      );
+      // Use semantic IDs, as the controller does, even with custom card IDs.
+      final spki = await _pivClient.generateKey(
+        slot: 0x9d,
+        algorithm: algorithm.value,
+        pinPolicy: PinPolicy.never.value,
+        touchPolicy: TouchPolicy.never.value,
+      );
+      final key = parsePivPublicKeyInfo(
+        algorithm: algorithm.value,
+        subjectPublicKeyInfo: spki,
+      );
+      _expect(key.rawPublicKey.isNotEmpty, 'Invalid generated public key');
+      final metadata = await _pivClient.readMetadata(0x9d);
+      _expect(metadata?.algorithm == algorithm, 'Generated algorithm mismatch');
+      final stored = buildPivPublicKey(
+        algorithm: algorithm.value,
+        cardData: metadata!.public,
+      );
+      _expect(
+        _bytesEqual(stored.subjectPublicKeyInfo, spki),
+        'Generated public key does not match slot metadata',
+      );
+      checks.add({
+        'name': 'piv.client.generate_extension_key',
+        'algorithm': algorithm.name,
+        'mapping': mapping,
+      });
+      stdout.writeln('ok: piv.client.generate.$mapping.${algorithm.name}');
+      // Reopening the page probes before any management authentication.
+      // Do not let the just-authenticated profile mask unreadable extensions.
+      await _pivClient.prepare();
+      final configuration = await _pivClient.readAlgorithmExtensions();
+      final reopened = await _pivClient.readMetadata(0x9d);
+      _expect(reopened != null, 'Reopening lost the occupied PIV slot');
+      _expect(
+        reopened!.wireAlgorithm == metadata.wireAlgorithm,
+        'Reopening lost the on-card algorithm ID',
+      );
+      _expect(
+        _bytesEqual(reopened.public, metadata.public),
+        'Reopening lost the generated public key',
+      );
+      if (configuration != null) {
+        _expect(
+          reopened.algorithm == algorithm,
+          'Reopening with readable configuration changed the algorithm',
+        );
+      }
+      _expect(
+        await _pivClient.authenticateManagementKey(
+          _defaultPivManagementKey,
+          (await _pivClient.readMetadata(0x9b))!.algorithm,
+        ),
+        'PIV authentication failed after reopening',
+      );
+      final resolved = await _pivClient.readMetadata(0x9d);
+      _expect(
+        resolved?.algorithm == algorithm,
+        'Authentication did not resolve the reopened slot algorithm',
+      );
+      checks.add({
+        'name': 'piv.client.reopen_extension_key',
+        'algorithm': algorithm.name,
+        'mapping': mapping,
+        'configuration_readable': configuration != null,
+      });
+      stdout.writeln('ok: piv.client.reopen.$mapping.${algorithm.name}');
+      await _reopenPivPage(algorithm, mapping);
+    }
+  }
+
+  Future<void> _reopenPivPage(AlgorithmType algorithm, String mapping) async {
+    final client = PivCardClient(transport: _clientTransport('piv.page'));
+    final controller = PivController(
+      client: client,
+      readAppletStatus: () async => AppletSwitchStatus.fromConfig(
+        firmwareVersion: FirmwareVersion.parse(expectedVersion),
+        functionSetVersion: _functionSet,
+        config: [0, 0, 0, 0, 0, 0xff],
+      ),
+    );
+    final previousConnection = SmartCard.connectionType;
+    try {
+      SmartCard.connectionType = ConnectionType.ccid;
+      await client.withSession(controller.refreshData);
+      _expect(
+        controller.hasLoadedData && !controller.dataRefreshFailed,
+        'PIV page did not load after generating a key',
+      );
+      _expect(
+        controller.slots[0x9d]?.algorithm == algorithm,
+        'PIV page did not resolve the algorithm with the default management key',
+      );
+      checks.add({
+        'name': 'piv.page.reopen_default_management_key',
+        'algorithm': algorithm.name,
+        'mapping': mapping,
+      });
+      stdout.writeln('ok: piv.page.reopen.$mapping.${algorithm.name}');
+    } finally {
+      controller.onClose();
+      SmartCard.connectionType = previousConnection;
+    }
+    // The page's probe SELECTed PIV; discard the outer client's old evidence.
+    await _pivClient.prepare();
+    _expect(
+      await _pivClient.authenticateManagementKey(
+        _defaultPivManagementKey,
+        (await _pivClient.readMetadata(0x9b))!.algorithm,
+      ),
+      'Could not resume the PIV fixture after loading the page',
+    );
   }
 
   Future<void> _oathApplet() async {

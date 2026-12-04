@@ -6,6 +6,7 @@ import 'package:canokey_console/helper/utils/protocol_operation.dart';
 import 'package:canokey_console/src/rust/api/protocol.dart';
 import 'package:canokey_console/src/rust/api/piv_crypto.dart';
 import 'package:canokey_console/models/piv.dart';
+import 'package:canokey_console/models/canokey.dart';
 import 'package:convert/convert.dart';
 
 class PivCardClient extends ProfileCardClient {
@@ -38,6 +39,7 @@ class PivCardClient extends ProfileCardClient {
     return _executePrepared((profile) => profile.pivMetadataDirectory());
   }
 
+  /// [algorithm] is a semantic AlgorithmType.value, independent of card IDs.
   Future<Uint8List> generateKey({
     required int slot,
     required int algorithm,
@@ -116,7 +118,8 @@ class PivCardClient extends ProfileCardClient {
   }
 
   /// Firmware streaming modes: 0 = ML-DSA-65 (empty context), 1 = randomized
-  /// Ed25519, 2 = SM2 full message. Classic digest/padded signing uses [sign].
+  /// Ed25519, 2 = SM2 full message, 3 = ML-DSA-44 (empty context).
+  /// Classic digest/padded signing uses [sign].
   Future<Uint8List> signStreaming({
     required int slot,
     required int mode,
@@ -143,11 +146,19 @@ class PivCardClient extends ProfileCardClient {
             profile.pivDerive(slot: slot, algorithm: algorithm, peer: peer),
       );
 
-  Future<Uint8List> decapsulate(int slot, Uint8List ciphertext) async =>
-      _executePrepared(
-        (profile) => profile.pivDecapsulate(slot: slot, ciphertext: ciphertext),
-      );
+  Future<Uint8List> decapsulate(
+    int slot,
+    Uint8List ciphertext, {
+    required AlgorithmType algorithm,
+  }) async => _executePrepared(
+    (profile) => profile.pivDecapsulate(
+      slot: slot,
+      ciphertext: ciphertext,
+      algorithm: algorithm.value,
+    ),
+  );
 
+  /// [algorithm] is a semantic AlgorithmType.value, matching [key].
   Future<void> importPrivateKey({
     required int slot,
     required int algorithm,
@@ -167,7 +178,8 @@ class PivCardClient extends ProfileCardClient {
   }
 
   /// Import a post-quantum seed (INS FE): kind 0 = ML-DSA-65 (32-byte seed),
-  /// 1 = ML-KEM-768 (64-byte d||z seed).
+  /// 1 = ML-KEM-768 (64 bytes), 2 = ML-DSA-44 (32 bytes),
+  /// 3 = ML-KEM-512 (64 bytes).
   Future<void> importPqSeed({
     required int slot,
     required int kind,
@@ -295,7 +307,6 @@ class PivCardClient extends ProfileCardClient {
           key: bytes,
         ),
       );
-      return true;
     } on ProtocolException catch (error) {
       if (error.details.kind == 'AuthenticationFailed' ||
           error.details.kind == 'SecurityStatusNotSatisfied') {
@@ -305,6 +316,17 @@ class PivCardClient extends ProfileCardClient {
     } finally {
       bytes.fillRange(0, bytes.length, 0);
     }
+    final firmwareBytes = preparedBinding.profile.firmware();
+    final firmware = FirmwareVersion.parse(
+      firmwareBytes == null ? '' : String.fromCharCodes(firmwareBytes),
+    );
+    if (firmware.compareTo(const FirmwareVersion(3, 0, 0)) >= 0 &&
+        firmware.compareTo(const FirmwareVersion(3, 1, 0)) < 0) {
+      // INS EE is management-gated on 3.0.x. Keep authentication and selection,
+      // and hydrate the profile before any dependent key operation.
+      await _readAlgorithmExtensions(requireAvailable: true);
+    }
+    return true;
   }
 
   /// Explicit discovery only when the prepared binding is missing or stale.
@@ -335,6 +357,15 @@ class PivCardClient extends ProfileCardClient {
   Future<PivAlgorithmExtensionConfig?> readAlgorithmExtensions({
     String? managementKey,
     AlgorithmType managementKeyAlgorithm = AlgorithmType.tdes,
+  }) => _readAlgorithmExtensions(
+    managementKey: managementKey,
+    managementKeyAlgorithm: managementKeyAlgorithm,
+  );
+
+  Future<PivAlgorithmExtensionConfig?> _readAlgorithmExtensions({
+    String? managementKey,
+    AlgorithmType managementKeyAlgorithm = AlgorithmType.tdes,
+    bool requireAvailable = false,
   }) async {
     // The keyed operation SELECTs PIV and authenticates management within one
     // operation. A fresh prepared binding already implies PIV is the selected
@@ -344,12 +375,18 @@ class PivCardClient extends ProfileCardClient {
     final keyBytes = managementKey == null
         ? null
         : Uint8List.fromList(hex.decode(managementKey));
+    ProtocolProfile? pendingProfile;
     try {
-      final data = await executePrepared(
+      final binding = preparedBinding;
+      final (data, updatedProfile) = await executePreparedResult(
         (profile) => profile.pivReadAlgorithmConfig(
           managementKey: keyBytes,
           managementKeyAlgorithm: managementKeyAlgorithm.value,
         ),
+        result: (step) {
+          pendingProfile = step.profile!;
+          return (step.data!, step.profile!);
+        },
         verifyProfileIdentity: true,
         discardOnOtherError: true,
         discardOnProtocolError: (error) =>
@@ -360,17 +397,29 @@ class PivCardClient extends ProfileCardClient {
             error.details.kind != 'PinBlocked' &&
             error.details.kind != 'SecurityStatusNotSatisfied',
       );
+      // replacePreparedProfile takes ownership, including when adoption fails.
+      pendingProfile = null;
+      replacePreparedProfile(binding, updatedProfile);
       return PivAlgorithmExtensionConfig.decode(data);
     } on ProtocolException catch (error) {
       // An unavailable instruction (or the 3.0.x authentication gate on an
       // unauthenticated read) permits the existing firmware defaults. Other
       // security, malformed-data and unexpected card failures remain errors.
-      if (error.details.kind == 'UnsupportedFeature' ||
-          error.details.kind == 'SecurityStatusNotSatisfied') {
+      if (!requireAvailable &&
+          (error.details.kind == 'UnsupportedFeature' ||
+              error.details.kind == 'SecurityStatusNotSatisfied')) {
         return null;
       }
       rethrow;
     } finally {
+      final unadopted = pendingProfile;
+      if (unadopted != null) {
+        try {
+          unadopted.close();
+        } finally {
+          unadopted.dispose();
+        }
+      }
       keyBytes?.fillRange(0, keyBytes.length, 0);
     }
   }
@@ -397,10 +446,11 @@ class PivCardClient extends ProfileCardClient {
           return AlgorithmType.fromValue(wireId);
         }
         final displayId = binding.profile.pivAlgorithmDisplayId(wireId: wireId);
-        if (displayId == null) {
-          throw FormatException('Unknown PIV metadata algorithm $wireId');
-        }
-        return AlgorithmType.fromValue(displayId);
+        // Metadata is still evidence of an occupied slot even if the current
+        // profile could not read the management-gated extension mapping.
+        return displayId == null
+            ? AlgorithmType.unknown
+            : AlgorithmType.fromValue(displayId);
       },
     );
   }

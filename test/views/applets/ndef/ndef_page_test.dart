@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:canokey_console/controller/applets/ndef/ndef_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
+import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/widgets/lucide_icons.dart';
 import 'package:canokey_console/models/ndef.dart';
 import 'package:canokey_console/views/applets/ndef/ndef_page.dart';
@@ -21,6 +22,41 @@ void main() {
   tearDown(() {
     Get.reset();
   });
+
+  testWidgets('opens NFC Tag read-only settings from the iPhone toolbar', (
+    tester,
+  ) async {
+    _setTestSize(tester, const Size(390, 844));
+    final controller = _TestNdefController();
+    Get.put<NdefController>(controller);
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    final setting = find.byTooltip(S.current.settingsNDEFReadonly);
+    expect(setting, findsNothing);
+    controller.polled = true;
+    controller.update();
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: setting),
+      findsOneWidget,
+    );
+    expect(find.text(S.current.settingsNDEFReadonly), findsNothing);
+    await tester.tap(setting);
+    await tester.pumpAndSettle();
+    final checkbox = find.byType(AppDialogCheckbox);
+    expect(tester.widget<AppDialogCheckbox>(checkbox).value, isFalse);
+    await tester.tap(checkbox);
+    await tester.tap(find.text(S.current.save));
+    await tester.pumpAndSettle();
+
+    expect(controller.readOnlyChanges, [(true, '01020304')]);
+    expect(find.text(S.current.ndefReadOnlyStatus), findsOneWidget);
+    expect(_button(tester, S.current.ndefAddRecord).onPressed, isNull);
+    await _disposePage(tester);
+    await tester.pump();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('empty and read-only states retain safe edit and save controls', (
     tester,
@@ -164,8 +200,24 @@ NdefController _configuredController() {
 }
 
 class _TestNdefController extends NdefController {
+  final readOnlyChanges = <(bool, String)>[];
+
+  @override
+  String get cardSerial => '01020304';
+
   @override
   void onReady() {}
+
+  @override
+  Future<bool> changeReadOnly(
+    bool value, {
+    required String expectedSerial,
+  }) async {
+    readOnlyChanges.add((value, expectedSerial));
+    readOnly = value;
+    update();
+    return true;
+  }
 }
 
 FilledButton _button(WidgetTester tester, String label) =>

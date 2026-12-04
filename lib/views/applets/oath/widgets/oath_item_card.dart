@@ -8,7 +8,6 @@ import 'package:canokey_console/models/oath.dart';
 import 'package:canokey_console/views/applets/oath/dialogs/delete_dialog.dart';
 import 'package:canokey_console/views/applets/oath/dialogs/set_default_dialog.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:timer_controller/timer_controller.dart';
 
 enum _OathAction { delete, setDefault }
@@ -153,12 +152,9 @@ class OathItemCard extends StatelessWidget {
       tooltip: S.of(context).copy,
       onPressed: item.code.isEmpty
           ? null
-          : () {
-              Clipboard.setData(ClipboardData(text: item.code));
-              Prompts.showPrompt(
-                S.of(context).copied,
-                ContentThemeColor.success,
-              );
+          : () async {
+              final code = controller.copyableCode(item);
+              if (code.isNotEmpty) await Prompts.copyText(code);
             },
       icon: const Icon(LucideIcons.copy, size: 22),
       color: _accent,

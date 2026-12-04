@@ -3,6 +3,7 @@ import 'package:canokey_console/views/applets/settings/widgets/settings_surface.
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/utils/logging.dart';
 import 'package:canokey_console/helper/storage/local_storage.dart';
+import 'package:canokey_console/helper/theme/app_notifier.dart';
 import 'package:canokey_console/helper/theme/theme_customizer.dart';
 import 'package:canokey_console/helper/utils/build_info.dart';
 import 'package:canokey_console/helper/utils/icp_filing.dart';
@@ -13,6 +14,7 @@ import 'package:canokey_console/helper/widgets/spacing.dart';
 import 'package:canokey_console/views/applets/settings/dialogs/language_dialog.dart';
 import 'package:canokey_console/views/applets/settings/dialogs/nfc_sound_dialog.dart';
 import 'package:canokey_console/views/applets/settings/dialogs/start_page_dialog.dart';
+import 'package:canokey_console/views/applets/settings/dialogs/theme_mode_dialog.dart';
 import 'package:canokey_console/views/applets/settings/dialogs/clear_pin_cache_dialog.dart';
 import 'package:canokey_console/views/applets/settings/widgets/info_item.dart';
 import 'package:canokey_console/helper/widgets/lucide_icons.dart';
@@ -21,6 +23,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:canokey_console/helper/utils/app_platform.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class OtherSettingsCard extends StatefulWidget {
@@ -105,6 +108,8 @@ class _OtherSettingsCardState extends State<OtherSettingsCard> with UIMixin {
   @override
   Widget build(BuildContext context) {
     final languageName = ThemeCustomizer.instance.currentLanguage.languageName;
+    final themeMode = context.watch<AppNotifier?>()?.themeMode ??
+        ThemeCustomizer.instance.theme;
     final startPage = StartPageDialog.pageName(
       context,
       LocalStorage.getStartPage() ?? '/',
@@ -120,6 +125,12 @@ class _OtherSettingsCardState extends State<OtherSettingsCard> with UIMixin {
             title: S.of(context).settingsLanguage,
             value: languageName,
             onTap: LanguageDialog.show,
+          ),
+          InfoItem(
+            iconData: Icons.brightness_6_outlined,
+            title: S.of(context).settingsAppearance,
+            value: ThemeModeDialog.modeLabel(context, themeMode),
+            onTap: ThemeModeDialog.show,
           ),
           InfoItem(
             iconData: LucideIcons.home,

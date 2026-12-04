@@ -46,9 +46,9 @@ Future<void> main() async {
     WidgetsFlutterBinding.ensureInitialized();
     await RustLib.init();
     await LocalStorage.init();
+    ThemeCustomizer.instance.theme = ThemeMode.light;
     AppStyle.init();
     ThemeCustomizer.instance.currentLanguage = Language.languages[1];
-    ThemeCustomizer.instance.theme = ThemeMode.light;
     runApp(
       ChangeNotifierProvider<AppNotifier>(
         create: (context) => AppNotifier(),
@@ -63,6 +63,7 @@ Future<void> main() async {
 
     await RustLib.init();
     await LocalStorage.init();
+    ThemeCustomizer.instance.theme = LocalStorage.getThemeMode();
     AppStyle.init();
     Language.init();
     LicenseRegistry.addLicense(() => parseRustLicenses());
@@ -117,7 +118,7 @@ class MyApp extends StatelessWidget {
             debugShowCheckedModeBanner: false,
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
-            themeMode: ThemeCustomizer.instance.theme,
+            themeMode: notifier.themeMode,
             navigatorKey: NavigationService.navigatorKey,
             navigatorObservers: [_navigationObserver],
             initialRoute: ScreenshotMode.enabled

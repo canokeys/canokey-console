@@ -59,40 +59,44 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m18(algorithm) => "正在產生 ${algorithm} 金鑰";
 
-  static String m19(slot) => "已為 ${slot} 槽位套用建議設定";
+  static String m19(length) => "密文檔案必須包含 ${length} 位元組。";
 
-  static String m20(sourceSlot) => "移動 ${sourceSlot} 中的金鑰";
+  static String m20(length) => "種子檔案必須包含 ${length} 位元組。";
 
-  static String m21(count) => "${count} 個已佔用";
+  static String m21(slot) => "已為 ${slot} 槽位套用建議設定";
 
-  static String m22(action, slot) =>
+  static String m22(sourceSlot) => "移動 ${sourceSlot} 中的金鑰";
+
+  static String m23(count) => "${count} 個已佔用";
+
+  static String m24(action, slot) =>
       "${action} 將替換 ${slot} 槽位中的私密金鑰。依賴此金鑰的驗證或簽章可能會失效。";
 
-  static String m23(policy) => "PIN：${policy}";
+  static String m25(policy) => "PIN：${policy}";
 
-  static String m24(index) => "歷史金鑰 ${index}";
+  static String m26(index) => "歷史金鑰 ${index}";
 
-  static String m25(remaining, total) => "剩餘次數：${remaining}/${total}";
+  static String m27(remaining, total) => "剩餘次數：${remaining}/${total}";
 
-  static String m26(policy) => "觸碰：${policy}";
+  static String m28(policy) => "觸碰：${policy}";
 
-  static String m27(layout) => "目前：${layout}";
+  static String m29(layout) => "目前：${layout}";
 
-  static String m28(applet) => "重置後，${applet} 中的所有資料都將被刪除，無法復原。";
+  static String m30(applet) => "重置後，${applet} 中的所有資料都將被刪除，無法復原。";
 
-  static String m29(min) => "至少 ${min} 個字元";
+  static String m31(min) => "至少 ${min} 個字元";
 
-  static String m30(max) => "最多 ${max} 個字元";
+  static String m32(max) => "最多 ${max} 個字元";
 
-  static String m31(length) => "需要 ${length} 個字元";
+  static String m33(length) => "需要 ${length} 個字元";
 
-  static String m32(max) => "請輸入不大於 ${max} 的整數。";
+  static String m34(max) => "請輸入不大於 ${max} 的整數。";
 
-  static String m33(min) => "請輸入不小於 ${min} 的整數。";
+  static String m35(min) => "請輸入不小於 ${min} 的整數。";
 
-  static String m34(name) => "刪除 ${name} 的登入憑證？此操作無法復原，請先確認您有其他方式登入該服務。";
+  static String m36(name) => "刪除 ${name} 的登入憑證？此操作無法復原，請先確認您有其他方式登入該服務。";
 
-  static String m35(min) => "最短 PIN 長度只能調大、不能調小，且不得小於 ${min}。";
+  static String m37(min) => "最短 PIN 長度只能調大、不能調小，且不得小於 ${min}。";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -193,6 +197,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "ndefDeviceUniqueName": MessageLookupByLibrary.simpleMessage("唯一名稱（可選）"),
     "ndefDeviceVendor": MessageLookupByLibrary.simpleMessage("廠商"),
     "ndefDeviceVersion": MessageLookupByLibrary.simpleMessage("版本（可選）"),
+    "ndefDiscardDraftDescription": MessageLookupByLibrary.simpleMessage(
+      "重新整理並成功讀取標籤後，未儲存的修改將被捨棄。",
+    ),
     "ndefEditRecord": MessageLookupByLibrary.simpleMessage("編輯記錄"),
     "ndefEncoding": MessageLookupByLibrary.simpleMessage("文字編碼"),
     "ndefExternal": MessageLookupByLibrary.simpleMessage("外部類型"),
@@ -249,7 +256,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "ndefPhoneNumber": MessageLookupByLibrary.simpleMessage("電話號碼"),
     "ndefReadOnly": MessageLookupByLibrary.simpleMessage("NFC 標籤目前為唯讀。"),
     "ndefReadOnlyDescription": MessageLookupByLibrary.simpleMessage(
-      "目前無法寫入。請先在設定中關閉「NFC 標籤唯讀」。",
+      "NFC 標籤為唯讀，無法寫入。",
     ),
     "ndefReadOnlyStatus": MessageLookupByLibrary.simpleMessage("唯讀"),
     "ndefRecordId": MessageLookupByLibrary.simpleMessage("記錄 ID（可選，十六進位）"),
@@ -286,6 +293,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "ndefUnsavedChanges": MessageLookupByLibrary.simpleMessage("有尚未儲存的修改"),
     "ndefUri": MessageLookupByLibrary.simpleMessage("連結"),
     "ndefUriValue": MessageLookupByLibrary.simpleMessage("連結網址"),
+    "ndefUseOriginalCard": MessageLookupByLibrary.simpleMessage(
+      "請重新掃描或連接讀取此 NFC 標籤時使用的 CanoKey。",
+    ),
     "ndefWifi": MessageLookupByLibrary.simpleMessage("Wi-Fi"),
     "ndefWifiAuthentication": MessageLookupByLibrary.simpleMessage("驗證方式"),
     "ndefWifiEncryption": MessageLookupByLibrary.simpleMessage("加密方式"),
@@ -612,6 +622,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivDataRefreshIncomplete": MessageLookupByLibrary.simpleMessage(
       "狀態未能完整重新整理，目前顯示上次讀取的資料；可重新讀卡更新。",
     ),
+    "pivDecapsulateFile": MessageLookupByLibrary.simpleMessage("解封裝密文檔案"),
     "pivDelete": MessageLookupByLibrary.simpleMessage("刪除"),
     "pivDeleteSlot": m17,
     "pivDestinationSlot": MessageLookupByLibrary.simpleMessage("目標槽位"),
@@ -685,6 +696,8 @@ class MessageLookup extends MessageLookupByLibrary {
       "本次匯入會替換此槽位中現有的私密金鑰。",
     ),
     "pivImportingPrivateKey": MessageLookupByLibrary.simpleMessage("匯入私密金鑰"),
+    "pivInvalidCiphertextLength": m19,
+    "pivInvalidSeedLength": m20,
     "pivKeyGenerated": MessageLookupByLibrary.simpleMessage("金鑰已產生"),
     "pivKeyManagement": MessageLookupByLibrary.simpleMessage(
       "金鑰管理（Key Management）",
@@ -723,7 +736,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivMacOsOtherSlot": MessageLookupByLibrary.simpleMessage(
       "使用 CanoKey 登入 macOS，需要設定 9A 和 9D 兩個槽位。",
     ),
-    "pivMacOsSlotApplied": m19,
+    "pivMacOsSlotApplied": m21,
     "pivMacSetupConsent": MessageLookupByLibrary.simpleMessage(
       "我確認替換上面列出的金鑰或憑證。被替換的金鑰無法復原。",
     ),
@@ -801,7 +814,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivMoveKeyFailed": MessageLookupByLibrary.simpleMessage(
       "移動失敗，請選擇沒有金鑰的目標槽位。",
     ),
-    "pivMoveKeyFrom": m20,
+    "pivMoveKeyFrom": m22,
     "pivMoveKeyPrompt": MessageLookupByLibrary.simpleMessage(
       "僅移動私密金鑰；憑證會保留在原來的槽位中。",
     ),
@@ -817,7 +830,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "沒有可用的公開金鑰",
     ),
     "pivNotSelected": MessageLookupByLibrary.simpleMessage("未選擇"),
-    "pivOccupiedSlots": m21,
+    "pivOccupiedSlots": m23,
     "pivOldManagementKey": MessageLookupByLibrary.simpleMessage("目前管理金鑰"),
     "pivOldPUK": MessageLookupByLibrary.simpleMessage("目前 PUK"),
     "pivOperationRequiresPin": MessageLookupByLibrary.simpleMessage(
@@ -830,7 +843,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivOriginImported": MessageLookupByLibrary.simpleMessage("從檔案匯入"),
     "pivOverwrite": MessageLookupByLibrary.simpleMessage("覆蓋"),
     "pivOverwriteKey": MessageLookupByLibrary.simpleMessage("覆蓋金鑰"),
-    "pivOverwriteKeyPrompt": m22,
+    "pivOverwriteKeyPrompt": m24,
     "pivPageDescription": MessageLookupByLibrary.simpleMessage(
       "管理 CanoKey 中的 PIV 金鑰、憑證和 PIN。",
     ),
@@ -840,7 +853,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivPinManagement": MessageLookupByLibrary.simpleMessage("管理 PIN"),
     "pivPinPolicy": MessageLookupByLibrary.simpleMessage("PIN 策略"),
     "pivPinPolicyAlways": MessageLookupByLibrary.simpleMessage("每次驗證"),
-    "pivPinPolicyChip": m23,
+    "pivPinPolicyChip": m25,
     "pivPinPolicyDefault": MessageLookupByLibrary.simpleMessage("預設"),
     "pivPinPolicyNever": MessageLookupByLibrary.simpleMessage("從不驗證"),
     "pivPinPolicyOnce": MessageLookupByLibrary.simpleMessage("工作階段內驗證一次"),
@@ -866,9 +879,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivRandomManagementKey": MessageLookupByLibrary.simpleMessage("隨機產生"),
     "pivRetired1": MessageLookupByLibrary.simpleMessage("歷史金鑰 1"),
     "pivRetired2": MessageLookupByLibrary.simpleMessage("歷史金鑰 2"),
-    "pivRetiredSlot": m24,
+    "pivRetiredSlot": m26,
     "pivRetiredSlots": MessageLookupByLibrary.simpleMessage("歷史金鑰槽位"),
-    "pivRetries": m25,
+    "pivRetries": m27,
     "pivRetriesRemaining": MessageLookupByLibrary.simpleMessage("剩餘嘗試次數"),
     "pivRetriesUnknown": MessageLookupByLibrary.simpleMessage("剩餘次數：未知"),
     "pivReview": MessageLookupByLibrary.simpleMessage("確認"),
@@ -885,6 +898,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivSelectFilePrompt": MessageLookupByLibrary.simpleMessage(
       "選擇 PEM 或 DER 格式的憑證或私密金鑰檔案",
     ),
+    "pivSelectSeedFile": MessageLookupByLibrary.simpleMessage("選擇原始種子檔案"),
     "pivSelfSign": MessageLookupByLibrary.simpleMessage("產生自我簽署憑證"),
     "pivSelfSignCertificate": MessageLookupByLibrary.simpleMessage("產生自我簽署憑證"),
     "pivSelfSignedCertificateWarning": MessageLookupByLibrary.simpleMessage(
@@ -926,6 +940,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivSlotCardAuthenticationHint": MessageLookupByLibrary.simpleMessage(
       "用於驗證智慧卡身分，是否需要 PIN 取決於使用情境。",
     ),
+    "pivSlotCardChanged": MessageLookupByLibrary.simpleMessage(
+      "偵測到另一把 CanoKey。請重新整理 PIV 以載入這把鑰匙的插槽資訊。",
+    ),
     "pivSlotCertificateOnly": MessageLookupByLibrary.simpleMessage("僅憑證"),
     "pivSlotCleared": MessageLookupByLibrary.simpleMessage("槽位已清空"),
     "pivSlotColumn": MessageLookupByLibrary.simpleMessage("槽位"),
@@ -965,7 +982,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivTouchPolicyCached": MessageLookupByLibrary.simpleMessage(
       "觸碰後 15 秒內免確認",
     ),
-    "pivTouchPolicyChip": m26,
+    "pivTouchPolicyChip": m28,
     "pivTouchPolicyDefault": MessageLookupByLibrary.simpleMessage("預設"),
     "pivTouchPolicyNever": MessageLookupByLibrary.simpleMessage("無需觸碰"),
     "pivTransfer": MessageLookupByLibrary.simpleMessage("匯入/匯出"),
@@ -1036,6 +1053,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "seconds": MessageLookupByLibrary.simpleMessage("秒"),
     "select": MessageLookupByLibrary.simpleMessage("選擇"),
     "settings": MessageLookupByLibrary.simpleMessage("設定"),
+    "settingsAppearance": MessageLookupByLibrary.simpleMessage("外觀"),
     "settingsAppletStorageUsage": MessageLookupByLibrary.simpleMessage(
       "各應用程式使用空間",
     ),
@@ -1065,7 +1083,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "請輸入管理 PIN，預設值為 123456。它與 WebAuthn、OpenPGP、PIV 等應用程式的 PIN 分開設定。",
     ),
     "settingsKeyboardLayout": MessageLookupByLibrary.simpleMessage("鍵盤配置"),
-    "settingsKeyboardLayoutCurrent": m27,
+    "settingsKeyboardLayoutCurrent": m29,
     "settingsKeyboardLayoutCustom": MessageLookupByLibrary.simpleMessage(
       "自訂配置",
     ),
@@ -1095,7 +1113,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "settingsResetAllPrompt": MessageLookupByLibrary.simpleMessage(
       "即將抹除全部資料。當您確認後，CanoKey 將會多次閃爍，請在每次看到閃爍時觸碰，直到提示成功。",
     ),
-    "settingsResetApplet": m28,
+    "settingsResetApplet": m30,
     "settingsResetConditionNotSatisfying": MessageLookupByLibrary.simpleMessage(
       "目前 PIN 尚未鎖定，無法重置。",
     ),
@@ -1118,6 +1136,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "settingsStartPage": MessageLookupByLibrary.simpleMessage("起始頁"),
     "settingsStorageFree": MessageLookupByLibrary.simpleMessage("可用"),
     "settingsStorageUsage": MessageLookupByLibrary.simpleMessage("儲存用量"),
+    "settingsThemeDark": MessageLookupByLibrary.simpleMessage("深色"),
+    "settingsThemeLight": MessageLookupByLibrary.simpleMessage("淺色"),
+    "settingsThemeSystem": MessageLookupByLibrary.simpleMessage("跟隨系統"),
     "settingsWebAuthnApplet": MessageLookupByLibrary.simpleMessage("WebAuthn"),
     "settingsWebAuthnSm2Support": MessageLookupByLibrary.simpleMessage(
       "WebAuthn SM2",
@@ -1136,13 +1157,13 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "storageFull": MessageLookupByLibrary.simpleMessage("CanoKey 儲存空間不足"),
     "successfullyChanged": MessageLookupByLibrary.simpleMessage("修改成功"),
-    "validationAtLeastCharacters": m29,
-    "validationAtMostCharacters": m30,
-    "validationExactLength": m31,
+    "validationAtLeastCharacters": m31,
+    "validationAtMostCharacters": m32,
+    "validationExactLength": m33,
     "validationHexString": MessageLookupByLibrary.simpleMessage("請輸入十六進位字串"),
     "validationNumber": MessageLookupByLibrary.simpleMessage("請輸入整數。"),
-    "validationNumberMax": m32,
-    "validationNumberMin": m33,
+    "validationNumberMax": m34,
+    "validationNumberMin": m35,
     "viewUserId": MessageLookupByLibrary.simpleMessage("檢視使用者 ID"),
     "warning": MessageLookupByLibrary.simpleMessage("警告"),
     "webAuthnCredentials": MessageLookupByLibrary.simpleMessage("WebAuthn 憑證"),
@@ -1180,7 +1201,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "設定已儲存，但無法重新整理狀態。請重新讀取 CanoKey。",
     ),
     "webauthnDangerZone": MessageLookupByLibrary.simpleMessage("危險操作"),
-    "webauthnDelete": m34,
+    "webauthnDelete": m36,
     "webauthnForcePinChange": MessageLookupByLibrary.simpleMessage(
       "套用後強制變更 PIN",
     ),
@@ -1197,7 +1218,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "啟用後，重置 WebAuthn 需要長按觸摸 CanoKey 30 秒。此設定無法復原，只有重置 WebAuthn 才能清除。",
     ),
     "webauthnMinPinLength": MessageLookupByLibrary.simpleMessage("最短 PIN 長度"),
-    "webauthnMinPinLengthHint": m35,
+    "webauthnMinPinLengthHint": m37,
     "webauthnPinAuthBlocked": MessageLookupByLibrary.simpleMessage(
       "WebAuthn PIN 已暫時鎖定。請重新插拔 CanoKey 後再試一次。",
     ),

@@ -734,6 +734,41 @@ class S {
     );
   }
 
+  /// `Appearance`
+  String get settingsAppearance {
+    return Intl.message(
+      'Appearance',
+      name: 'settingsAppearance',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Follow system`
+  String get settingsThemeSystem {
+    return Intl.message(
+      'Follow system',
+      name: 'settingsThemeSystem',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Light`
+  String get settingsThemeLight {
+    return Intl.message(
+      'Light',
+      name: 'settingsThemeLight',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Dark`
+  String get settingsThemeDark {
+    return Intl.message('Dark', name: 'settingsThemeDark', desc: '', args: []);
+  }
+
   /// `Model`
   String get settingsModel {
     return Intl.message('Model', name: 'settingsModel', desc: '', args: []);
@@ -1124,11 +1159,31 @@ class S {
     );
   }
 
-  /// `Writing is disabled. Turn off NFC Tag Readonly in Settings to edit these records.`
+  /// `Writing is disabled while the NFC tag is read-only.`
   String get ndefReadOnlyDescription {
     return Intl.message(
-      'Writing is disabled. Turn off NFC Tag Readonly in Settings to edit these records.',
+      'Writing is disabled while the NFC tag is read-only.',
       name: 'ndefReadOnlyDescription',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Refreshing will discard your unsaved changes if the tag is read successfully.`
+  String get ndefDiscardDraftDescription {
+    return Intl.message(
+      'Refreshing will discard your unsaved changes if the tag is read successfully.',
+      name: 'ndefDiscardDraftDescription',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Scan or reconnect the CanoKey you used to read this NFC tag.`
+  String get ndefUseOriginalCard {
+    return Intl.message(
+      'Scan or reconnect the CanoKey you used to read this NFC tag.',
+      name: 'ndefUseOriginalCard',
       desc: '',
       args: [],
     );
@@ -3909,6 +3964,46 @@ class S {
     );
   }
 
+  /// `Choose a raw seed file`
+  String get pivSelectSeedFile {
+    return Intl.message(
+      'Choose a raw seed file',
+      name: 'pivSelectSeedFile',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The seed file must contain {length} bytes.`
+  String pivInvalidSeedLength(Object length) {
+    return Intl.message(
+      'The seed file must contain $length bytes.',
+      name: 'pivInvalidSeedLength',
+      desc: '',
+      args: [length],
+    );
+  }
+
+  /// `Decapsulate Ciphertext File`
+  String get pivDecapsulateFile {
+    return Intl.message(
+      'Decapsulate Ciphertext File',
+      name: 'pivDecapsulateFile',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The ciphertext file must contain {length} bytes.`
+  String pivInvalidCiphertextLength(Object length) {
+    return Intl.message(
+      'The ciphertext file must contain $length bytes.',
+      name: 'pivInvalidCiphertextLength',
+      desc: '',
+      args: [length],
+    );
+  }
+
   /// `PIN and Touch Policy`
   String get pivPinAndTouchPolicy {
     return Intl.message(
@@ -6364,6 +6459,16 @@ class S {
     return Intl.message(
       'The card or its management data does not match this pending change. Nothing was written. Return to the original card and keep both keys.',
       name: 'pivManagementKeyCardStateChanged',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `A different CanoKey was detected. Refresh PIV to load its slot information.`
+  String get pivSlotCardChanged {
+    return Intl.message(
+      'A different CanoKey was detected. Refresh PIV to load its slot information.',
+      name: 'pivSlotCardChanged',
       desc: '',
       args: [],
     );
