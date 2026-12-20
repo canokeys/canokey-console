@@ -8,13 +8,14 @@ class PivCertificateApi implements RustLibApi {
   PivCertificateApi({
     String algorithm = '1.2.840.113549.1.1.1',
     int bits = 2048,
+    String serialNumberHex = '01',
   }) : certificate = X509CertData(
          bytes: Uint8List.fromList([0x30, 0x01, 0x00]),
          subject: 'CN=Test',
          issuer: 'CN=CA',
          notBefore: '2026-01-01',
          notAfter: '2027-01-01',
-         serialNumber: '01',
+         serialNumber: serialNumberHex,
          signatureAlgorithm: '1.2.840.113549.1.1.11',
          signatureAlgorithmName: 'RSA-SHA256',
          publicKeyAlgorithmName: switch (algorithm) {

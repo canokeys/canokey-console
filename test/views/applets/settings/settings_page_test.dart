@@ -11,6 +11,8 @@ import 'package:canokey_console/helper/utils/screenshot_mode.dart';
 import 'package:canokey_console/main.dart';
 import 'package:canokey_console/models/webauthn.dart';
 import 'package:canokey_console/models/canokey.dart';
+import 'package:canokey_console/src/rust/api/protocol.dart'
+    show DeviceFeatures, ProductKind;
 import 'package:canokey_console/views/applets/settings/dialogs/applet_switches_dialog.dart';
 import 'package:canokey_console/views/applets/settings/dialogs/sm2_config_dialog.dart';
 import 'package:canokey_console/views/applets/settings/settings_page.dart';
@@ -22,6 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class _SettingsController extends SettingsController {
   Map<Func, bool>? submittedSwitches;
@@ -93,6 +96,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.runAsync(() => GoogleFonts.pendingFonts());
+      await tester.pumpAndSettle();
       Brightness brightness() =>
           Theme.of(tester.element(find.byType(SettingsPage))).brightness;
       expect(brightness(), Brightness.dark);
@@ -133,17 +138,65 @@ void main() {
       expect(brightness(), Brightness.light);
       expect(AdminTheme.theme.topBarTheme, TopBarTheme.lightTopBarTheme);
 
-    await tester.tap(appearance);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(S.current.settingsThemeDark));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(S.current.save));
-    await tester.pumpAndSettle();
-    expect(LocalStorage.getThemeMode(), ThemeMode.dark);
-    expect(brightness(), Brightness.dark);
+      await tester.tap(appearance);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(S.current.settingsThemeDark));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(S.current.save));
+      await tester.pumpAndSettle();
+      expect(LocalStorage.getThemeMode(), ThemeMode.dark);
+      expect(brightness(), Brightness.dark);
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('Air exposes only NFC routes without a global NFC switch', (
+    tester,
+  ) async {
+    const air = DeviceFeatures(
+      kind: ProductKind.air,
+      usb: false,
+      nfc: true,
+      nfcSwitch: false,
+      ndef: true,
+      pass: false,
+      keyboard: false,
+      webusb: false,
+      touch: false,
+      led: false,
+      featureMask: 0x34,
+      factoryReset: false,
+    );
+    final controller = _SettingsController()
+      ..polled = true
+      ..key = _legacyKey('4.0.0', features: air);
+    Get.put<SettingsController>(controller);
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    expect(find.text('LED'), findsNothing);
+    expect(find.text('NFC'), findsNothing);
+    expect(find.text(S.current.settingsResetPass), findsNothing);
+    expect(find.text(S.current.settingsResetAll), findsNothing);
+    final switches = find.text(S.current.settingsAppletSwitches);
+    await Scrollable.ensureVisible(tester.element(switches), alignment: .5);
+    await tester.pumpAndSettle();
+    await tester.tap(switches);
+    await tester.pumpAndSettle();
+    final dialog = find.byType(AppletSwitchesDialog);
+    expect(dialog, findsOneWidget);
+    Finder inDialog(String label) =>
+        find.descendant(of: dialog, matching: find.text(label));
+    expect(inDialog('USB'), findsNothing);
+    expect(inDialog('Pass'), findsNothing);
+    expect(inDialog('NFC'), findsNWidgets(2));
+    expect(inDialog('NFC Tag'), findsOneWidget);
+    await tester.tap(inDialog('NFC').first);
+    await tester.pump();
+    await tester.tap(find.text(S.current.save));
+    await tester.pump();
+    expect(controller.submittedSwitches, {Func.pivNfcSwitch: false});
+  });
 
   for (final firmware in ['1.0.0', '1.5.2', '1.6.2', '3.0.0']) {
     testWidgets('$firmware shows applet switches when NDEF is supported', (
@@ -256,6 +309,7 @@ void main() {
         expect(actions.top, greaterThan(info.bottom));
       }
       expect(find.text('CanoKey Canary'), findsOneWidget);
+      expect(find.text('4294967295'), findsOneWidget);
       expect(find.text('230A454D4D313633202018694B'), findsOneWidget);
       await tester.ensureVisible(find.text('Reset CanoKey'));
       await tester.pumpAndSettle();
@@ -325,8 +379,14 @@ void main() {
   });
 }
 
-CanoKey _legacyKey(String firmware, {bool ndefEnabled = true}) => CanoKey(
-  model: 'CanoKey',
+CanoKey _legacyKey(
+  String firmware, {
+  bool ndefEnabled = true,
+  DeviceFeatures? features,
+}) => CanoKey(
+  model: features?.kind == ProductKind.air ? 'CanoKey Air' : 'CanoKey',
+  features: features,
+  featureSwitchesSupported: features != null,
   sn: 'FFFFFFFF',
   chipId: '0102',
   firmwareVersion: firmware,

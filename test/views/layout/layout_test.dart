@@ -12,12 +12,14 @@ import 'package:canokey_console/views/applets/oath/widgets/top_actions.dart'
 import 'package:canokey_console/views/layout/layout.dart';
 import 'package:canokey_console/views/layout/left_bar.dart';
 import 'package:canokey_console/views/layout/top_bar.dart';
+import 'package:canokey_console/views/starter_screen.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 void main() {
   setUp(() {
@@ -25,6 +27,42 @@ void main() {
   });
 
   tearDown(Get.reset);
+
+  testWidgets('home menu hint follows the dark theme', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final theme = AppTheme.darkTheme;
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: theme,
+        locale: const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans'),
+        localizationsDelegates: const [
+          S.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: S.delegate.supportedLocales,
+        home: const StarterScreen(),
+      ),
+    );
+
+    await tester.runAsync(() => GoogleFonts.pendingFonts());
+    await tester.pumpAndSettle();
+    final hint = find.descendant(
+      of: find.byType(CustomScrollView),
+      matching: find.byIcon(Icons.menu),
+    );
+    final color = tester.widget<Icon>(hint).color!;
+    final background = theme.scaffoldBackgroundColor;
+    expect(
+      (color.computeLuminance() + .05) / (background.computeLuminance() + .05),
+      greaterThanOrEqualTo(3),
+    );
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   for (final dark in [false, true]) {
     for (final size in [const Size(1366, 1024), const Size(1024, 1366)]) {
@@ -111,6 +149,8 @@ void main() {
           expectedBrightness,
         );
         expect(tester.takeException(), isNull);
+        await tester.runAsync(() => GoogleFonts.pendingFonts());
+        await tester.pumpAndSettle();
         await tester.pumpWidget(const SizedBox.shrink());
       }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
     }

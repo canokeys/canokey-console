@@ -43,8 +43,11 @@ void main() {
   });
 
   test('requires enabled, observed 4.0 IDs for the new PIV algorithms', () {
-    final raw = [...PivAlgorithmExtensionConfig.defaults.encode(), 0x67, 0x68];
+    final short = [...PivAlgorithmExtensionConfig.defaults.encode(), 0x67, 0x68];
+    final raw = [...short, 0xe8, 0xe9, 0xe4, 0xe7];
     final controller = controllerFor('4.0.0');
+    controller.algorithmExtensionConfig = PivAlgorithmExtensionConfig.decode(short);
+    expect(controller.canConfigureAlgorithmIds, isFalse);
     for (final algorithm in [AlgorithmType.mldsa44, AlgorithmType.mlkem512]) {
       expect(controller.supportsAlgorithm(algorithm), isFalse);
     }

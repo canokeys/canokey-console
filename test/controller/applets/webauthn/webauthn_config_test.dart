@@ -16,6 +16,8 @@ class _Controller extends WebAuthnController {
   @override
   bool get supportsConfig => true;
   @override
+  Future<bool> canEnableLongTouch() async => true;
+  @override
   Future<void> doRefreshData() async {
     // Reproduce the real refresh entry point's non-reentrant session boundary.
     await SmartCard.process((_) async {});

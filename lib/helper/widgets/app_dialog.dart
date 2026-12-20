@@ -405,7 +405,11 @@ class AppDialogAction extends StatelessWidget {
             : destructive
             ? colors.error
             : const Color(0xff009b83),
-        foregroundColor: secondary ? colors.onSurface : Colors.white,
+        foregroundColor: secondary
+            ? colors.onSurface
+            : destructive
+            ? colors.onError
+            : Colors.white,
         minimumSize: const Size(96, 48),
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
         textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),

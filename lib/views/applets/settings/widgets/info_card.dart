@@ -1,8 +1,10 @@
 import 'package:canokey_console/helper/widgets/applet_section_card.dart';
 import 'package:canokey_console/generated/l10n.dart';
+import 'package:canokey_console/helper/utils/serial_number.dart';
 import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:canokey_console/helper/widgets/lucide_icons.dart';
 import 'package:canokey_console/models/canokey.dart';
+import 'package:canokey_console/src/rust/api/protocol.dart' show ProductKind;
 import 'package:canokey_console/views/applets/settings/dialogs/storage_usage_dialog.dart';
 import 'package:canokey_console/views/applets/settings/widgets/info_item.dart';
 import 'package:canokey_console/views/applets/settings/widgets/settings_surface.dart';
@@ -25,10 +27,12 @@ class InfoCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           CustomizedText.titleLarge(
-            canokey.model,
+            canokey.model.isEmpty ? S.of(context).deviceUnknownModel : canokey.model,
             fontSize: 22,
             fontWeight: 600,
           ),
+          if (canokey.features?.kind == ProductKind.dev)
+            CustomizedText.bodyMedium(S.of(context).deviceDevelopmentOnly),
           const SizedBox(height: 12),
           SettingsRows(
             children: [
@@ -41,7 +45,10 @@ class InfoCard extends StatelessWidget {
                   title: S.of(context).settingsCoreCommit,
                   value: canokey.coreCommit!,
                 ),
-              InfoItem(title: S.of(context).settingsSN, value: canokey.sn),
+              InfoItem(
+                title: S.of(context).settingsSN,
+                value: serialNumberToDecimal(canokey.sn),
+              ),
               InfoItem(
                 title: S.of(context).settingsChipId,
                 value: canokey.chipId,

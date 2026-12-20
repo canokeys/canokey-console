@@ -11,7 +11,8 @@ import 'package:flutter/material.dart';
 class OpenPgpKeySlotsCard extends StatelessWidget {
   final OpenPgpCardInfo info;
 
-  const OpenPgpKeySlotsCard({super.key, required this.info});
+  final bool supportsTouch;
+  const OpenPgpKeySlotsCard({super.key, required this.info, this.supportsTouch = true});
 
   @override
   Widget build(BuildContext context) {
@@ -90,7 +91,7 @@ class OpenPgpKeySlotsCard extends StatelessWidget {
                   : S.of(context).openpgpKeyEmpty,
               muted: !slot.hasKey,
             ),
-            _chip(
+            if (supportsTouch) _chip(
               context,
               _touchPolicyLabel(context, slot.touchPolicy),
               muted: true,

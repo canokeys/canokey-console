@@ -42,7 +42,9 @@ class OpenPgpCardClient extends ProfileCardClient {
     final pinState = _parsePinState(_bytes(discretionary[0xC4]));
     final fingerprints = _splitFixed(_bytes(discretionary[0xC5]), 20);
     final generationTimes = _splitFixed(_bytes(discretionary[0xCD]), 4);
-    final touchCacheTime = await _readTouchCacheTime();
+    final touchCacheTime = lease.features?.touch == false
+        ? null
+        : await _readTouchCacheTime();
 
     final slots = <OpenPgpKeyType, OpenPgpKeySlotInfo>{};
     for (final type in OpenPgpKeyType.values) {

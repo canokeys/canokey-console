@@ -35,6 +35,7 @@ class OathController extends PollingController {
   final Rxn<QrScanResult> qrScanResult = Rxn<QrScanResult>();
   final _localCodeCache = CredentialCache('OATH');
   final Map<String, OathItem> oathMap = {};
+  bool supportsKeyboard = true;
   OathVersion version = OathVersion.v1;
   AppLifecycleListener? _lifecycleListener;
   Timer? _totpExpiryTimer;
@@ -64,8 +65,9 @@ class OathController extends PollingController {
       final state = WidgetsBinding.instance.lifecycleState;
       if (state == AppLifecycleState.hidden ||
           state == AppLifecycleState.paused ||
-          state == AppLifecycleState.detached)
+          state == AppLifecycleState.detached) {
         return;
+      }
     }
     _resumeTotpCountdown();
   }
@@ -154,7 +156,10 @@ class OathController extends PollingController {
   ) async {
     log.t('Call OathController.addAccount');
     await SmartCard.process((String sn) async {
-      final (authenticated, key) = await _authenticate(sn);
+      final (authenticated, key) = await _authenticate(
+        sn,
+        requireTouch: requireTouch,
+      );
       try {
         if (!authenticated) {
           return;
@@ -340,7 +345,10 @@ class OathController extends PollingController {
   Future<void> setDefault(String name, int slot, bool withEnter) async {
     log.t('Call OathController.setDefault');
     await SmartCard.process((String sn) async {
-      final (authenticated, key) = await _authenticate(sn);
+      final (authenticated, key) = await _authenticate(
+        sn,
+        requireKeyboard: true,
+      );
       try {
         if (!authenticated) {
           return;
@@ -472,9 +480,19 @@ class OathController extends PollingController {
   ///
   /// We first try to use the local cache. If not cached, try LocalStorage.
   /// Finally, prompt the user for code.
-  Future<(bool, Uint8List?)> _authenticate(String sn) async {
-    // First check if authentication is required
+  Future<(bool, Uint8List?)> _authenticate(
+    String sn, {
+    bool requireTouch = false,
+    bool requireKeyboard = false,
+  }) async {
     await _client.prepare();
+    final features = SmartCard.currentLease.features;
+    supportsKeyboard = features?.keyboard ?? true;
+    if ((requireKeyboard && !supportsKeyboard) ||
+        (requireTouch && features?.touch == false)) {
+      Prompts.showPrompt(S.current.notSupported, ContentThemeColor.warning);
+      return (false, null);
+    }
     final selection = await _client.select();
     version = selection.version;
     if (version == OathVersion.legacy || !selection.requiresCode) {

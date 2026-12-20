@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:convert';
 import 'package:canokey_console/helper/utils/card_session.dart';
+import 'package:canokey_console/models/canokey.dart';
+import 'package:canokey_console/helper/theme/admin_theme.dart';
 
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/storage/local_storage.dart';
@@ -21,7 +23,7 @@ final log = Logging.logger('AdminApplet');
 /// If the user allows to save the PIN, the cache is also saved in the local storage, which
 /// is identified by the sn.
 mixin AdminApplet on GetxController {
-  final AdminCardClient _adminCardClient = AdminCardClient();
+  late final AdminCardClient _adminCardClient = AdminCardClient();
   AdminCardClient get adminCardClient => _adminCardClient;
   Uint8List? _leasePin;
   CardLease? _pinLease;
@@ -67,6 +69,23 @@ mixin AdminApplet on GetxController {
 
   final _localPinCache = CredentialCache('ADMIN');
   final String _tag = 'ADMIN';
+
+  /// Check the connected key before a cached PIN or a multi-step write.
+  Future<bool> authenticateFor(String sn, Iterable<Func> requested) async {
+    await adminCardClient.prepareIfStale();
+    final features = adminCardClient.lease.features;
+    if (features != null) {
+      final version = CanoKey.functionSetFromFirmwareVersion(
+        await adminCardClient.readFirmwareVersion(),
+      );
+      final available = CanoKey.supportedFunctions(version, features);
+      if (!available.containsAll(requested)) {
+        Prompts.showPrompt(S.current.notSupported, ContentThemeColor.warning);
+        return false;
+      }
+    }
+    return authenticate(sn);
+  }
 
   /// Returns true if CanoKey is authenticated. Must be called within SmartCard.process.
   ///
@@ -142,7 +161,12 @@ mixin AdminApplet on GetxController {
   Future<bool> _selectAndVerifyPin(String pin, String expectedSerial) async {
     _forgetLeasePin();
     final lease = SmartCard.currentLease;
-    await adminCardClient.prepare();
+    final binding = adminCardClient.currentProfile;
+    if (binding == null ||
+        !identical(binding.lease, lease) ||
+        !binding.selectionFresh) {
+      await adminCardClient.prepare();
+    }
     // A real serial read, not the bootstrap-fed observation: this is the only
     // point that can detect the card being swapped before authentication.
     if (await adminCardClient.readSerialFromCard() !=

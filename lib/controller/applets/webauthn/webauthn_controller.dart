@@ -202,22 +202,32 @@ class WebAuthnController extends PollingController {
     );
   }
 
+  Future<bool> canEnableLongTouch() async {
+    final status = await AppletSwitches.readStatus();
+    return status.webAuthnEnabled && status.device?.touch != false;
+  }
+
   Future<bool> enableLongTouchForReset() async {
     log.t('Call WebAuthnController.enableLongTouchForReset');
-    return _runAuthenticatorConfig((token) => token.enableLongTouchForReset());
+    return _runAuthenticatorConfig(
+      (token) => token.enableLongTouchForReset(),
+      requiresTouch: true,
+    );
   }
 
   /// Run one authenticatorConfig operation with a fresh cfg (0x20) token;
   /// never reuse the credmgmt (0x04) token.
   Future<bool> _runAuthenticatorConfig(
-    Future<void> Function(WebAuthnPinToken token) operation,
-  ) async {
+    Future<void> Function(WebAuthnPinToken token) operation, {
+    bool requiresTouch = false,
+  }) async {
     if (!supportsConfig) {
       return false;
     }
 
     var succeeded = false;
     await SmartCard.process((String sn) async {
+      if (requiresTouch && !await canEnableLongTouch()) return;
       final pinToken = await _getPinToken(
         sn,
         permissions: WebAuthnCardClient.permissionAuthenticatorConfig,

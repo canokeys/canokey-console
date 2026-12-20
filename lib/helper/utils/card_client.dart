@@ -165,7 +165,17 @@ abstract class ProfileCardClient extends CardClientBase {
         binding.close();
         if (identical(_profile, binding)) _profile = null;
       });
+      final features = profile.deviceFeatures();
+      if (features != null &&
+          (lease.medium == CardMedium.usb && !features.usb ||
+              lease.medium == CardMedium.nfc && !features.nfc)) {
+        throw UnsupportedError('Device does not support this connection');
+      }
+      lease.features = features;
       _profile = binding;
+      if (transport is SmartCardApduTransport) {
+        SmartCard.device.value = features;
+      }
     } catch (_) {
       binding.close();
       rethrow;

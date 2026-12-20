@@ -340,7 +340,8 @@ class _AddAccountDialogState extends BaseDialogState<AddAccountDialog>
               child: Column(
                 children: [
                   _buildBasicFields(),
-                  _buildTouchRequirement(),
+                  if (SmartCard.device.value?.touch != false)
+                    _buildTouchRequirement(),
                   _buildAdvancedSettings(),
                   if (formData.oathType.value == OathType.hotp)
                     _buildHotpCounter(),

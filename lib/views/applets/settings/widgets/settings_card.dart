@@ -31,10 +31,9 @@ class SettingsCard extends StatelessWidget {
     );
   }
 
-  void _showAppletSwitchesDialog(Set<Func> functionSet) {
+  void _showAppletSwitchesDialog() {
     AppletSwitchesDialog.show(
       canokey: controller.key,
-      functionSet: functionSet,
       onConfirm: controller.changeSwitches,
     );
   }
@@ -49,17 +48,6 @@ class SettingsCard extends StatelessWidget {
       canChangeEnabled: config.canChangeEnabled,
       onConfirm: controller.changeSm2Config,
     );
-  }
-
-  bool _hasAppletSwitches(Set<Func> functionSet) {
-    return functionSet.contains(Func.ndefEnabled) ||
-        (controller.key.featureSwitchesSupported &&
-            (functionSet.contains(Func.passSwitch) ||
-                functionSet.contains(Func.webAuthnSwitch) ||
-                functionSet.contains(Func.pivCcIdSwitch) ||
-                functionSet.contains(Func.pivNfcSwitch) ||
-                functionSet.contains(Func.openPgpCcIdSwitch) ||
-                functionSet.contains(Func.openPgpNfcSwitch)));
   }
 
   @override
@@ -140,12 +128,13 @@ class SettingsCard extends StatelessWidget {
               ),
             ),
           },
-          if (_hasAppletSwitches(functionSet)) ...{
+          if (functionSet.contains(Func.ndefEnabled) ||
+              functionSet.any(CanoKey.featureBits.containsKey)) ...{
             InfoItem(
               iconData: LucideIcons.settings2,
               title: S.of(context).settingsAppletSwitches,
               value: '',
-              onTap: () => _showAppletSwitchesDialog(functionSet),
+              onTap: _showAppletSwitchesDialog,
             ),
           },
           if (functionSet.contains(Func.webAuthnSm2Support)) ...{

@@ -12,27 +12,20 @@ class AppletSwitchesDialog extends BaseDialog {
   @override
   double get contentWidth => AppDialogWidth.medium;
   final CanoKey canokey;
-  final Set<Func> functionSet;
   final Future<void> Function(Map<Func, bool> values) onConfirm;
 
   const AppletSwitchesDialog({
     super.key,
     required this.canokey,
-    required this.functionSet,
     required this.onConfirm,
   });
 
   static Future<void> show({
     required CanoKey canokey,
-    required Set<Func> functionSet,
     required Future<void> Function(Map<Func, bool> values) onConfirm,
   }) {
     return AppDialog.show(
-      AppletSwitchesDialog(
-        canokey: canokey,
-        functionSet: functionSet,
-        onConfirm: onConfirm,
-      ),
+      AppletSwitchesDialog(canokey: canokey, onConfirm: onConfirm),
     );
   }
 
@@ -51,22 +44,16 @@ class _AppletSwitchesDialogState extends BaseDialogState<AppletSwitchesDialog>
   @override
   void initState() {
     super.initState();
+    final supported = widget.canokey.getFunctionSet();
     _initialValues = {
-      if (_supports(Func.passSwitch))
-        Func.passSwitch: widget.canokey.passEnabled,
-      if (_supports(Func.webAuthnSwitch))
-        Func.webAuthnSwitch: widget.canokey.webAuthnEnabled,
-      if (_supports(Func.ndefEnabled))
-        Func.ndefEnabled: widget.canokey.ndefEnabled,
-      if (_supports(Func.pivCcIdSwitch))
-        Func.pivCcIdSwitch: widget.canokey.pivCcIdEnabled,
-      if (_supports(Func.pivNfcSwitch))
-        Func.pivNfcSwitch: widget.canokey.pivNfcEnabled,
-      if (_supports(Func.openPgpCcIdSwitch))
-        Func.openPgpCcIdSwitch: widget.canokey.openPgpCcIdEnabled,
-      if (_supports(Func.openPgpNfcSwitch))
-        Func.openPgpNfcSwitch: widget.canokey.openPgpNfcEnabled,
-    };
+      Func.passSwitch: widget.canokey.passEnabled,
+      Func.webAuthnSwitch: widget.canokey.webAuthnEnabled,
+      Func.ndefEnabled: widget.canokey.ndefEnabled,
+      Func.pivCcIdSwitch: widget.canokey.pivCcIdEnabled,
+      Func.pivNfcSwitch: widget.canokey.pivNfcEnabled,
+      Func.openPgpCcIdSwitch: widget.canokey.openPgpCcIdEnabled,
+      Func.openPgpNfcSwitch: widget.canokey.openPgpNfcEnabled,
+    }..removeWhere((func, _) => !supported.contains(func));
     _values = {
       for (final entry in _initialValues.entries) entry.key: entry.value.obs,
     };
@@ -74,8 +61,6 @@ class _AppletSwitchesDialogState extends BaseDialogState<AppletSwitchesDialog>
 
   @override
   Widget buildDialogContent() {
-    final supportsNfc = widget.functionSet.contains(Func.nfcSwitch);
-
     return Obx(
       () => AppDialogColumn(
         mainAxisSize: MainAxisSize.min,
@@ -93,34 +78,27 @@ class _AppletSwitchesDialogState extends BaseDialogState<AppletSwitchesDialog>
               mainAxisSize: MainAxisSize.min,
               children: [
                 _row('Pass', switches: {Func.passSwitch: S.of(context).enable}),
-                const SizedBox.shrink(),
                 _row(
                   'WebAuthn',
                   switches: {Func.webAuthnSwitch: S.of(context).enable},
                 ),
-                const SizedBox.shrink(),
-                if (_supports(Func.ndefEnabled)) ...[
-                  _row(
-                    'NFC Tag',
-                    switches: {Func.ndefEnabled: S.of(context).enable},
-                  ),
-                  const SizedBox.shrink(),
-                ],
+                _row(
+                  'NFC Tag',
+                  switches: {Func.ndefEnabled: S.of(context).enable},
+                ),
                 _row(
                   'PIV',
-                  switches: supportsNfc
-                      ? {Func.pivCcIdSwitch: 'USB', Func.pivNfcSwitch: 'NFC'}
-                      : {Func.pivCcIdSwitch: S.of(context).enable},
+                  switches: {
+                    Func.pivCcIdSwitch: 'USB',
+                    Func.pivNfcSwitch: 'NFC',
+                  },
                 ),
-                const SizedBox.shrink(),
                 _row(
                   'OpenPGP',
-                  switches: supportsNfc
-                      ? {
-                          Func.openPgpCcIdSwitch: 'USB',
-                          Func.openPgpNfcSwitch: 'NFC',
-                        }
-                      : {Func.openPgpCcIdSwitch: S.of(context).enable},
+                  switches: {
+                    Func.openPgpCcIdSwitch: 'USB',
+                    Func.openPgpNfcSwitch: 'NFC',
+                  },
                 ),
               ],
             ),
@@ -228,17 +206,6 @@ class _AppletSwitchesDialogState extends BaseDialogState<AppletSwitchesDialog>
     );
   }
 
-  bool _supports(Func func) {
-    if (!widget.functionSet.contains(func)) {
-      return false;
-    }
-    if (_featureSwitches.contains(func) &&
-        !widget.canokey.featureSwitchesSupported) {
-      return false;
-    }
-    return true;
-  }
-
   Future<void> _submit() async {
     final changed = <Func, bool>{};
     for (final entry in _values.entries) {
@@ -248,13 +215,4 @@ class _AppletSwitchesDialogState extends BaseDialogState<AppletSwitchesDialog>
     }
     await widget.onConfirm(changed);
   }
-
-  static const Set<Func> _featureSwitches = {
-    Func.passSwitch,
-    Func.webAuthnSwitch,
-    Func.pivCcIdSwitch,
-    Func.pivNfcSwitch,
-    Func.openPgpCcIdSwitch,
-    Func.openPgpNfcSwitch,
-  };
 }

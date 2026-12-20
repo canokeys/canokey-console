@@ -161,6 +161,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "desktopPollError": MessageLookupByLibrary.simpleMessage(
       "Could not connect to CanoKey over USB. Check the connection, then reopen this app. Error details:",
     ),
+    "deviceDevelopmentOnly": MessageLookupByLibrary.simpleMessage(
+      "For development and diagnostics only",
+    ),
+    "deviceUnknownModel": MessageLookupByLibrary.simpleMessage("Unknown model"),
     "disable": MessageLookupByLibrary.simpleMessage("Disable"),
     "disableSound": MessageLookupByLibrary.simpleMessage("Sound disabled"),
     "disagreeAndExit": MessageLookupByLibrary.simpleMessage(
@@ -1358,6 +1362,31 @@ class MessageLookup extends MessageLookupByLibrary {
       "Privacy Policy",
     ),
     "privacyPolicy": MessageLookupByLibrary.simpleMessage("Privacy Policy"),
+    "readerAutomatic": MessageLookupByLibrary.simpleMessage("Automatic"),
+    "readerDenied": MessageLookupByLibrary.simpleMessage(
+      "USB access denied. Select the reader again.",
+    ),
+    "readerEmpty": MessageLookupByLibrary.simpleMessage(
+      "No external readers found",
+    ),
+    "readerExternal": MessageLookupByLibrary.simpleMessage(
+      "External NFC reader",
+    ),
+    "readerFailed": MessageLookupByLibrary.simpleMessage(
+      "Read failed. Remove the key and try again.",
+    ),
+    "readerMissing": MessageLookupByLibrary.simpleMessage(
+      "Connect the selected reader",
+    ),
+    "readerMode": MessageLookupByLibrary.simpleMessage("Connection"),
+    "readerReading": MessageLookupByLibrary.simpleMessage("Reading CanoKey…"),
+    "readerReady": MessageLookupByLibrary.simpleMessage("Connected via NFC"),
+    "readerUnsupported": MessageLookupByLibrary.simpleMessage(
+      "Card not recognized. Try a CanoKey.",
+    ),
+    "readerWaiting": MessageLookupByLibrary.simpleMessage(
+      "Place your CanoKey on the reader",
+    ),
     "readingAlertMessage": MessageLookupByLibrary.simpleMessage(
       "Keep CanoKey near your phone until reading finishes.",
     ),

@@ -38,11 +38,7 @@ void main() {
         for (final dialog in <Widget>[
           const LanguageDialog(),
           const ThemeModeDialog(),
-          AppletSwitchesDialog(
-            canokey: card,
-            functionSet: card.getFunctionSet(),
-            onConfirm: (_) async {},
-          ),
+          AppletSwitchesDialog(canokey: card, onConfirm: (_) async {}),
           SwitchDialog(title: 'NFC', initialValue: true, onConfirm: (_) {}),
         ]) {
           await tester.pumpWidget(_app(dialog, dark: dark, scale: scale));
@@ -69,7 +65,6 @@ void main() {
       _app(
         AppletSwitchesDialog(
           canokey: card,
-          functionSet: card.getFunctionSet(),
           onConfirm: (values) async {
             submitted = values;
           },
@@ -102,7 +97,6 @@ void main() {
       _app(
         AppletSwitchesDialog(
           canokey: card,
-          functionSet: card.getFunctionSet(),
           onConfirm: (values) async => submitted = values,
         ),
       ),

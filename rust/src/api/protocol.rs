@@ -216,11 +216,44 @@ enum Inner {
     BootstrapSerial(Operation<ResponseData>),
     NdefCapability(Operation<ndef::NdefCapability>),
     NdefMessage(Operation<ndef::NdefMessage>),
+    CtapAction(Operation<()>),
     CtapGetInfo(Operation<ctap::AuthenticatorInfo>),
     CtapPinSession(Operation<ctap::PinSession>),
     CtapPinToken(Operation<ctap::PinToken>, ctap::PinUvAuthProtocol),
     CtapRps(Operation<Vec<ctap::credmgmt::RpEntry>>),
     CtapCredentials(Operation<Vec<ctap::credmgmt::CredentialEntry>>),
+}
+
+/// The last link to the key, independent of the host-side reader interface.
+#[derive(Clone, Copy)]
+pub enum CardMedium {
+    Usb,
+    Nfc,
+}
+
+#[derive(Clone, Copy)]
+pub enum ProductKind {
+    Unknown,
+    Dev,
+    Nano,
+    Canary,
+    Air,
+}
+
+/// UI snapshot only. libcanokey checks each profile-bound operation again.
+pub struct DeviceFeatures {
+    pub kind: ProductKind,
+    pub usb: bool,
+    pub nfc: bool,
+    pub nfc_switch: bool,
+    pub ndef: bool,
+    pub pass: bool,
+    pub keyboard: bool,
+    pub webusb: bool,
+    pub touch: bool,
+    pub led: bool,
+    pub feature_mask: u8,
+    pub factory_reset: bool,
 }
 
 /// Immutable observations of one device. Dart binds this owner to a card lease.
@@ -254,6 +287,45 @@ impl ProtocolProfile {
     #[flutter_rust_bridge::frb(sync)]
     pub fn model(&self) -> Option<String> {
         self.inner.as_ref()?.info().model().map(str::to_owned)
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn device_features(&self) -> Option<DeviceFeatures> {
+        use canokey::{Capability as C, DeviceKind, Support};
+        let profile = self.inner.as_ref()?;
+        // Pre-release NFC-only boards reported this name before Air shipped.
+        let kind = match (profile.kind(), profile.info().model()) {
+            (DeviceKind::Unknown, Some("CanoKey Card")) => DeviceKind::Air,
+            (kind, _) => kind,
+        };
+        let hw = kind.capabilities();
+        let available = |key| profile.capability(key).support != Support::Unsupported;
+        let supported = |value| value != Support::Unsupported;
+        Some(DeviceFeatures {
+            kind: match kind {
+                DeviceKind::Dev => ProductKind::Dev,
+                DeviceKind::Nano => ProductKind::Nano,
+                DeviceKind::Canary => ProductKind::Canary,
+                DeviceKind::Air => ProductKind::Air,
+                _ => ProductKind::Unknown,
+            },
+            usb: supported(hw.usb),
+            nfc: supported(hw.nfc),
+            nfc_switch: supported(hw.nfc_switch) && available(C::AdminNfc),
+            ndef: supported(hw.ndef) && available(C::Ndef),
+            pass: supported(hw.pass) && available(C::AdminPassConfig),
+            keyboard: supported(hw.keyboard),
+            webusb: supported(hw.webusb) && available(C::AdminWebUsb),
+            touch: supported(hw.touch),
+            led: supported(hw.led) && available(C::AdminLed),
+            feature_mask: profile.admin_feature_mask().unwrap_or(0) & hw.feature_mask(),
+            // Console has no NFC power-on presence ceremony yet.
+            factory_reset: supported(hw.usb)
+                && profile.medium() == canokey::ConnectionMedium::Usb
+                && profile.capability(C::AdminFactoryReset).support == Support::Supported
+                && (kind != DeviceKind::Unknown
+                    || profile.info().model() == Some("CanoKey Pigeon")),
+        })
     }
 
     /// The serial observed during explicit discovery. Missing observations stay absent.
@@ -516,6 +588,36 @@ impl ProtocolOperation {
         }
     }
 
+    /// Bind the medium once, before discovery or a standalone CTAP SELECT.
+    /// Other operations use their already-bound profile or raw command.
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn start_on(&mut self, medium: CardMedium) -> ProtocolStep {
+        let link = match medium {
+            CardMedium::Usb => canokey::ConnectionMedium::Usb,
+            CardMedium::Nfc => canokey::ConnectionMedium::Nfc,
+        };
+        let slot = self.inner.get_mut().unwrap_or_else(|e| e.into_inner());
+        if let Some(inner) = slot.take() {
+            let bound = match inner {
+                Inner::Probe(op) => op.with_medium(link).map(Inner::Probe),
+                Inner::CtapAction(op) => op.with_medium(link).map(Inner::CtapAction),
+                Inner::CtapGetInfo(op) => op.with_medium(link).map(Inner::CtapGetInfo),
+                Inner::CtapPinSession(op) => op.with_medium(link).map(Inner::CtapPinSession),
+                Inner::CtapPinToken(op, protocol) => op
+                    .with_medium(link)
+                    .map(|op| Inner::CtapPinToken(op, protocol)),
+                Inner::CtapRps(op) => op.with_medium(link).map(Inner::CtapRps),
+                Inner::CtapCredentials(op) => op.with_medium(link).map(Inner::CtapCredentials),
+                other => Ok(other),
+            };
+            match bound {
+                Ok(inner) => *slot = Some(inner),
+                Err(error) => return ProtocolStep::failure(error),
+            }
+        }
+        self.start()
+    }
+
     /// Start exactly once; subsequent calls report an operation-state error.
     #[flutter_rust_bridge::frb(sync)]
     pub fn start(&mut self) -> ProtocolStep {
@@ -591,7 +693,9 @@ impl ProtocolOperation {
                     .collect();
                 let raw = config.raw().to_vec();
                 observations.algorithm_config = Some(config);
-                match canokey::DeviceProfile::from_observations(observations) {
+                match canokey::DeviceProfile::from_observations(observations)
+                    .and_then(|p| p.with_medium(previous.medium()))
+                {
                     Ok(profile) => ProtocolStep {
                         data: Some(raw),
                         profile: Some(ProtocolProfile {
@@ -604,7 +708,9 @@ impl ProtocolOperation {
             }),
             Some(Inner::Certificate(op)) => drive(op, response, |data| bytes(data.der().to_vec())),
             Some(Inner::Credential(op)) => drive(op, response, |_| bytes(Vec::new())),
-            Some(Inner::Management(op)) => drive(op, response, |_| bytes(Vec::new())),
+            Some(Inner::Management(op) | Inner::CtapAction(op)) => {
+                drive(op, response, |_| bytes(Vec::new()))
+            }
             Some(Inner::BootstrapSelect(op)) => drive(op, response, |outcome| {
                 match outcome.ensure_success(Phase::Select) {
                     Ok(()) => bytes(Vec::new()),

@@ -60,13 +60,17 @@ void main() {
       });
 
       await _waitUntil(() => SmartCard.connectionType == ConnectionType.ccid);
+      expect(Logging.store.text, contains('CanoKey (USB). SN: 1131796.'));
+      expect(Logging.store.text, contains('C-APDU: 00A4040005F000000000'));
+      expect(Logging.store.text, contains('SW=9000 (6 bytes) SN=1131796'));
       expect(await SmartCard.transceive('00FE679D04A1A2A3A4'), 'B1B2B3B49000');
-      expect(Logging.store.text, contains('C-APDU: 00FE679D (9 bytes)'));
+      expect(Logging.store.text, contains('C-APDU: 00FE679D04<redacted> (9 bytes)'));
       expect(Logging.store.text, contains('R-APDU: SW=9000 (6 bytes)'));
       expect(Logging.store.text, isNot(contains('A1A2A3A4')));
       expect(Logging.store.text, isNot(contains('B1B2B3B4')));
       readers = [];
       await _waitUntil(() => SmartCard.connectionType == ConnectionType.none);
+      expect(Logging.store.text, contains('CanoKey (USB) removed: 1131796.'));
       readers = ['CanoKey Pigeon'];
       await _waitUntil(() => SmartCard.connectionType == ConnectionType.ccid);
       expect(connections, ['CanoKey Canary', 'CanoKey Pigeon']);

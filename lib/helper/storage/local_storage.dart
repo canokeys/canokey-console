@@ -56,6 +56,12 @@ class LocalStorage {
     return preferences.getString(_startPageKey);
   }
 
+  static String? get externalReader => preferences.getString('external_reader');
+
+  static Future<bool> setExternalReader(String? name) => name == null
+      ? preferences.remove('external_reader')
+      : preferences.setString('external_reader', name);
+
   static int? getNfcSound() {
     return preferences.getInt(_nfcSoundKey);
   }

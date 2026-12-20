@@ -201,9 +201,7 @@ class AdminCardClient extends AdminSessionCardClient {
     preparedBinding.profile.firmware() ??
         (throw StateError('Missing firmware observation')),
   );
-  Future<String> readModel() async =>
-      preparedBinding.profile.model() ??
-      (throw StateError('Device did not report its model'));
+  Future<String> readModel() async => preparedBinding.profile.model() ?? '';
   Future<String> readSerial() async => hex
       .encode(
         preparedBinding.profile.serial() ??

@@ -259,9 +259,11 @@ class PivSlotPolicies extends StatelessWidget {
     super.key,
     required this.slot,
     this.hasCertificate = false,
+    this.supportsTouch = true,
   });
   final bool hasCertificate;
   final SlotInfo slot;
+  final bool supportsTouch;
 
   @override
   Widget build(BuildContext context) => ResponsiveGrid(
@@ -280,7 +282,7 @@ class PivSlotPolicies extends StatelessWidget {
         S.of(context).pivPinPolicy,
         _pinPolicyLabel(context, slot.pinPolicy),
       ),
-      _policy(
+      if (supportsTouch) _policy(
         context,
         Icons.touch_app_outlined,
         S.of(context).pivTouchPolicy,

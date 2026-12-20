@@ -1,7 +1,10 @@
 @Tags(['native'])
 library;
 
+import 'package:canokey_console/helper/utils/apdu_log.dart';
 import 'package:canokey_console/helper/utils/apdu_transport.dart';
+import 'package:canokey_console/helper/utils/card_session.dart';
+import 'package:canokey_console/src/rust/api/protocol.dart' show CardMedium;
 import 'package:canokey_console/helper/utils/webauthn_card.dart';
 import 'package:canokey_console/src/rust/frb_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,6 +55,8 @@ void main() {
       expect(info.credMgmt, isTrue);
       expect(info.clientPin, isFalse);
       expect(info.alwaysUv, isTrue);
+      expect(transport.log,
+          contains('CTAP=00 data=${_getInfoPayload.toUpperCase()}'));
     });
   });
 
@@ -99,7 +104,9 @@ void main() {
       '9000', _ctapOk(_credentialMeta), // enumerateCredentials
       '9000', '009000', // deleteCredential
     ]);
-    await _withClient(transport, (client) async {
+    await CardSessions().run((sessionOwner) async {
+      sessionOwner.bind(transport.transceive, medium: CardMedium.nfc);
+      final client = WebAuthnCardClient(transport: transport, lease: sessionOwner.lease);
       final session = await client.beginPinSession(_info(protocols: [1]));
       final token = await session.getPinToken('1234');
       session.close();
@@ -128,6 +135,20 @@ void main() {
 
       await token.deleteCredential(credential.credentialId);
       token.close();
+      // Key agreement, PIN token, RP enumeration, credential enumeration and deletion.
+      expect('00A4040008A0000006472F0001'.allMatches(transport.log), hasLength(5));
+      expect(transport.log, isNot(contains('F043414E4F464944')));
+      // clientPIN.getPinUvAuthTokenUsingPinWithPermissions
+      expect(transport.log, contains('06A501010209<redacted>'));
+      for (final value in [
+        _tokenCiphertextV1,
+        '6578616D706C652E636F6D', // example.com
+        'A0A1A2A3A4A5A6A7', // RP ID hash
+        '616C696365', // alice
+        '4401020304', // credential ID in both response and delete request
+      ]) {
+        expect(transport.log, isNot(contains(value.toUpperCase())));
+      }
     });
   });
 
@@ -170,9 +191,11 @@ class _QueueApduTransport implements ApduTransport {
 
   final List<String> responses;
   int _responseIndex = 0;
+  final _lines = <String>[];
+  late final _trace = ApduLog(_lines.add);
+  String get log => _lines.join('\n');
 
   @override
-  Future<String> transceive(String capdu) async {
-    return responses[_responseIndex++];
-  }
+  Future<String> transceive(String capdu) =>
+      _trace.exchange(capdu, () async => responses[_responseIndex++]);
 }

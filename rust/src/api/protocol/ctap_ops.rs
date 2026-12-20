@@ -31,7 +31,7 @@ impl CtapPinSession {
                 iv.as_ref(),
                 OperationOptions::default(),
             )
-            .map(Inner::Management)
+            .map(Inner::CtapAction)
         })())
     }
 
@@ -63,7 +63,7 @@ impl CtapPinSession {
                 iv.as_ref(),
                 OperationOptions::default(),
             )
-            .map(Inner::Management)
+            .map(Inner::CtapAction)
         })())
     }
 
@@ -181,7 +181,7 @@ impl CtapPinToken {
                 &descriptor,
                 OperationOptions::default(),
             )
-            .map(Inner::Management)
+            .map(Inner::CtapAction)
         })())
     }
 
@@ -197,7 +197,7 @@ impl CtapPinToken {
                 self.protocol,
                 OperationOptions::default(),
             )
-            .map(Inner::Management)
+            .map(Inner::CtapAction)
         })())
     }
 
@@ -222,7 +222,7 @@ impl CtapPinToken {
                 rp_ids,
                 OperationOptions::default(),
             )
-            .map(Inner::Management)
+            .map(Inner::CtapAction)
         })())
     }
 
@@ -238,7 +238,7 @@ impl CtapPinToken {
                 self.protocol,
                 OperationOptions::default(),
             )
-            .map(Inner::Management)
+            .map(Inner::CtapAction)
         })())
     }
 

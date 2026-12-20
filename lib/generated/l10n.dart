@@ -54,6 +54,131 @@ class S {
     return Localizations.of<S>(context, S);
   }
 
+  /// `For development and diagnostics only`
+  String get deviceDevelopmentOnly {
+    return Intl.message(
+      'For development and diagnostics only',
+      name: 'deviceDevelopmentOnly',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Unknown model`
+  String get deviceUnknownModel {
+    return Intl.message(
+      'Unknown model',
+      name: 'deviceUnknownModel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Connection`
+  String get readerMode {
+    return Intl.message('Connection', name: 'readerMode', desc: '', args: []);
+  }
+
+  /// `Automatic`
+  String get readerAutomatic {
+    return Intl.message(
+      'Automatic',
+      name: 'readerAutomatic',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `External NFC reader`
+  String get readerExternal {
+    return Intl.message(
+      'External NFC reader',
+      name: 'readerExternal',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Connect the selected reader`
+  String get readerMissing {
+    return Intl.message(
+      'Connect the selected reader',
+      name: 'readerMissing',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Place your CanoKey on the reader`
+  String get readerWaiting {
+    return Intl.message(
+      'Place your CanoKey on the reader',
+      name: 'readerWaiting',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Reading CanoKey…`
+  String get readerReading {
+    return Intl.message(
+      'Reading CanoKey…',
+      name: 'readerReading',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Connected via NFC`
+  String get readerReady {
+    return Intl.message(
+      'Connected via NFC',
+      name: 'readerReady',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Card not recognized. Try a CanoKey.`
+  String get readerUnsupported {
+    return Intl.message(
+      'Card not recognized. Try a CanoKey.',
+      name: 'readerUnsupported',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `USB access denied. Select the reader again.`
+  String get readerDenied {
+    return Intl.message(
+      'USB access denied. Select the reader again.',
+      name: 'readerDenied',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Read failed. Remove the key and try again.`
+  String get readerFailed {
+    return Intl.message(
+      'Read failed. Remove the key and try again.',
+      name: 'readerFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No external readers found`
+  String get readerEmpty {
+    return Intl.message(
+      'No external readers found',
+      name: 'readerEmpty',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Applets`
   String get applets {
     return Intl.message('Applets', name: 'applets', desc: '', args: []);

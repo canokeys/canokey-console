@@ -5,7 +5,6 @@ import 'package:canokey_console/controller/applets/settings/settings_controller.
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/localization/hints.dart';
 import 'package:canokey_console/helper/widgets/customized_text.dart';
-import 'package:canokey_console/models/canokey.dart';
 import 'package:canokey_console/helper/utils/screenshot_mode.dart';
 import 'package:canokey_console/views/applets/settings/widgets/action_card.dart';
 import 'package:canokey_console/views/applets/settings/widgets/info_card.dart';
@@ -65,7 +64,7 @@ class _SettingsPageState extends State<SettingsPage> {
           final showNfcSound =
               isAndroidApp() &&
               (!_controller.polled ||
-                  _controller.key.getFunctionSet().contains(Func.nfcSwitch));
+                  (_controller.key.features?.nfc ?? true));
           return LayoutBuilder(
             builder: (context, constraints) {
               final wide = constraints.maxWidth >= 960;

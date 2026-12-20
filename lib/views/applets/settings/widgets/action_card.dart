@@ -142,7 +142,7 @@ class ActionCard extends StatelessWidget with UIMixin {
           icon: LucideIcons.trash2,
           danger: true,
           onPressed: () {
-            if (shouldBlockFactoryReset(
+            if (SmartCard.usesNfc || shouldBlockFactoryReset(
               mobile: isMobile(),
               connectionType: SmartCard.connectionType,
             )) {

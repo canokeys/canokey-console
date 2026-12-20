@@ -19,6 +19,8 @@ class PassController extends PollingController with AdminApplet {
   PassController({PassCardClient? client})
     : _client = client ?? PassCardClient();
   final PassCardClient _client;
+  @override
+  PassCardClient get adminCardClient => _client;
   List<PassSlot> slots = [PassSlot.empty(), PassSlot.empty()];
   PassSlot get slotShort => slots[0];
   PassSlot get slotLong => slots[1];
@@ -27,12 +29,6 @@ class PassController extends PollingController with AdminApplet {
 
   @override
   Logger get log => Logging.logger('Pass:Controller');
-
-  @override
-  void onClose() {
-    _client.cancelPendingOperations();
-    super.onClose();
-  }
 
   @override
   Future<void> doRefreshData() async {
@@ -47,17 +43,13 @@ class PassController extends PollingController with AdminApplet {
     }
 
     await SmartCard.process((String sn) async {
-      final switchStatus = await AppletSwitches.readStatus();
+      final switchStatus = await AppletSwitches.readStatus(client: _client);
       final functionSet = switchStatus.functionSet;
-      if (!functionSet.contains(Func.pass)) {
-        Prompts.showPrompt(
-          S.current.passNotSupported,
-          ContentThemeColor.danger,
-        );
-        return;
-      }
-      if (!switchStatus.passEnabled) {
-        disabledMessage = AppletSwitches.disabledMessage('Pass');
+      final supportsPass = functionSet.contains(Func.pass);
+      if (!supportsPass || !switchStatus.passEnabled) {
+        disabledMessage = supportsPass
+            ? AppletSwitches.disabledMessage('Pass')
+            : S.current.passNotSupported;
         polled = false;
         slots = [PassSlot.empty(), PassSlot.empty()];
         update();
@@ -70,7 +62,6 @@ class PassController extends PollingController with AdminApplet {
         return;
       }
 
-      await _client.prepare();
       await _refresh();
     });
   }
@@ -83,7 +74,7 @@ class PassController extends PollingController with AdminApplet {
   ) async {
     log.t('Call PassController.setSlot');
     await SmartCard.process((String sn) async {
-      if (!await authenticate(sn)) {
+      if (!await authenticateFor(sn, [Func.pass])) {
         return;
       }
 
@@ -100,7 +91,6 @@ class PassController extends PollingController with AdminApplet {
         return;
       }
       final pin = adminPinForCurrentLease;
-      await _client.prepare();
       final bool success;
       try {
         success = await _client.setSlot(

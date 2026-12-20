@@ -71,21 +71,20 @@ class SettingsController extends PollingController with AdminApplet {
     }
 
     await SmartCard.process((String sn) async {
-      if (!await authenticate(sn)) {
+      if (!await authenticateFor(sn, values.keys)) {
         return;
       }
 
       final pin = adminPinForCurrentLease;
-      final featureValues = <Func, bool>{};
-      final standard = {
+      var mask = 0;
+      var featureValues = 0;
+      const standard = {
         Func.led,
         Func.ndefReadonly,
         Func.ndefEnabled,
         Func.webusbLandingPage,
       };
-      final known = {
-        ...standard,
-        ...AppletSwitches.featureBits.keys,
+      const individual = {
         Func.hotp,
         Func.keyboardWithReturn,
         Func.sigTouch,
@@ -93,19 +92,17 @@ class SettingsController extends PollingController with AdminApplet {
         Func.autTouch,
         Func.nfcSwitch,
       };
-      if (values.keys.any((key) => !known.contains(key))) {
-        throw ArgumentError('Unsupported Admin switch');
-      }
       for (final entry in values.entries) {
-        if (AppletSwitches.featureBits.containsKey(entry.key)) {
-          featureValues[entry.key] = entry.value;
+        final bit = CanoKey.featureBits[entry.key];
+        if (bit != null) {
+          mask |= bit;
+          if (entry.value) featureValues |= bit;
+        } else if (!standard.contains(entry.key) &&
+            !individual.contains(entry.key)) {
+          throw ArgumentError('Unsupported Admin switch');
         }
       }
-      if (values.keys.any(standard.contains) || featureValues.isNotEmpty) {
-        final mask = featureValues.keys.fold(
-          0,
-          (mask, key) => mask | AppletSwitches.featureBits[key]!,
-        );
+      if (values.keys.any(standard.contains) || mask != 0) {
         await _client.configure(
           pin: pin,
           ledOn: values[Func.led],
@@ -113,17 +110,18 @@ class SettingsController extends PollingController with AdminApplet {
           ndefEnabled: values[Func.ndefEnabled],
           webusbLanding: values[Func.webusbLandingPage],
           featureMask: mask,
-          featureValues: AppletSwitches.updateFeatureMask(0, featureValues),
+          featureValues: featureValues,
         );
         await _client.prepare();
       }
       // Turning off the transport must be last, regardless of UI map order.
-      final ordered = values.entries.where((e) => e.key != Func.nfcSwitch).toList();
+      final ordered = values.entries
+          .where((e) => e.key != Func.nfcSwitch)
+          .toList();
       if (values.containsKey(Func.nfcSwitch)) {
         ordered.add(MapEntry(Func.nfcSwitch, values[Func.nfcSwitch]!));
       }
-      final stopsNfc = values[Func.nfcSwitch] == false &&
-          SmartCard.connectionType == ConnectionType.nfc;
+      final stopsNfc = values[Func.nfcSwitch] == false && SmartCard.usesNfc;
       for (final entry in ordered) {
         switch (entry.key) {
           case Func.hotp:
@@ -194,7 +192,15 @@ class SettingsController extends PollingController with AdminApplet {
   Future<void> resetApplet(Applet applet) async {
     log.t('Call SettingsController.resetApplet');
     await SmartCard.process((String sn) async {
-      if (!await authenticate(sn)) {
+      final reset = switch (applet) {
+        Applet.pass => Func.resetPass,
+        Applet.ndef => Func.resetNdef,
+        Applet.webauthn => Func.resetWebAuthn,
+        Applet.oath => Func.resetOath,
+        Applet.openpgp => Func.resetOpenPgp,
+        Applet.piv => Func.resetPiv,
+      };
+      if (!await authenticateFor(sn, [reset])) {
         return;
       }
 
@@ -220,7 +226,15 @@ class SettingsController extends PollingController with AdminApplet {
   Future<void> resetCanokey() async {
     log.t('Call SettingsController.resetCanokey');
     await SmartCard.process((String sn) async {
+      if (SmartCard.usesNfc) {
+        Prompts.showPrompt(S.current.notSupportedInNFC, ContentThemeColor.info);
+        return;
+      }
       await _client.prepare();
+      if (_client.lease.features?.factoryReset != true) {
+        Prompts.showPrompt(S.current.notSupported, ContentThemeColor.warning);
+        return;
+      }
       AppLoaderOverlay.show();
       int? status;
       try {
@@ -261,7 +275,7 @@ class SettingsController extends PollingController with AdminApplet {
   Future<void> changeKeyboardKeymap(KeyboardKeymapPreset preset) async {
     log.t('Call SettingsController.changeKeyboardKeymap');
     await SmartCard.process((String sn) async {
-      if (!await authenticate(sn)) {
+      if (!await authenticateFor(sn, [Func.keyboardKeymap])) {
         return;
       }
 
@@ -306,7 +320,9 @@ class SettingsController extends PollingController with AdminApplet {
       if (!await authenticate(sn)) {
         return;
       }
-      config = await adminCardClient.readSm2Config(pin: adminPinForCurrentLease);
+      config = await adminCardClient.readSm2Config(
+        pin: adminPinForCurrentLease,
+      );
     });
     return config;
   }
@@ -315,7 +331,9 @@ class SettingsController extends PollingController with AdminApplet {
     log.t('Call SettingsController.changeSm2Config');
     if (!supportsSm2Settings) {
       Prompts.showPrompt(
-          S.of(Get.context!).notSupported, ContentThemeColor.warning);
+        S.of(Get.context!).notSupported,
+        ContentThemeColor.warning,
+      );
       return;
     }
 
@@ -332,8 +350,10 @@ class SettingsController extends PollingController with AdminApplet {
       log.i('Successfully changed WebAuthn SM2 config');
       Navigator.pop(Get.context!);
       Prompts.showPrompt(
-          S.of(Get.context!).successfullyChanged, ContentThemeColor.success,
-          forceSnackBar: true);
+        S.of(Get.context!).successfullyChanged,
+        ContentThemeColor.success,
+        forceSnackBar: true,
+      );
     });
   }
 
@@ -350,7 +370,7 @@ class SettingsController extends PollingController with AdminApplet {
     // read configurations
     FunctionSetVersion functionSetVersion =
         CanoKey.functionSetFromFirmwareVersion(firmwareVersion);
-    final functionSet = CanoKey.functionSet(functionSetVersion);
+    final features = _client.lease.features;
     if (functionSetVersion == FunctionSetVersion.v5) {
       coreCommit = await _client.readCoreCommit();
     }
@@ -359,7 +379,10 @@ class SettingsController extends PollingController with AdminApplet {
       firmwareVersion: FirmwareVersion.parse(firmwareVersion),
       functionSetVersion: functionSetVersion,
       config: config,
+      device: features,
+      medium: _client.lease.medium,
     );
+    final functionSet = switches.functionSet;
     final legacy = functionSetVersion == FunctionSetVersion.v1;
     final ledOn = config[0] == 1;
     final hotpOn =
@@ -374,7 +397,7 @@ class SettingsController extends PollingController with AdminApplet {
     final decTouch = legacy && config[4] == 1;
     final autTouch = legacy && config[5] == 1;
     final cacheTime = legacy ? config[6] : 0;
-    var nfcEnabled = true;
+    var nfcEnabled = features?.nfc ?? true;
     StorageUsage? storageUsage;
     KeyboardKeymapState? keyboardKeymap;
     if (functionSet.contains(Func.nfcSwitch)) {
@@ -402,6 +425,7 @@ class SettingsController extends PollingController with AdminApplet {
 
     key = CanoKey(
       model: model,
+      features: features,
       sn: sn,
       chipId: chipId,
       firmwareVersion: firmwareVersion,

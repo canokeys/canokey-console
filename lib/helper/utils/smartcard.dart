@@ -4,57 +4,36 @@ import 'package:canokey_console/helper/utils/card_session.dart';
 
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/theme/admin_theme.dart';
+import 'package:canokey_console/helper/utils/apdu_log.dart';
 import 'package:canokey_console/helper/utils/apdu_transport.dart';
 import 'package:canokey_console/helper/utils/audio.dart';
 import 'package:canokey_console/helper/utils/logging.dart';
 import 'package:canokey_console/helper/utils/prompts.dart';
 import 'package:canokey_console/helper/utils/protocol_operation.dart';
+import 'package:canokey_console/helper/utils/serial_number.dart';
 import 'package:canokey_console/src/rust/api/protocol.dart';
 import 'package:ccid/ccid.dart'
     if (dart.library.html) 'package:canokey_console/helper/ccid_dummy.dart';
 import 'package:convert/convert.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart'
+    show listEquals, defaultTargetPlatform, TargetPlatform;
+import 'package:canokey_console/helper/storage/local_storage.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_nfc_kit/flutter_nfc_kit.dart';
 import 'package:get/get.dart';
 import 'package:canokey_console/helper/utils/app_platform.dart';
 
+part 'external_reader.dart';
+
 final log = Logging.logger('SmartCard');
 
 enum ConnectionType { none, ccid, nfc, webusb }
 
-/// Because the Console manages the reading of CanoKey through the SmartCard.process method as a whole,
-/// On Android, NFC should be handled through the foreground dispatcher, namely tagStream.
-/// In order to handle correctly, the following states need to be introduced:
-/// - refresh: read CanoKey information for the first time on the page
-/// - idle: waiting for CanoKey to be tapped on the page
-/// - process_without_input: perform card reading operation
-/// - input: waiting for user input
-/// - process_with_input: perform card reading operation.
-///
-///                                   finish/error
-///                          ┌──────────────────────────┐
-///                          │                          │
-/// ┌───────┐finish/error┌───▼──┐ UI event  ┌───────────┴─────────┐
-/// │       ├────────────►      ├───────────►                     │
-/// │refresh│            │ idle │           │process_without_input├──┐
-/// │       ◄────────────┤      ◄───────────┤                     │  │
-/// └───┬───┘     tap    └▲─▲───┘  timeout  └─────────────────────┘  │
-///     │                 │ │              finish                    │
-///     │                 │ └───────────────────────────────┐        │
-///     │                 │ error / input required          │        │
-///     │          cancel │ ┌───────────────────┐           │        │
-///     │                 │ │                   │           │        │
-///     │                ┌┴─▼──┐  confirm   ┌───┴───────────┴──┐     │
-///     │                │     ├────────────►                  │     │
-///     └────────────────►input│            │process_with_input│     │
-///      input required  │     ◄────────────┤                  │     │
-///                      └──▲──┘  timeout   └──────────────────┘     │
-///                         │                                        │
-///                         └────────────────────────────────────────┘
-///                                     input required
+/// Built-in Android NFC waits for a tap in idle or input. A connected
+/// USB key or a selected external reader suspends built-in polling.
 enum NfcState {
-  mute, // When USB is connected, NFC should be muted and not be polled
+  mute,
   refresh,
   idle,
   processWithoutInput,
@@ -71,7 +50,15 @@ class SmartCard {
       _sessions.current?.lease ??
       (throw StateError('Protocol operations require SmartCard.process'));
 
-  static String _currentSN = '';
+  // Last discovery for navigation only. Operations use the live lease.
+  static final device = ValueNotifier<DeviceFeatures?>(null);
+  static String _serial = '';
+  static String get _currentSN => _serial;
+  static set _currentSN(String value) {
+    if (value.isEmpty || value != _serial) device.value = null;
+    _serial = value;
+  }
+
   // The serial read while probing a CCID candidate happens before any session
   // binds; it is attached to each lease bound for that same physical card.
   static Uint8List? _ccidBootstrapSerial;
@@ -116,6 +103,7 @@ class SmartCard {
       value = _pendingDialogInputRestoreState!;
       _pendingDialogInputRestoreState = null;
     }
+    if (_nfcState == value) return;
     _nfcState = value;
     log.t('nfcState = $_nfcState');
   }
@@ -156,11 +144,34 @@ class SmartCard {
 
   static ConnectionType connectionType = ConnectionType.none;
   static String? connectionError;
+  static final readers = ReaderSelection();
+  static bool get usesNfc =>
+      readers.external || connectionType == ConnectionType.nfc;
+
+  static void startReaders() {
+    if (isWeb()) return;
+    readers._selected = LocalStorage.externalReader;
+    if (readers.external) {
+      readers._state = ReaderState.unavailable;
+      if (isAndroidApp()) readers._builtInGate = Completer<void>();
+    }
+    if (isMobile()) {
+      AppLifecycleListener(
+        onPause: () => readers._lifecycle(true),
+        onResume: () => readers._lifecycle(false),
+      );
+    }
+    pollCcid();
+  }
 
   /// On iOS, the built-in keyboard will be hidden if an external keyboard is connected.
   /// This function shows the keyboard by sending an eject consumer report.
   static Future<void> eject() async {
-    if (!isIOSApp() || connectionType != ConnectionType.ccid) return;
+    if (!isIOSApp() ||
+        readers.external ||
+        connectionType != ConnectionType.ccid) {
+      return;
+    }
     final session = _sessions.current;
     if (session != null) {
       // PIN prompts retain the owner zone. The keyboard consumer report must
@@ -185,6 +196,10 @@ class SmartCard {
       while (_androidNfcRecovery != null || _androidNfcRead != null) {
         await (_androidNfcRecovery ?? _androidNfcRead!.future);
       }
+      if (readers._builtInGate case final gate?) {
+        await gate.future;
+        continue;
+      }
       final reset = Completer<void>();
       _androidNfcPollReset = reset;
       try {
@@ -198,7 +213,7 @@ class SmartCard {
           ),
           reset.future.then((_) => null),
         ]);
-        if (tag == null || reset.isCompleted) continue;
+        if (tag == null || reset.isCompleted || readers.external) continue;
         nfcUnavailable = false;
         if (_androidNfcNeedsFreshTag) {
           // Android's poll callback replaces the plugin's TagTechnology. A
@@ -211,32 +226,20 @@ class SmartCard {
         // A re-poll of the tag held in the field is the in-flight operation's
         // own event (the process* states complete its completer below), so
         // evidence is only invalidated when a new use case binds its lease.
-        log.t('[nfcHandler] NFC tag polled: ${tag.id}');
         switch (nfcState) {
           case NfcState.mute:
           case NfcState.input:
-            log.t("[nfcHandler] Current state: $nfcState. Do nothing.");
+          case NfcState.refresh:
+            break;
 
           case NfcState.idle:
             // A dismissed PIN dialog can restore idle before its refresh has
             // finished. Do not dispatch another refresh into that same future.
-            if (_androidNfcRefreshInProgress) {
-              log.t(
-                '[nfcHandler] Previous refresh is still settling. Ignored.',
-              );
-              break;
-            }
             final handler = refreshHandler;
-            if (handler == null) {
-              log.t('[nfcHandler] No active refresh handler. Ignored.');
-              break;
-            }
+            if (_androidNfcRefreshInProgress || handler == null) break;
             // Accept every new discovery once the previous owner has settled.
             // A time-based debounce drops genuine quick re-taps; Android may
             // not report that tag again until it leaves and re-enters the field.
-            log.t(
-              "[nfcHandler] Current state: $nfcState. Next state: refresh.",
-            );
             _beginAndroidNfcOperation();
             _pauseAndroidNfcPolling();
             _androidNfcRefreshInProgress = true;
@@ -266,14 +269,8 @@ class SmartCard {
                   }),
             );
 
-          case NfcState.refresh:
-            log.t('[nfcHandler] Refresh already owns the tag. Ignored.');
-
           case NfcState.processWithoutInput:
           case NfcState.processWithInput:
-            log.t(
-              "[nfcHandler] Current state: $nfcState. Continue to process.",
-            );
             _androidNfcTimer?.cancel();
             final completer = _androidNfcCompleter;
             if (completer != null && !completer.isCompleted) {
@@ -327,6 +324,7 @@ class SmartCard {
       // No need to poll
       return true;
     }
+    if (readers.external) return false;
     if (isAndroidApp()) {
       switch (nfcState) {
         case NfcState.mute:
@@ -349,17 +347,10 @@ class SmartCard {
               return;
             }
             completer.complete(false);
-            if (nfcState == NfcState.processWithoutInput) {
-              log.t(
-                "[pollNfcOrWebUsb] Current state: $nfcState. Timeout. Next state: idle.",
-              );
-              nfcState = NfcState.idle;
-            } else {
-              log.t(
-                "[pollNfcOrWebUsb] Current state: $nfcState. Timeout. Next state: input.",
-              );
-              nfcState = NfcState.input;
-            }
+            log.t('NFC polling timed out');
+            nfcState = nfcState == NfcState.processWithoutInput
+                ? NfcState.idle
+                : NfcState.input;
           });
           final found = await completer.future;
           if (found) {
@@ -429,7 +420,7 @@ class SmartCard {
     int? operation,
     int? process,
   }) async {
-    if (connectionType == ConnectionType.ccid) {
+    if (readers.external || connectionType == ConnectionType.ccid) {
       return;
     }
     if (isAndroidApp()) {
@@ -454,33 +445,17 @@ class SmartCard {
           );
 
         case NfcState.idle:
-          log.t("[stopPollingNfc] Current state: $nfcState. Do nothing.");
-        // Audio.finish();
+          break;
 
         case NfcState.processWithoutInput:
-          final nextState = withInput ? NfcState.input : NfcState.idle;
-          log.t(
-            "[stopPollingNfc] Current state: $nfcState. Next state: $nextState.",
-          );
-          nfcState = nextState;
+        case NfcState.refresh:
+          nfcState = withInput ? NfcState.input : NfcState.idle;
           Audio.finish();
 
         case NfcState.processWithInput:
-          log.t(
-            "[stopPollingNfc] Current state: $nfcState. Next state: input.",
-          );
           nfcState = NfcState.input;
 
-        case NfcState.input: // CHECKED CASE
-          log.t("[stopPollingNfc] Current state: $nfcState. Do nothing.");
-          Audio.finish();
-
-        case NfcState.refresh: // CHECKED CASE
-          final nextState = withInput ? NfcState.input : NfcState.idle;
-          log.t(
-            "[stopPollingNfc] Current state: $nfcState. Next state: $nextState.",
-          );
-          nfcState = nextState;
+        case NfcState.input:
           Audio.finish();
       }
       // PIN dialogs explicitly release the tag and need polling again before
@@ -505,12 +480,17 @@ class SmartCard {
   ) async {
     T? result;
     try {
+      final epoch = Zone.current[_readerEpochKey];
+      if (epoch != null && epoch != readers._epoch) {
+        throw StateError('Card changed while waiting for input');
+      }
+      if (readers.external) currentLease.check();
       nfcState = NfcState.processWithInput;
       if (!await pollNfcOrWebUsb()) {
         Prompts.showPrompt(S.current.noCard, ContentThemeColor.warning);
         return null;
       }
-      if (connectionType != ConnectionType.ccid) {
+      if (readers.external || connectionType != ConnectionType.ccid) {
         final serial = await _bootstrapIdentity();
         if (serial != expectedSerial.toUpperCase()) {
           throw StateError('Card changed while waiting for input');
@@ -545,6 +525,7 @@ class SmartCard {
   }
 
   static final Object _processSequenceKey = Object();
+  static final Object _readerEpochKey = Object();
 
   /// One user action may contain several controller operations. Keep their
   /// polling, lease and cleanup together; each operation still selects and
@@ -566,7 +547,14 @@ class SmartCard {
       return;
     }
     try {
-      await _sessions.run((_) => _process(f));
+      final epoch = readers._epoch;
+      await _sessions.run((_) async {
+        if (epoch != readers._epoch) {
+          throw StateError('Card changed while waiting');
+        }
+        if (readers.external && connectionType != ConnectionType.ccid) return;
+        await runZoned(() => _process(f), zoneValues: {_readerEpochKey: epoch});
+      });
     } finally {
       if (isAndroidApp() &&
           !_androidNfcRefreshInProgress &&
@@ -586,6 +574,14 @@ class SmartCard {
     try {
       if (connectionType == ConnectionType.ccid) {
         _bindConnection();
+        if (readers.external && await _bootstrapIdentity() != _currentSN) {
+          readers._invalidate();
+          readers._setState(ReaderState.failed);
+          final card = _ccidCard;
+          _ccidCard = null;
+          _connectionQuarantined = !await _disconnectCcidCard(card);
+          throw StateError('Card changed before operation');
+        }
         await f(_currentSN);
       } else {
         if (nfcState == NfcState.idle) {
@@ -601,15 +597,16 @@ class SmartCard {
         try {
           final sn = await _bootstrapIdentity();
           _currentSN = sn;
+          final displaySerial = serialNumberToDecimal(sn);
           if (isWeb()) {
             connectionType = ConnectionType.webusb;
             log.i(
-              '[process] CanoKey (WebUSB) Polled. SN: $sn. Connection Type updated to WebUSB.',
+              '[process] CanoKey (WebUSB) Polled. SN: $displaySerial. Connection Type updated to WebUSB.',
             );
           } else {
             connectionType = ConnectionType.nfc;
             log.i(
-              '[process] CanoKey (NFC) Polled. SN: $sn. Connection Type updated to NFC.',
+              '[process] CanoKey (NFC) Polled. SN: $displaySerial. Connection Type updated to NFC.',
             );
           }
           await f(sn);
@@ -624,7 +621,6 @@ class SmartCard {
             rethrow;
           }
           Prompts.stopPromptAndroidPolling(); // Hide other prompts first
-          // TODO: check error messages
           if (e.message == 'NotFoundError: No device selected.') {
             Prompts.showPrompt(
               S.of(Get.context!).pollCanceled,
@@ -656,21 +652,10 @@ class SmartCard {
             Audio.error();
             switch (nfcState) {
               case NfcState.refresh:
-                log.t(
-                  "[process] Current state: refresh. Communication error. Next state: idle.",
-                );
-                nfcState = NfcState.idle;
-
               case NfcState.processWithoutInput:
-                log.t(
-                  "[process] Current state: processWithoutInput. Communication error. Next state: idle.",
-                );
                 nfcState = NfcState.idle;
 
               case NfcState.processWithInput:
-                log.t(
-                  "[process] Current state: processWithInput. Communication error. Next state: input.",
-                );
                 nfcState = NfcState.input;
 
               case NfcState.mute:
@@ -719,66 +704,74 @@ class SmartCard {
     if (session == null) return;
     final card = _ccidCard;
     final ccid = connectionType == ConnectionType.ccid;
+    if (readers.external && !ccid) {
+      throw StateError('External reader has no card');
+    }
     final ccidBootstrapSerial = ccid ? _ccidBootstrapSerial : null;
-    session.bind((command) async {
-      try {
-        final header = command.length >= 8 ? command.substring(0, 8) : '-';
-        log.d('C-APDU: $header (${command.length ~/ 2} bytes)');
-        final response = ccid
-            ? await (card ?? (throw StateError('Card is not connected')))
-                  .transceive(command)
-            : await FlutterNfcKit.transceive(command);
-        if (response == null) throw StateError('Transceive failed');
-        final status = response.length >= 4
-            ? response.substring(response.length - 4)
-            : '-';
-        log.d('R-APDU: SW=$status (${response.length ~/ 2} bytes)');
-        return response;
-      } catch (_) {
-        // Isolate a failed/timed-out backend before the use-case lock is freed.
-        // Never replay the APDU. A later use case must connect/poll afresh.
-        _sessions.invalidate();
-        _connectionQuarantined = true;
-        if (ccid) {
-          _androidNfcNeedsFreshTag = false;
-          if (identical(_ccidCard, card)) {
-            _ccidCard = null;
-            _ccidBootstrapSerial = null;
-          }
-          _connectionQuarantined = !await _disconnectCcidCard(card);
-        } else {
-          final recovery = isAndroidApp() ? Completer<void>() : null;
-          if (recovery != null) {
-            _androidNfcRecovery = recovery.future;
-            final reset = _androidNfcPollReset;
-            if (reset != null && !reset.isCompleted) reset.complete();
-          }
-          try {
-            await FlutterNfcKit.finish();
-            _connectionQuarantined = false;
-          } catch (cleanupError) {
-            // In particular, Android can reject isConnected/close for an
-            // out-of-date Tag. Keep the old channel unusable, but let a later
-            // successful poll supply a replacement instead of requiring restart.
-            if (recovery != null) _androidNfcNeedsFreshTag = true;
-            log.w('NFC transport cleanup failed', error: cleanupError);
-          } finally {
+    final trace = ApduLog(log.d);
+    session.bind(
+      (command) async {
+        try {
+          return await trace.exchange(
+            command,
+            () => ccid
+                ? (card ?? (throw StateError('Card is not connected')))
+                      .transceive(command)
+                : FlutterNfcKit.transceive<String>(command),
+          );
+        } catch (_) {
+          // Isolate a failed/timed-out backend before the use-case lock is freed.
+          // Never replay the APDU. A later use case must connect/poll afresh.
+          _sessions.invalidate();
+          _connectionQuarantined = true;
+          if (ccid) {
+            _androidNfcNeedsFreshTag = false;
+            if (identical(_ccidCard, card)) {
+              _ccidCard = null;
+              _ccidBootstrapSerial = null;
+            }
+            _connectionQuarantined = !await _disconnectCcidCard(card);
+          } else {
+            final recovery = isAndroidApp() ? Completer<void>() : null;
             if (recovery != null) {
-              _androidNfcRecovery = null;
-              recovery.complete();
+              _androidNfcRecovery = recovery.future;
+              final reset = _androidNfcPollReset;
+              if (reset != null && !reset.isCompleted) reset.complete();
+            }
+            try {
+              await FlutterNfcKit.finish();
+              _connectionQuarantined = false;
+            } catch (cleanupError) {
+              // In particular, Android can reject isConnected/close for an
+              // out-of-date Tag. Keep the old channel unusable, but let a later
+              // successful poll supply a replacement instead of requiring restart.
+              if (recovery != null) _androidNfcNeedsFreshTag = true;
+              log.w('NFC transport cleanup failed', error: cleanupError);
+            } finally {
+              if (recovery != null) {
+                _androidNfcRecovery = null;
+                recovery.complete();
+              }
             }
           }
+          if (_connectionQuarantined) {
+            connectionError = _androidNfcNeedsFreshTag
+                ? 'NFC connection is invalid; scan the card again before reuse'
+                : 'Card transport cleanup failed; restart the app before reuse';
+          }
+          _currentSN = '';
+          connectionType = ConnectionType.none;
+          if (readers.external && readers.state == ReaderState.connected) {
+            readers._invalidate();
+            readers._setState(ReaderState.failed);
+          }
+          rethrow;
         }
-        if (_connectionQuarantined) {
-          connectionError = _androidNfcNeedsFreshTag
-              ? 'NFC connection is invalid; scan the card again before reuse'
-              : 'Card transport cleanup failed; restart the app before reuse';
-        }
-        _currentSN = '';
-        connectionType = ConnectionType.none;
-        rethrow;
-      }
-    });
+      },
+      medium: readers.external || (!ccid && !isWeb())
+          ? CardMedium.nfc
+          : CardMedium.usb,
+    );
     if (ccidBootstrapSerial != null) {
       session.lease.recordBootstrapSerial(ccidBootstrapSerial);
     }
@@ -795,7 +788,7 @@ class SmartCard {
   }
 
   static Timer pollCcid() {
-    return Timer.periodic(const Duration(seconds: 1), (_) async {
+    Future<void> poll() async {
       if (_ccidPollInProgress) {
         return;
       }
@@ -805,15 +798,19 @@ class SmartCard {
       } finally {
         _ccidPollInProgress = false;
       }
-    });
+    }
+
+    unawaited(poll());
+    return Timer.periodic(const Duration(seconds: 1), (_) => poll());
   }
 
   static Future<void> _pollCcidOnce() async {
-    if (_connectionQuarantined) return;
+    if (_connectionQuarantined || SmartCard.readers._switching) return;
+    final epoch = SmartCard.readers._epoch;
     List<String> readers;
     try {
       readers = await Ccid().listReaders();
-      if (_connectionQuarantined) return;
+      if (_connectionQuarantined || epoch != SmartCard.readers._epoch) return;
       connectionError = null;
       _permissionDeniedCcidReaders.retainAll(readers);
     } catch (e) {
@@ -822,20 +819,29 @@ class SmartCard {
       return;
     }
 
+    SmartCard.readers._list(readers);
+    if (SmartCard.readers.external) {
+      await SmartCard.readers._sync();
+      return;
+    }
     // Observe unplug events without waiting for an in-flight use case. Channel
     // teardown and connection/probe APDUs still wait for exclusive ownership.
     if (_ccidCard case final card?) {
       if (!readers.contains(card.reader)) _sessions.invalidate();
     }
-    await _sessions.run((_) => _updateCcidConnection(readers));
+    await _sessions.run((_) => _updateCcidConnection(readers, epoch));
   }
 
-  static Future<void> _updateCcidConnection(List<String> readers) async {
-    if (_connectionQuarantined) return;
+  static Future<void> _updateCcidConnection(
+    List<String> readers,
+    int epoch,
+  ) async {
+    if (_connectionQuarantined || epoch != SmartCard.readers._epoch) return;
+    if (SmartCard.readers.external) return;
     final activeCard = _ccidCard;
     if (activeCard != null && !readers.contains(activeCard.reader)) {
       log.i(
-        'CanoKey (USB) removed: $_currentSN. Connection Type updated to None.',
+        'CanoKey (USB) removed: ${serialNumberToDecimal(_currentSN)}. Connection Type updated to None.',
       );
       _sessions.invalidate();
       if (!await _disconnectCcidCard(activeCard)) {
@@ -863,40 +869,88 @@ class SmartCard {
       return;
     }
 
-    CcidCard? candidate;
-    try {
-      candidate = await Ccid().connect(name);
-      // The probe shares the use-case queue but binds no session yet; exchange
-      // directly on the candidate until it becomes the active card.
-      final probe = _CcidProbeTransport(candidate);
+    await _connectCcid(name, epoch);
+  }
+
+  static Future<Uint8List> _probeCcidIdentity(
+    CcidCard card,
+    int epoch, {
+    required bool external,
+  }) async {
+    final probe = _CcidProbeTransport(card);
+    for (var attempt = 0; ; attempt++) {
+      if (epoch != readers._epoch) throw StateError('Reader changed');
       await executeProtocolOperation(
         ProtocolOperation.bootstrapIdentity(
           step: BootstrapIdentityStep.selectAdmin,
         ),
         probe,
       );
-      final serial = await executeProtocolOperation(
-        ProtocolOperation.bootstrapIdentity(step: BootstrapIdentityStep.serial),
-        probe,
+      if (epoch != readers._epoch) throw StateError('Reader changed');
+      try {
+        return await executeProtocolOperation(
+          ProtocolOperation.bootstrapIdentity(
+            step: BootstrapIdentityStep.serial,
+          ),
+          probe,
+        );
+      } on ProtocolException catch (error) {
+        // On reinsertion an ACR1251 can lose the selected applet between
+        // SELECT and GET SERIAL. Only repeat this read-only identity probe.
+        if (!external || attempt != 0 || error.details.statusWord != 0x6D00) {
+          rethrow;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 450));
+      }
+    }
+  }
+
+  static Future<void> _connectCcid(
+    String name,
+    int epoch, {
+    CcidReader? reader,
+  }) async {
+    if (_connectionQuarantined || epoch != readers._epoch) return;
+    CcidCard? candidate;
+    try {
+      candidate = await (reader?.connect() ?? Ccid().connect(name));
+      final serial = await _probeCcidIdentity(
+        candidate,
+        epoch,
+        external: reader != null,
       );
 
+      if (epoch != readers._epoch) throw StateError('Reader changed');
       _ccidCard = candidate;
       _ccidBootstrapSerial = Uint8List.fromList(serial);
       _currentSN = hex.encode(serial).toUpperCase();
       connectionType = ConnectionType.ccid;
+      if (reader != null) {
+        readers._setState(ReaderState.connected);
+        return;
+      }
       if (isAndroidApp()) {
         _beginAndroidNfcOperation();
         Prompts.stopPromptAndroidPolling();
         nfcState = NfcState.mute;
       }
       log.i(
-        'Successfully connected to CanoKey (USB). SN: $_currentSN. Connection Type updated to CCID.',
+        'Successfully connected to CanoKey (USB). SN: ${serialNumberToDecimal(_currentSN)}. Connection Type updated to CCID.',
       );
     } catch (e) {
       if (!await _disconnectCcidCard(candidate)) {
         _connectionQuarantined = true;
         connectionError =
             'Card transport cleanup failed; restart the app before reuse';
+      }
+      if (epoch != readers._epoch) return;
+      if (reader != null) {
+        readers._setState(
+          e is ProtocolException && e.details.statusWord == 0x6A82
+              ? ReaderState.unsupported
+              : ReaderState.failed,
+        );
+        return;
       }
       if (_isUsbPermissionDenied(e)) {
         _permissionDeniedCcidReaders.add(name);
@@ -944,7 +998,7 @@ class SmartCard {
   static void onWebUSBDisconnected() {
     _sessions.invalidate();
     log.i(
-      'CanoKey (WebUSB) removed: $_currentSN. Connection Type updated to None.',
+      'CanoKey (WebUSB) removed: ${serialNumberToDecimal(_currentSN)}. Connection Type updated to None.',
     );
     _currentSN = '';
     connectionType = ConnectionType.none;
@@ -954,11 +1008,12 @@ class SmartCard {
 /// Bootstrap probe of a not-yet-active CCID candidate. The caller still owns
 /// connection cleanup and disconnects the candidate on any failure.
 class _CcidProbeTransport implements ApduTransport {
-  const _CcidProbeTransport(this.card);
+  _CcidProbeTransport(this.card);
 
   final CcidCard card;
+  final _trace = ApduLog(log.d);
 
   @override
-  Future<String> transceive(String capdu) async =>
-      await card.transceive(capdu) ?? (throw StateError('Transceive failed'));
+  Future<String> transceive(String capdu) =>
+      _trace.exchange(capdu, () => card.transceive(capdu));
 }

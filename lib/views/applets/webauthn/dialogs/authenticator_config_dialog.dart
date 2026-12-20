@@ -302,7 +302,7 @@ class _AuthenticatorConfigDialogState
                       ),
                       const SizedBox(height: 16),
                     ],
-                    Container(
+                    if (SmartCard.device.value?.touch != false) Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         color: danger.withValues(alpha: .045),

@@ -5,7 +5,19 @@ import 'package:get/get.dart';
 import 'package:canokey_console/helper/utils/app_platform.dart';
 
 class Hints {
+  static String readerStatus(S s) => switch (SmartCard.readers.state) {
+    ReaderState.automatic => s.readerAutomatic,
+    ReaderState.unavailable => s.readerMissing,
+    ReaderState.waiting => s.readerWaiting,
+    ReaderState.reading => s.readerReading,
+    ReaderState.connected => s.readerReady,
+    ReaderState.unsupported => s.readerUnsupported,
+    ReaderState.denied => s.readerDenied,
+    ReaderState.failed => s.readerFailed,
+  };
+
   static String get pollCanoKeyPrompt {
+    if (SmartCard.readers.external) return readerStatus(S.of(Get.context!));
     if (isAndroidApp()) {
       return S.of(Get.context!).androidPollCanoKeyPrompt;
     }

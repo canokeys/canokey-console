@@ -152,7 +152,11 @@ void main() {
           tester.view.physicalSize = Size(width, 1000);
           addTearDown(tester.view.resetDevicePixelRatio);
           addTearDown(tester.view.resetPhysicalSize);
-          final api = PivCertificateApi(algorithm: oid, bits: bits);
+          final api = PivCertificateApi(
+            algorithm: oid,
+            bits: bits,
+            serialNumberHex: '0123456789ABCDEF0123456789ABCDEF01234567',
+          );
           RustLib.initMock(api: api);
           addTearDown(RustLib.dispose);
           final controller = _TestPivController()
@@ -171,6 +175,10 @@ void main() {
 
           tester.widget<PivSlotListItem>(_slotItem('9A')).onTap();
           await tester.pumpAndSettle();
+          expect(
+            find.text('6495562832581790663061892574634853316331521383'),
+            findsOneWidget,
+          );
           expect(find.text('Export Public Key'), findsOneWidget);
           expect(find.text('Sign Message'), findsNothing);
           expect(find.text('Download Attestation'), findsNothing);
@@ -1045,6 +1053,7 @@ void main() {
         ...PivAlgorithmExtensionConfig.defaults.encode(),
         0x67,
         0x68,
+        0xe8, 0xe9, 0xe4, 0xe7,
       ])
       ..slots[0x9D] = _slot(0x9D, AlgorithmType.mlkem512);
     Get.put<PivController>(controller);

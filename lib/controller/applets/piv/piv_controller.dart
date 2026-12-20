@@ -118,6 +118,7 @@ class PivController extends PollingController {
   final Map<int, X509CertData> certificates = {};
   FirmwareVersion firmwareVersion = const FirmwareVersion(0, 0, 0);
   FunctionSetVersion functionSetVersion = FunctionSetVersion.v1;
+  bool supportsTouch = true;
   bool extendedRetiredSlots = false;
   SlotInfo? pinInfo;
   int? legacyPinRetriesRemaining;
@@ -151,9 +152,12 @@ class PivController extends PollingController {
 
   bool get canConfigureAlgorithmIds =>
       extendedRetiredSlots &&
-      (!_isFirmware40 || algorithmExtensionConfig.mldsa44 != null);
+      (!_isFirmware40 || algorithmExtensionConfig.hasFullV4Map);
 
   bool supportsAlgorithm(AlgorithmType algorithm) {
+    if (_isFirmware40 && !algorithmExtensionConfig.hasFullV4Map) {
+      return const {AlgorithmType.eccp256, AlgorithmType.eccp384, AlgorithmType.rsa2048}.contains(algorithm);
+    }
     switch (algorithm) {
       case AlgorithmType.eccp256:
       case AlgorithmType.eccp384:
@@ -248,6 +252,7 @@ class PivController extends PollingController {
   }
 
   void _adoptData(PivController next) {
+    supportsTouch = next.supportsTouch;
     firmwareVersion = next.firmwareVersion;
     functionSetVersion = next.functionSetVersion;
     extendedRetiredSlots = next.extendedRetiredSlots;
@@ -272,6 +277,7 @@ class PivController extends PollingController {
 
   Future<void> _readDataInSession() async {
     final switchStatus = await _readAppletStatus();
+    supportsTouch = switchStatus.device?.touch ?? true;
     firmwareVersion = switchStatus.firmwareVersion;
     functionSetVersion = switchStatus.functionSetVersion;
     extendedRetiredSlots = supportsCurrentDevelopmentFeatures;
@@ -1886,7 +1892,7 @@ class PivController extends PollingController {
       managementKeyInfo?.touchPolicy ?? TouchPolicy.never;
 
   bool get supportsManagementKeyTouchPolicy =>
-      managementKeyAlgorithm == AlgorithmType.aes192;
+      supportsTouch && managementKeyAlgorithm == AlgorithmType.aes192;
 
   Future<bool> _readPinOnlyModeInSession() async {
     final data = await _getDataObject(_pivmanDataObject);

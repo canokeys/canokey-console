@@ -151,6 +151,8 @@ class ContentTheme {
   static final ContentTheme darkContentTheme = ContentTheme(
     background: const Color(0xff343a40),
     onBackground: const Color(0xffF1F1F2),
+    danger: AppTheme.darkTheme.colorScheme.error,
+    onDanger: AppTheme.darkTheme.colorScheme.onError,
     disabled: const Color(0xff444d57),
     onDisabled: const Color(0xff515a65),
     cardBorder: const Color(0xff464f5b),

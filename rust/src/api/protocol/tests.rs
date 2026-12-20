@@ -743,7 +743,7 @@ fn small_pq_operations_use_the_observed_wire_ids_on_4_0() {
     observations.piv_version = Some(canokey::compatibility::PivApplicationVersion([6, 0, 0]));
     observations.algorithm_config = Some(
         canokey::compatibility::AlgorithmConfig::parse(&[
-            1, 0xe0, 5, 0x16, 0xe1, 0x53, 0x15, 0x54, 0xe2, 0xe3, 0x67, 0x68,
+            1, 0xe0, 5, 0x16, 0xe1, 0x53, 0x15, 0x54, 0xe2, 0xe3, 0x67, 0x68, 0xe8, 0xe9, 0xe4, 0xe7,
         ])
         .unwrap(),
     );

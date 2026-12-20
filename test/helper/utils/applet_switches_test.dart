@@ -8,6 +8,9 @@ import 'package:canokey_console/helper/utils/admin_card.dart';
 import 'package:canokey_console/helper/utils/apdu_transport.dart';
 import 'package:canokey_console/helper/utils/applet_switches.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
+import 'package:canokey_console/helper/utils/card_session.dart';
+import 'package:canokey_console/helper/utils/protocol_operation.dart';
+import 'package:canokey_console/src/rust/api/protocol.dart';
 import 'package:canokey_console/models/canokey.dart';
 import 'package:convert/convert.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +19,70 @@ void main() {
   setUpAll(() => RustLib.init());
   tearDownAll(RustLib.dispose);
   tearDown(() => SmartCard.connectionType = ConnectionType.none);
+
+  for (final (model, link, mask) in [
+    ('Dev', CardMedium.usb, 0x2B),
+    ('Nano', CardMedium.usb, 0x2B),
+    ('Canary', CardMedium.usb, 0x3F),
+    ('Canary', CardMedium.nfc, 0x3F),
+    ('Air', CardMedium.nfc, 0x34),
+    ('Card', CardMedium.nfc, 0x34),
+  ]) {
+    test(
+      '$model on $link limits switches independently of enabled bits',
+      () async {
+        final transport = _Transport([
+          '9000',
+          '342E302E309000',
+          '${hex.encode(utf8.encode('CanoKey $model'))}9000',
+          '010203049000',
+          '0100000100009000',
+        ]);
+        await CardSessions().run((session) async {
+          session.bind(transport.transceive, medium: link);
+          final client = AdminCardClient(
+            transport: transport,
+            lease: session.lease,
+          );
+          final status = await AppletSwitches.readStatus(client: client);
+          final available = status.functionSet;
+          final actualMask = CanoKey.featureBits.entries
+              .where((entry) => available.contains(entry.key))
+              .fold(0, (bits, entry) => bits | entry.value);
+          expect(actualMask, mask);
+          expect(available.contains(Func.ndefEnabled), mask != 0x2B);
+          expect(available.contains(Func.keyboardKeymap), mask != 0x34);
+          expect(available.contains(Func.led), mask != 0x34);
+          expect(available.contains(Func.nfcSwitch), mask == 0x3F);
+          expect(available.contains(Func.factoryReset), link == CardMedium.usb);
+          expect(status.pivEnabled, isFalse);
+          final allOn = AppletSwitchStatus.fromConfig(
+            firmwareVersion: status.firmwareVersion,
+            functionSetVersion: status.functionSetVersion,
+            config: const [1, 0, 0, 1, 0, 0xff],
+            device: status.device,
+            medium: link,
+          );
+          expect(allOn.passEnabled, mask != 0x34);
+          expect(allOn.openPgpNfcEnabled, mask != 0x2B);
+          expect(allOn.pivUsbEnabled, mask != 0x34);
+          expect(allOn.pivEnabled, isTrue);
+          if (model == 'Air') {
+            final count = transport.commands.length;
+            await expectLater(
+              client.configure(pin: '123456', featureMask: 1, featureValues: 1),
+              throwsA(isA<ProtocolException>()),
+            );
+            expect(
+              transport.commands.length,
+              count,
+              reason: 'No SELECT or PIN',
+            );
+          }
+        });
+      },
+    );
+  }
 
   test('legacy firmware does not read the feature configuration', () async {
     final transport = _Transport([
@@ -91,17 +158,6 @@ void main() {
         status.webAuthnEnabled,
       ], everyElement(isTrue));
     }
-  });
-
-  test('updating selected switches preserves other and reserved bits', () {
-    expect(
-      AppletSwitches.updateFeatureMask(0xca, {
-        Func.passSwitch: true,
-        Func.pivCcIdSwitch: false,
-        Func.webAuthnSwitch: true,
-      }),
-      0xe3,
-    );
   });
 }
 

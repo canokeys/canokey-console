@@ -70,7 +70,7 @@ Future<void> main() async {
     await AppleDevice.initialize();
 
     if (!isWeb()) {
-      SmartCard.pollCcid();
+      SmartCard.startReaders();
       if (isAndroidApp()) {
         SmartCard.startAndroidNfcHandler();
         Audio.init();
@@ -102,14 +102,19 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Consumer<AppNotifier>(
-      builder: (_, notifier, ___) {
+      builder: (_, notifier, _) {
         return GlobalLoaderOverlay(
           overlayWidgetBuilder: (_) {
             //ignored progress for the moment
             return Column(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: const [
-                SpinKitRotatingPlain(color: Colors.red, size: 25.0),
+              children: [
+                SpinKitRotatingPlain(
+                  color: AppTheme.theme.brightness == Brightness.dark
+                      ? AppTheme.theme.colorScheme.error
+                      : Colors.red,
+                  size: 25.0,
+                ),
               ],
             );
           },

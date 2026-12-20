@@ -496,6 +496,10 @@ impl ProtocolProfile {
                 Algorithm::MlKem768 => 0xe3,
                 Algorithm::MlDsa44 => 0xe4,
                 Algorithm::MlKem512 => 0xe5,
+                // No corresponding display IDs in Console yet.
+                Algorithm::MlDsa87 | Algorithm::MlKem1024 | Algorithm::Ed448 | Algorithm::X448 => {
+                    return None
+                }
             },
         )
     }

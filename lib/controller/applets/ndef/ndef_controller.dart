@@ -10,6 +10,7 @@ import 'package:canokey_console/helper/utils/prompts.dart';
 import 'package:canokey_console/helper/utils/screenshot_mode.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/models/ndef.dart';
+import 'package:canokey_console/models/canokey.dart';
 import 'package:logger/logger.dart';
 import 'package:ndef/ndef.dart';
 
@@ -74,6 +75,15 @@ class NdefController extends PollingController with AdminApplet {
     }
   }
 
+  Future<bool> _supportsNdef() async {
+    await adminCardClient.prepareIfStale();
+    if (adminCardClient.lease.features?.ndef != false) return true;
+    disabledMessage = S.current.notSupported;
+    polled = false;
+    update();
+    return false;
+  }
+
   Future<void> _readData({bool discardDraft = false}) async {
     log.t('Call NdefController.doRefreshData');
     if (ScreenshotMode.enabled) {
@@ -92,6 +102,7 @@ class NdefController extends PollingController with AdminApplet {
     await SmartCard.process((String sn) async {
       if (dirty && !discardDraft && !_matchesCard(sn, _cardSerial)) return;
 
+      if (!await _supportsNdef()) return;
       final cardData = await _client.read();
       if (cardData == null) {
         disabledMessage = AppletSwitches.disabledMessage('NFC Tag');
@@ -149,7 +160,7 @@ class NdefController extends PollingController with AdminApplet {
       await SmartCard.process((String sn) async {
         if (!_matchesCard(sn, expectedSerial) ||
             !_matchesCard(sn, _cardSerial) ||
-            !await authenticate(sn)) {
+            !await authenticateFor(sn, [Func.ndefReadonly])) {
           return;
         }
 
@@ -222,7 +233,7 @@ class NdefController extends PollingController with AdminApplet {
     update();
     try {
       await SmartCard.process((String sn) async {
-        if (!_matchesCard(sn, expectedSerial)) return;
+        if (!_matchesCard(sn, expectedSerial) || !await _supportsNdef()) return;
         if (!await _client.write(message)) {
           disabledMessage = AppletSwitches.disabledMessage('NFC Tag');
           polled = false;

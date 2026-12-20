@@ -15,6 +15,7 @@ class PivPinManagementCard extends StatelessWidget {
   final SlotInfo? pukInfo;
   final AlgorithmType managementKeyAlgorithm;
   final TouchPolicy managementKeyTouchPolicy;
+  final bool supportsTouch;
   final bool pinOnlyMode;
   final bool supportsPinOnlyMode;
   final bool supportsPinRetryConfig;
@@ -36,6 +37,7 @@ class PivPinManagementCard extends StatelessWidget {
     required this.pukInfo,
     required this.managementKeyAlgorithm,
     required this.managementKeyTouchPolicy,
+    this.supportsTouch = true,
     required this.pinOnlyMode,
     required this.supportsPinOnlyMode,
     required this.supportsPinRetryConfig,
@@ -117,7 +119,9 @@ class PivPinManagementCard extends StatelessWidget {
           context,
           s.pivManagementKey,
           LucideIcons.shieldCheck,
-          '${managementKeyAlgorithm.label} · ${_touchPolicyLabel(context)}',
+          supportsTouch
+              ? '${managementKeyAlgorithm.label} · ${_touchPolicyLabel(context)}'
+              : managementKeyAlgorithm.label,
           actions: [
             _actionButton(
               context,
@@ -208,7 +212,7 @@ class PivPinManagementCard extends StatelessWidget {
                       Text(
                         '${remainingCount ?? '—'} / ${info?.retriesCount ?? '—'}',
                         style: PivStyle.text(context, 22, bold: true).copyWith(
-                          color: blocked ? const Color(0xffe63652) : null,
+                          color: blocked ? PivStyle.danger(context) : null,
                           height: 1.1,
                         ),
                       ),

@@ -163,9 +163,9 @@ class _OpenPgpPageState extends State<OpenPgpPage> with UIMixin {
                   },
                 ),
                 const SizedBox(height: 20),
-                OpenPgpKeySlotsCard(info: info),
+                OpenPgpKeySlotsCard(info: info, supportsTouch: controller.supportsTouch),
                 Spacing.height(20),
-                OpenPgpTouchPolicyCard(
+                if (controller.supportsTouch) OpenPgpTouchPolicyCard(
                   info: info,
                   onChange: (slot) => OpenPgpTouchPolicyDialog.show(
                     slot: slot,

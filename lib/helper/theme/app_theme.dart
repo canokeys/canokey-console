@@ -303,7 +303,9 @@ class AppTheme {
     disabledColor: Color(0xffa3a3a3),
     highlightColor: Colors.white.withAlpha(28),
     splashColor: Colors.white.withAlpha(56),
-    colorScheme:
-        ColorScheme.fromSeed(seedColor: Color(0xff009678), brightness: Brightness.dark).copyWith(surface: Color(0xff161616)).copyWith(error: Colors.orange),
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: Color(0xff009678),
+      brightness: Brightness.dark,
+    ).copyWith(surface: Color(0xff161616)),
   );
 }

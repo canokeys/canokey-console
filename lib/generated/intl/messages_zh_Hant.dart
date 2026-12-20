@@ -142,6 +142,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "desktopPollError": MessageLookupByLibrary.simpleMessage(
       "無法透過 USB 連接 CanoKey。請檢查裝置連線，然後重新開啟此應用程式。錯誤詳情：",
     ),
+    "deviceDevelopmentOnly": MessageLookupByLibrary.simpleMessage("僅供開發和診斷使用"),
+    "deviceUnknownModel": MessageLookupByLibrary.simpleMessage("未識別型號"),
     "disable": MessageLookupByLibrary.simpleMessage("停用"),
     "disableSound": MessageLookupByLibrary.simpleMessage("無音效"),
     "disagreeAndExit": MessageLookupByLibrary.simpleMessage("不同意並結束"),
@@ -1042,6 +1044,19 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "privacyConsentTitle": MessageLookupByLibrary.simpleMessage("隱私權政策提示"),
     "privacyPolicy": MessageLookupByLibrary.simpleMessage("隱私權政策"),
+    "readerAutomatic": MessageLookupByLibrary.simpleMessage("自動連線"),
+    "readerDenied": MessageLookupByLibrary.simpleMessage("USB 權限遭拒，請重新選擇讀卡機"),
+    "readerEmpty": MessageLookupByLibrary.simpleMessage("未偵測到外接讀卡機"),
+    "readerExternal": MessageLookupByLibrary.simpleMessage("外接 NFC 讀卡機"),
+    "readerFailed": MessageLookupByLibrary.simpleMessage("讀取失敗，請移開後重新放上"),
+    "readerMissing": MessageLookupByLibrary.simpleMessage("請接上選定的讀卡機"),
+    "readerMode": MessageLookupByLibrary.simpleMessage("連線方式"),
+    "readerReading": MessageLookupByLibrary.simpleMessage("正在讀取 CanoKey…"),
+    "readerReady": MessageLookupByLibrary.simpleMessage("已透過 NFC 連線"),
+    "readerUnsupported": MessageLookupByLibrary.simpleMessage(
+      "無法辨識這張卡，請放上 CanoKey",
+    ),
+    "readerWaiting": MessageLookupByLibrary.simpleMessage("請將 CanoKey 放在讀卡機上"),
     "readingAlertMessage": MessageLookupByLibrary.simpleMessage(
       "請讓 CanoKey 靠近手機，直到讀取完成。",
     ),

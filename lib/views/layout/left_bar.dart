@@ -1,5 +1,7 @@
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/theme/theme_customizer.dart';
+import 'package:canokey_console/helper/utils/screenshot_mode.dart';
+import 'package:canokey_console/helper/utils/smartcard.dart';
+import 'package:canokey_console/views/layout/reader_selector.dart';
 import 'package:canokey_console/helper/utils/icp_filing.dart';
 import 'package:canokey_console/helper/utils/shadow.dart';
 import 'package:canokey_console/helper/utils/ui_mixins.dart';
@@ -15,49 +17,13 @@ import 'package:canokey_console/helper/widgets/lucide_icons.dart';
 import 'package:canokey_console/helper/utils/app_platform.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
-typedef LeftbarMenuFunction = void Function(String key);
-
-class LeftbarObserver {
-  static Map<String, LeftbarMenuFunction> observers = {};
-
-  static void attachListener(String key, LeftbarMenuFunction fn) {
-    observers[key] = fn;
-  }
-
-  static void detachListener(String key) {
-    observers.remove(key);
-  }
-
-  static void notifyAll(String key) {
-    for (var fn in observers.values) {
-      fn(key);
-    }
-  }
-}
-
-class LeftBar extends StatefulWidget {
+class LeftBar extends StatelessWidget with UIMixin {
   final bool isCondensed;
 
   const LeftBar({super.key, this.isCondensed = false});
 
   @override
-  _LeftBarState createState() => _LeftBarState();
-}
-
-class _LeftBarState extends State<LeftBar>
-    with SingleTickerProviderStateMixin, UIMixin {
-  final ThemeCustomizer customizer = ThemeCustomizer.instance;
-
-  bool isCondensed = false;
-
-  @override
-  void initState() {
-    super.initState();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    isCondensed = widget.isCondensed;
     return CustomizedCard(
       paddingAll: 0,
       shadow: Shadow(position: ShadowPosition.centerRight, elevation: 0.2),
@@ -69,90 +35,100 @@ class _LeftBarState extends State<LeftBar>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (isMobile()) Spacing.height(60),
-            SizedBox(
-              height: 70,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  InkWell(
-                      child: Image.asset(
-                          'assets/images/logo/logo_icon_dark.png',
-                          height: widget.isCondensed ? 24 : 32)),
-                  if (!widget.isCondensed)
-                    Flexible(
-                      fit: FlexFit.loose,
-                      child: Spacing.width(16),
-                    ),
-                  if (!widget.isCondensed)
-                    Flexible(
-                      fit: FlexFit.loose,
-                      child: CustomizedText.labelLarge(
-                        "CanoKey",
-                        style: GoogleFonts.raleway(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            color: contentTheme.primary,
-                            letterSpacing: 1),
-                        maxLines: 1,
+            Expanded(
+              child: SingleChildScrollView(
+                child: ValueListenableBuilder(
+                  valueListenable: SmartCard.device,
+                  builder: (context, device, _) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (isMobile()) Spacing.height(60),
+                      SizedBox(
+                        height: 70,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            InkWell(
+                              child: Image.asset(
+                                'assets/images/logo/logo_icon_dark.png',
+                                height: isCondensed ? 24 : 32,
+                              ),
+                            ),
+                            if (!isCondensed)
+                              Flexible(
+                                fit: FlexFit.loose,
+                                child: Spacing.width(16),
+                              ),
+                            if (!isCondensed)
+                              Flexible(
+                                fit: FlexFit.loose,
+                                child: CustomizedText.labelLarge(
+                                  "CanoKey",
+                                  style: GoogleFonts.raleway(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w800,
+                                    color: contentTheme.primary,
+                                    letterSpacing: 1,
+                                  ),
+                                  maxLines: 1,
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                    )
-                ],
+                      labelWidget(S.of(context).applets),
+                      NavigationItem(
+                        iconData: LucideIcons.key,
+                        title: 'WebAuthn',
+                        isCondensed: isCondensed,
+                        route: '/applets/webauthn',
+                      ),
+                      NavigationItem(
+                        iconData: LucideIcons.timer,
+                        title: 'OTP',
+                        isCondensed: isCondensed,
+                        route: '/applets/oath',
+                      ),
+                      if (device?.pass != false)
+                        NavigationItem(
+                          iconData: LucideIcons.keyboard,
+                          title: 'Pass',
+                          isCondensed: isCondensed,
+                          route: '/applets/pass',
+                        ),
+                      NavigationItem(
+                        iconData: LucideIcons.creditCard,
+                        title: 'PIV',
+                        isCondensed: isCondensed,
+                        route: '/applets/piv',
+                      ),
+                      NavigationItem(
+                        iconData: LucideIcons.lock,
+                        title: "OpenPGP",
+                        isCondensed: isCondensed,
+                        route: '/applets/openpgp',
+                      ),
+                      if (device?.ndef != false)
+                        NavigationItem(
+                          iconData: LucideIcons.nfc,
+                          title: 'NFC Tag',
+                          isCondensed: isCondensed,
+                          route: '/applets/ndef',
+                        ),
+                      labelWidget(S.of(context).other),
+                      NavigationItem(
+                        iconData: LucideIcons.settings,
+                        title: S.of(context).settings,
+                        isCondensed: isCondensed,
+                        route: '/settings',
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-            Expanded(
-                child: SingleChildScrollView(
-              physics: PageScrollPhysics(),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  labelWidget(S.of(context).applets),
-                  NavigationItem(
-                    iconData: LucideIcons.key,
-                    title: 'WebAuthn',
-                    isCondensed: isCondensed,
-                    route: '/applets/webauthn',
-                  ),
-                  NavigationItem(
-                    iconData: LucideIcons.timer,
-                    title: 'OTP',
-                    isCondensed: isCondensed,
-                    route: '/applets/oath',
-                  ),
-                  NavigationItem(
-                    iconData: LucideIcons.keyboard,
-                    title: 'Pass',
-                    isCondensed: isCondensed,
-                    route: '/applets/pass',
-                  ),
-                  NavigationItem(
-                    iconData: LucideIcons.creditCard,
-                    title: 'PIV',
-                    isCondensed: isCondensed,
-                    route: '/applets/piv',
-                  ),
-                  NavigationItem(
-                    iconData: LucideIcons.lock,
-                    title: "OpenPGP",
-                    isCondensed: isCondensed,
-                    route: '/applets/openpgp',
-                  ),
-                  NavigationItem(
-                    iconData: LucideIcons.nfc,
-                    title: 'NFC Tag',
-                    isCondensed: isCondensed,
-                    route: '/applets/ndef',
-                  ),
-                  labelWidget(S.of(context).other),
-                  NavigationItem(
-                    iconData: LucideIcons.settings,
-                    title: S.of(context).settings,
-                    isCondensed: isCondensed,
-                    route: '/settings',
-                  ),
-                ],
-              ),
-            )),
+            if (!kIsWeb && !ScreenshotMode.enabled)
+              ReaderSelector(condensed: isCondensed),
             if (kIsWeb && !isCondensed && icpFilingNumber() != null)
               Padding(
                 padding: Spacing.xy(16, 12),
@@ -160,8 +136,10 @@ class _LeftBarState extends State<LeftBar>
                   child: InkWell(
                     onTap: () async {
                       if (await canLaunchUrlString(icpFilingUrl)) {
-                        await launchUrlString(icpFilingUrl,
-                            mode: LaunchMode.externalApplication);
+                        await launchUrlString(
+                          icpFilingUrl,
+                          mode: LaunchMode.externalApplication,
+                        );
                       }
                     },
                     child: CustomizedText.bodySmall(
@@ -202,12 +180,13 @@ class NavigationItem extends StatefulWidget {
   final bool isCondensed;
   final String? route;
 
-  const NavigationItem(
-      {super.key,
-      this.iconData,
-      required this.title,
-      this.isCondensed = false,
-      this.route});
+  const NavigationItem({
+    super.key,
+    this.iconData,
+    required this.title,
+    this.isCondensed = false,
+    this.route,
+  });
 
   @override
   _NavigationItemState createState() => _NavigationItemState();
@@ -244,24 +223,28 @@ class _NavigationItemState extends State<NavigationItem> with UIMixin {
             children: [
               if (widget.iconData != null)
                 Center(
-                  child: Icon(widget.iconData,
-                      color: (isHover || isActive)
-                          ? leftBarTheme.activeItemColor
-                          : leftBarTheme.onBackground,
-                      size: 20),
+                  child: Icon(
+                    widget.iconData,
+                    color: (isHover || isActive)
+                        ? leftBarTheme.activeItemColor
+                        : leftBarTheme.onBackground,
+                    size: 20,
+                  ),
                 ),
               if (!widget.isCondensed)
                 Flexible(fit: FlexFit.loose, child: Spacing.width(16)),
               if (!widget.isCondensed)
                 Expanded(
                   flex: 3,
-                  child: CustomizedText.labelLarge(widget.title,
-                      overflow: TextOverflow.clip,
-                      maxLines: 1,
-                      color: isActive || isHover
-                          ? leftBarTheme.activeItemColor
-                          : leftBarTheme.onBackground),
-                )
+                  child: CustomizedText.labelLarge(
+                    widget.title,
+                    overflow: TextOverflow.clip,
+                    maxLines: 1,
+                    color: isActive || isHover
+                        ? leftBarTheme.activeItemColor
+                        : leftBarTheme.onBackground,
+                  ),
+                ),
             ],
           ),
         ),

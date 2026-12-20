@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/utils/card_session.dart';
+import 'package:canokey_console/helper/utils/logging.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/src/rust/frb_generated.dart';
 import 'package:flutter/material.dart';
@@ -113,6 +114,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(await sequence, 'done');
       expect(serials, ['01020304', '01020304', '01020304']);
+      expect(
+        Logging.store.text,
+        contains('CanoKey (NFC) Polled. SN: 16909060.'),
+      );
       expect(leases, hasLength(3));
       expect(leases.every((lease) => identical(lease, leases.first)), isTrue);
       expect(leases.first.check, throwsStateError);

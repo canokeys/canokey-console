@@ -1,4 +1,5 @@
 import 'package:canokey_console/helper/theme/admin_theme.dart';
+import 'package:canokey_console/helper/theme/app_theme.dart';
 import 'package:canokey_console/helper/utils/prompts.dart';
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +15,25 @@ void main() {
     Prompts.stopPromptAndroidPolling();
     Prompts.dismissTransientPrompt();
     Get.reset();
+  });
+
+  test('dark error colors contrast with surfaces and their foreground', () {
+    final theme = AppTheme.darkTheme;
+    final content = ContentTheme.darkContentTheme;
+    final errorLuminance = content.danger.computeLuminance();
+    expect(content.danger, theme.colorScheme.error);
+    expect(content.onDanger, theme.colorScheme.onError);
+    for (final background in [
+      theme.scaffoldBackgroundColor,
+      theme.dialogTheme.backgroundColor!,
+      content.cardBackground,
+      content.onDanger,
+    ]) {
+      expect(
+        (errorLuminance + .05) / (background.computeLuminance() + .05),
+        greaterThanOrEqualTo(4.5),
+      );
+    }
   });
 
   testWidgets('dismissTransientPrompt immediately removes the current error', (

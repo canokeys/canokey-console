@@ -242,7 +242,7 @@ class OathItemCard extends StatelessWidget {
                     }
                   },
                   itemBuilder: (context) => [
-                    if (item.type == OathType.hotp)
+                    if (controller.supportsKeyboard && item.type == OathType.hotp)
                       PopupMenuItem(
                         value: _OathAction.setDefault,
                         child: Text(S.of(context).oathSetDefault),

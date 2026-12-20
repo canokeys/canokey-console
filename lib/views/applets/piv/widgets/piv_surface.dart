@@ -9,6 +9,9 @@ abstract final class PivStyle {
   static const primary = Color(0xff009b83);
   static bool dark(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark;
+  static Color danger(BuildContext context) => dark(context)
+      ? Theme.of(context).colorScheme.error
+      : const Color(0xffe63652);
   static Color ink(BuildContext context) =>
       dark(context) ? const Color(0xffe6edf4) : const Color(0xff182536);
   static Color muted(BuildContext context) =>
@@ -124,7 +127,7 @@ class PivStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = danger
-        ? const Color(0xffe63652)
+        ? PivStyle.danger(context)
         : active
         ? PivStyle.primary
         : PivStyle.muted(context);
@@ -218,7 +221,13 @@ class PivButton extends StatelessWidget {
   final double? width;
   @override
   Widget build(BuildContext context) {
-    final foreground = primary || danger ? Colors.white : PivStyle.ink(context);
+    final colors = Theme.of(context).colorScheme;
+    final darkDanger = danger && colors.brightness == Brightness.dark;
+    final foreground = darkDanger
+        ? colors.onError
+        : primary || danger
+        ? Colors.white
+        : PivStyle.ink(context);
     return SizedBox(
       width: width,
       child: TextButton(
@@ -231,7 +240,7 @@ class PivButton extends StatelessWidget {
             context,
           ).withValues(alpha: .55),
           backgroundColor: danger
-              ? const Color(0xffe73550)
+              ? (darkDanger ? colors.error : const Color(0xffe73550))
               : primary
               ? PivStyle.primary
               : PivStyle.soft(context),

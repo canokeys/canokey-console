@@ -124,6 +124,8 @@ void main() {
           featureMask: 1,
           featureValues: 1,
         );
+        // Enabling Pass must preserve the five enabled permissions read from the card.
+        expect(transport.commands.last, startsWith('0040063F'));
         expect(client.lastProgress!.confirmedWrites, 2);
         expect(client.lastProgress!.reprobeRequired, isTrue);
       });

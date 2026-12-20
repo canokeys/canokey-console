@@ -12,7 +12,7 @@ import 'package:logger/logger.dart';
 import 'package:canokey_console/helper/utils/app_platform.dart';
 
 abstract class PollingController extends Controller {
-  Timer? _usbPollTimer, _webPollTimer;
+  Timer? _pollTimer;
   bool polled = false;
   bool _wasNfcConnection = false;
   bool _ccidRefreshAttempted = false;
@@ -53,72 +53,60 @@ abstract class PollingController extends Controller {
         }
       }
       if (_closed) return;
-      _webPollTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      _pollTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
         if (SmartCard.connectionType == ConnectionType.none) {
           polled = false;
           update();
         }
         // Ignore other cases because we cannot detect if CanoKey is connected via WebUSB.
       });
-    } else if (isDesktop()) {
-      // Desktop platform: initial read and polling
-      if (SmartCard.connectionType == ConnectionType.ccid) {
-        await _refreshCcidOnce('desktop platform');
-      }
-      if (_closed) return;
-      _usbPollTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
-        if (SmartCard.connectionType == ConnectionType.ccid) {
-          await _refreshCcidOnce('desktop platform');
-        } else if (SmartCard.connectionType == ConnectionType.none) {
-          _ccidRefreshAttempted = false;
-          polled = false;
-          update();
-        } else {
-          // NFC/WebUSB are handled by their platform-specific flows.
-        }
-      });
-    } else {
-      // Initial read if USB connected and polling
-      if (SmartCard.connectionType == ConnectionType.ccid) {
-        await _refreshCcidOnce('mobile platform');
-      }
-      if (_closed) return;
-      if (isAndroidApp()) {
-        final handler = refreshData;
-        _registeredRefreshHandler = handler;
-        SmartCard.refreshHandler = handler;
-        SmartCard.nfcState = SmartCard.connectionType == ConnectionType.ccid
-            ? NfcState.mute
-            : NfcState.idle;
-      }
-      _usbPollTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
-        if (SmartCard.connectionType == ConnectionType.ccid) {
-          await _refreshCcidOnce('mobile platform', force: _wasNfcConnection);
-        } else if (SmartCard.connectionType == ConnectionType.none) {
-          _ccidRefreshAttempted = false;
-          polled = false;
-          update();
-        }
-        if (isAndroidApp()) {
-          if (SmartCard.connectionType == ConnectionType.ccid) {
-            if (SmartCard.nfcState != NfcState.mute) {
-              log.t('USB connected. Set nfcState to mute.');
-              SmartCard.nfcState = NfcState.mute;
-            }
-          } else if (SmartCard.nfcState == NfcState.mute) {
-            log.t('USB disconnected. Set nfcState to idle.');
-            SmartCard.nfcState = NfcState.idle;
-          }
-        }
-      });
+      return;
     }
+
+    SmartCard.readers.changes.addListener(_onCardChanged);
+    if (SmartCard.connectionType == ConnectionType.ccid) {
+      await _refreshCcidOnce();
+    }
+    if (_closed) return;
+    if (isAndroidApp()) {
+      final handler = refreshData;
+      _registeredRefreshHandler = handler;
+      SmartCard.refreshHandler = handler;
+      SmartCard.nfcState = _muteBuiltInNfc ? NfcState.mute : NfcState.idle;
+    }
+    _pollTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
+      if (SmartCard.connectionType == ConnectionType.ccid) {
+        await _refreshCcidOnce(force: _wasNfcConnection);
+      } else if (SmartCard.connectionType == ConnectionType.none) {
+        _ccidRefreshAttempted = false;
+        polled = false;
+        update();
+      }
+      if (_closed || !isAndroidApp()) return;
+      if (_muteBuiltInNfc && SmartCard.nfcState != NfcState.mute) {
+        SmartCard.nfcState = NfcState.mute;
+      } else if (!_muteBuiltInNfc && SmartCard.nfcState == NfcState.mute) {
+        SmartCard.nfcState = NfcState.idle;
+      }
+    });
+  }
+
+  bool get _muteBuiltInNfc =>
+      SmartCard.readers.external ||
+      SmartCard.connectionType == ConnectionType.ccid;
+
+  void _onCardChanged() {
+    if (_closed) return;
+    polled = false;
+    _ccidRefreshAttempted = false;
+    update();
   }
 
   @override
   void onClose() {
+    SmartCard.readers.changes.removeListener(_onCardChanged);
     _closed = true;
-    _usbPollTimer?.cancel();
-    _webPollTimer?.cancel();
+    _pollTimer?.cancel();
     final handler = _registeredRefreshHandler;
     if (handler != null && identical(SmartCard.refreshHandler, handler)) {
       SmartCard.refreshHandler = null;
@@ -167,7 +155,6 @@ abstract class PollingController extends Controller {
         .then(
           (_) {
             _wasNfcConnection = SmartCard.connectionType == ConnectionType.nfc;
-            log.t("wasNfcConnection = $_wasNfcConnection");
           },
           onError: (Object error, StackTrace stack) {
             log.e('refreshData: failed', error: error, stackTrace: stack);
@@ -184,20 +171,22 @@ abstract class PollingController extends Controller {
     return refresh;
   }
 
-  Future<void> _refreshCcidOnce(String platform, {bool force = false}) async {
+  Future<void> _refreshCcidOnce({bool force = false}) async {
     if (_closed ||
         _ccidRefreshInProgress ||
         (_ccidRefreshAttempted && !force)) {
       return;
     }
+    final generation = SmartCard.readers.changes.value;
     _ccidRefreshAttempted = true;
     _ccidRefreshInProgress = true;
     try {
       await refreshData();
     } catch (e) {
-      log.w('Failed to read card on $platform', error: e);
+      log.w('Failed to read CCID card', error: e);
     } finally {
       _ccidRefreshInProgress = false;
+      if (generation != SmartCard.readers.changes.value) _onCardChanged();
     }
   }
 }

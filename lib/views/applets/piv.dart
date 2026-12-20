@@ -19,6 +19,7 @@ import 'package:canokey_console/helper/theme/admin_theme.dart';
 import 'package:canokey_console/helper/theme/app_theme.dart';
 import 'package:canokey_console/helper/utils/app_loader_overlay.dart';
 import 'package:canokey_console/helper/utils/prompts.dart';
+import 'package:canokey_console/helper/utils/serial_number.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/helper/utils/ui_mixins.dart';
 import 'package:canokey_console/helper/widgets/applet_disabled_screen.dart';
@@ -398,6 +399,7 @@ class _PivPageState extends State<PivPage>
                       ],
                       PivSlotManager(
                         credentialSettings: PivPinManagementCard(
+                          supportsTouch: controller.supportsTouch,
                           pinInfo: controller.pinInfo,
                           pinRetriesRemaining: controller.pinRetriesRemaining,
                           pukInfo: controller.pukInfo,
@@ -889,6 +891,7 @@ class _PivPageState extends State<PivPage>
                             .successfullyChanged;
                         final newConfig = PivAlgorithmExtensionConfig(
                           enabled: enabled,
+                          additionalIds: config.additionalIds,
                           ed25519: idValue('ed25519'),
                           rsa3072: idValue('rsa3072'),
                           rsa4096: idValue('rsa4096'),
@@ -1832,6 +1835,9 @@ class _PivPageState extends State<PivPage>
   }) {
     final s = S.of(context);
     final danger = title == s.pivDangerZone;
+    final dangerColor = PivStyle.dark(context)
+        ? Theme.of(context).colorScheme.error
+        : const Color(0xffe73550);
     final (icon, description) = title == s.pivProvisioning
         ? (Icons.description_outlined, s.pivProvisioningDescription)
         : title == s.pivExport
@@ -1859,7 +1865,7 @@ class _PivPageState extends State<PivPage>
                   Icon(
                     icon,
                     size: 23,
-                    color: danger ? const Color(0xffe73550) : PivStyle.primary,
+                    color: danger ? dangerColor : PivStyle.primary,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -1868,10 +1874,11 @@ class _PivPageState extends State<PivPage>
                       children: [
                         Text(
                           title,
-                          style: PivStyle.text(context, 14, bold: true)
-                              .copyWith(
-                                color: danger ? const Color(0xffe73550) : null,
-                              ),
+                          style: PivStyle.text(
+                            context,
+                            14,
+                            bold: true,
+                          ).copyWith(color: danger ? dangerColor : null),
                         ),
                         const SizedBox(height: 5),
                         Text(
@@ -2156,6 +2163,7 @@ class _PivPageState extends State<PivPage>
                         children: [
                           if (slot != null) ...[
                             PivSlotPolicies(
+                              supportsTouch: controller.supportsTouch,
                               slot: slot,
                               hasCertificate: certBytes != null,
                             ),
@@ -2230,7 +2238,9 @@ class _PivPageState extends State<PivPage>
                                                 ),
                                                 _certificateDetail(
                                                   s.pivCertificateSerial,
-                                                  certificate.serialNumber,
+                                                  serialNumberToDecimal(
+                                                    certificate.serialNumber,
+                                                  ),
                                                 ),
                                                 _certificateDetail(
                                                   s.pivCertificateValidFrom,
@@ -3500,7 +3510,11 @@ class _PivPageState extends State<PivPage>
                   ),
                 ),
                 Step(
-                  title: Text(S.of(context).pivPinAndTouchPolicy),
+                  title: Text(
+                    controller.supportsTouch
+                        ? S.of(context).pivPinAndTouchPolicy
+                        : S.of(context).pivPinPolicy,
+                  ),
                   content: Column(
                     children: [
                       CustomizedText.bodySmall(
@@ -3528,29 +3542,31 @@ class _PivPageState extends State<PivPage>
                         ),
                         dropdownColor: contentTheme.background,
                       ),
-                      Spacing.height(12),
-                      DropdownButtonFormField(
-                        initialValue: touchPolicy,
-                        items:
-                            [
-                                  TouchPolicy.never,
-                                  TouchPolicy.cached,
-                                  TouchPolicy.always,
-                                ]
-                                .map(
-                                  (e) => DropdownMenuItem(
-                                    value: e,
-                                    child: Text(e.toString()),
-                                  ),
-                                )
-                                .toList(),
-                        onChanged: (value) =>
-                            setState(() => touchPolicy = value!),
-                        decoration: InputDecoration(
-                          labelText: S.of(context).pivTouchPolicy,
+                      if (controller.supportsTouch) ...[
+                        Spacing.height(12),
+                        DropdownButtonFormField(
+                          initialValue: touchPolicy,
+                          items:
+                              [
+                                    TouchPolicy.never,
+                                    TouchPolicy.cached,
+                                    TouchPolicy.always,
+                                  ]
+                                  .map(
+                                    (e) => DropdownMenuItem(
+                                      value: e,
+                                      child: Text(e.toString()),
+                                    ),
+                                  )
+                                  .toList(),
+                          onChanged: (value) =>
+                              setState(() => touchPolicy = value!),
+                          decoration: InputDecoration(
+                            labelText: S.of(context).pivTouchPolicy,
+                          ),
+                          dropdownColor: contentTheme.background,
                         ),
-                        dropdownColor: contentTheme.background,
-                      ),
+                      ],
                     ],
                   ),
                 ),
@@ -3598,10 +3614,12 @@ class _PivPageState extends State<PivPage>
                       CustomizedText.bodyMedium(
                         '${S.of(context).pivPinPolicy}: $pinPolicy',
                       ),
-                      Spacing.height(8),
-                      CustomizedText.bodyMedium(
-                        '${S.of(context).pivTouchPolicy}: $touchPolicy',
-                      ),
+                      if (controller.supportsTouch) ...[
+                        Spacing.height(8),
+                        CustomizedText.bodyMedium(
+                          '${S.of(context).pivTouchPolicy}: $touchPolicy',
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -3969,34 +3987,37 @@ class _PivPageState extends State<PivPage>
                                   ),
                                   dropdownColor: contentTheme.background,
                                 ),
-                                Spacing.height(18),
-                                DropdownButtonFormField(
-                                  isExpanded: true,
-                                  initialValue: options.touchPolicy,
-                                  items:
-                                      [
-                                            TouchPolicy.never,
-                                            TouchPolicy.cached,
-                                            TouchPolicy.always,
-                                          ]
-                                          .map(
-                                            (e) => DropdownMenuItem(
-                                              value: e,
-                                              child: Text(
-                                                e.toString(),
-                                                overflow: TextOverflow.ellipsis,
+                                if (controller.supportsTouch) ...[
+                                  Spacing.height(18),
+                                  DropdownButtonFormField(
+                                    isExpanded: true,
+                                    initialValue: options.touchPolicy,
+                                    items:
+                                        [
+                                              TouchPolicy.never,
+                                              TouchPolicy.cached,
+                                              TouchPolicy.always,
+                                            ]
+                                            .map(
+                                              (e) => DropdownMenuItem(
+                                                value: e,
+                                                child: Text(
+                                                  e.toString(),
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
                                               ),
-                                            ),
-                                          )
-                                          .toList(),
-                                  onChanged: (value) => updateOptions(
-                                    () => options.touchPolicy = value!,
+                                            )
+                                            .toList(),
+                                    onChanged: (value) => updateOptions(
+                                      () => options.touchPolicy = value!,
+                                    ),
+                                    decoration: InputDecoration(
+                                      labelText: S.of(context).pivTouchPolicy,
+                                    ),
+                                    dropdownColor: contentTheme.background,
                                   ),
-                                  decoration: InputDecoration(
-                                    labelText: S.of(context).pivTouchPolicy,
-                                  ),
-                                  dropdownColor: contentTheme.background,
-                                ),
+                                ],
                               ],
                             ),
                           ),
@@ -4337,29 +4358,31 @@ class _PivPageState extends State<PivPage>
                           ),
                           dropdownColor: contentTheme.background,
                         ),
-                        Spacing.height(18),
-                        DropdownButtonFormField(
-                          initialValue: touchPolicy,
-                          items:
-                              [
-                                    TouchPolicy.never,
-                                    TouchPolicy.cached,
-                                    TouchPolicy.always,
-                                  ]
-                                  .map(
-                                    (e) => DropdownMenuItem(
-                                      value: e,
-                                      child: Text(e.toString()),
-                                    ),
-                                  )
-                                  .toList(),
-                          onChanged: (value) =>
-                              setDialogState(() => touchPolicy = value!),
-                          decoration: InputDecoration(
-                            labelText: S.of(context).pivTouchPolicy,
+                        if (controller.supportsTouch) ...[
+                          Spacing.height(18),
+                          DropdownButtonFormField(
+                            initialValue: touchPolicy,
+                            items:
+                                [
+                                      TouchPolicy.never,
+                                      TouchPolicy.cached,
+                                      TouchPolicy.always,
+                                    ]
+                                    .map(
+                                      (e) => DropdownMenuItem(
+                                        value: e,
+                                        child: Text(e.toString()),
+                                      ),
+                                    )
+                                    .toList(),
+                            onChanged: (value) =>
+                                setDialogState(() => touchPolicy = value!),
+                            decoration: InputDecoration(
+                              labelText: S.of(context).pivTouchPolicy,
+                            ),
+                            dropdownColor: contentTheme.background,
                           ),
-                          dropdownColor: contentTheme.background,
-                        ),
+                        ],
                       ],
                     ),
                   ),

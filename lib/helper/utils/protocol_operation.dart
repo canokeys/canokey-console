@@ -98,7 +98,10 @@ Future<T> executeProtocolResult<T>(
     }
 
     check();
-    var step = operation.start();
+    final medium = lease?.medium;
+    var step = medium == null
+        ? operation.start()
+        : operation.startOn(medium: medium);
     while (true) {
       if (step.error case final error?) {
         throw ProtocolException(error, exchangeAttempted: exchangeAttempted);

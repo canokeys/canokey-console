@@ -19,6 +19,7 @@ class OpenPgpController extends PollingController {
   OpenPgpCardInfo? cardInfo;
   String? disabledMessage;
   bool supportsPinRetryConfig = false;
+  bool supportsTouch = true;
 
   @override
   Logger get log => Logging.logger('OpenPGP:Controller');
@@ -34,6 +35,7 @@ class OpenPgpController extends PollingController {
     log.t('Call OpenPgpController.doRefreshData');
     await SmartCard.process((String sn) async {
       final switchStatus = await AppletSwitches.readStatus();
+      supportsTouch = switchStatus.device?.touch ?? true;
       supportsPinRetryConfig = switchStatus.functionSet.contains(
         Func.pinRetryConfig,
       );

@@ -343,8 +343,8 @@ checksum = "8f1fe948ff07f4bd06c30984e69f5b4899c516a3ef74f34df92a2df2ab535495"
 
 [[package]]
 name = "canokey"
-version = "0.1.6"
-source = "git+https://github.com/canokeys/libcanokey?tag=v0.1.6#5512e2f5f7713790e78c440d5e558d64f89257d6"
+version = "0.2.0"
+source = "git+https://github.com/canokeys/libcanokey?tag=v0.2.0#5c64464dffe4b13e3b285eb58dbe7de83dc4975b"
 dependencies = [
  "canokey-admin",
  "canokey-compat",
@@ -358,8 +358,8 @@ dependencies = [
 
 [[package]]
 name = "canokey-admin"
-version = "0.1.6"
-source = "git+https://github.com/canokeys/libcanokey?tag=v0.1.6#5512e2f5f7713790e78c440d5e558d64f89257d6"
+version = "0.2.0"
+source = "git+https://github.com/canokeys/libcanokey?tag=v0.2.0#5c64464dffe4b13e3b285eb58dbe7de83dc4975b"
 dependencies = [
  "canokey-compat",
  "canokey-protocol",
@@ -367,18 +367,19 @@ dependencies = [
 
 [[package]]
 name = "canokey-compat"
-version = "0.1.6"
-source = "git+https://github.com/canokeys/libcanokey?tag=v0.1.6#5512e2f5f7713790e78c440d5e558d64f89257d6"
+version = "0.2.0"
+source = "git+https://github.com/canokeys/libcanokey?tag=v0.2.0#5c64464dffe4b13e3b285eb58dbe7de83dc4975b"
 dependencies = [
  "canokey-protocol",
 ]
 
 [[package]]
 name = "canokey-ctap"
-version = "0.1.6"
-source = "git+https://github.com/canokeys/libcanokey?tag=v0.1.6#5512e2f5f7713790e78c440d5e558d64f89257d6"
+version = "0.2.0"
+source = "git+https://github.com/canokeys/libcanokey?tag=v0.2.0#5c64464dffe4b13e3b285eb58dbe7de83dc4975b"
 dependencies = [
  "aes",
+ "canokey-compat",
  "canokey-protocol",
  "cbc",
  "hkdf",
@@ -390,8 +391,8 @@ dependencies = [
 
 [[package]]
 name = "canokey-key"
-version = "0.1.6"
-source = "git+https://github.com/canokeys/libcanokey?tag=v0.1.6#5512e2f5f7713790e78c440d5e558d64f89257d6"
+version = "0.2.0"
+source = "git+https://github.com/canokeys/libcanokey?tag=v0.2.0#5c64464dffe4b13e3b285eb58dbe7de83dc4975b"
 dependencies = [
  "canokey-compat",
  "canokey-protocol",
@@ -402,16 +403,17 @@ dependencies = [
 
 [[package]]
 name = "canokey-ndef"
-version = "0.1.6"
-source = "git+https://github.com/canokeys/libcanokey?tag=v0.1.6#5512e2f5f7713790e78c440d5e558d64f89257d6"
+version = "0.2.0"
+source = "git+https://github.com/canokeys/libcanokey?tag=v0.2.0#5c64464dffe4b13e3b285eb58dbe7de83dc4975b"
 dependencies = [
+ "canokey-compat",
  "canokey-protocol",
 ]
 
 [[package]]
 name = "canokey-oath"
-version = "0.1.6"
-source = "git+https://github.com/canokeys/libcanokey?tag=v0.1.6#5512e2f5f7713790e78c440d5e558d64f89257d6"
+version = "0.2.0"
+source = "git+https://github.com/canokeys/libcanokey?tag=v0.2.0#5c64464dffe4b13e3b285eb58dbe7de83dc4975b"
 dependencies = [
  "canokey-compat",
  "canokey-protocol",
@@ -423,18 +425,19 @@ dependencies = [
 
 [[package]]
 name = "canokey-openpgp"
-version = "0.1.6"
-source = "git+https://github.com/canokeys/libcanokey?tag=v0.1.6#5512e2f5f7713790e78c440d5e558d64f89257d6"
+version = "0.2.0"
+source = "git+https://github.com/canokeys/libcanokey?tag=v0.2.0#5c64464dffe4b13e3b285eb58dbe7de83dc4975b"
 dependencies = [
  "canokey-compat",
  "canokey-key",
  "canokey-protocol",
+ "subtle",
 ]
 
 [[package]]
 name = "canokey-piv"
-version = "0.1.6"
-source = "git+https://github.com/canokeys/libcanokey?tag=v0.1.6#5512e2f5f7713790e78c440d5e558d64f89257d6"
+version = "0.2.0"
+source = "git+https://github.com/canokeys/libcanokey?tag=v0.2.0#5c64464dffe4b13e3b285eb58dbe7de83dc4975b"
 dependencies = [
  "aes",
  "canokey-compat",
@@ -454,8 +457,8 @@ dependencies = [
 
 [[package]]
 name = "canokey-protocol"
-version = "0.1.6"
-source = "git+https://github.com/canokeys/libcanokey?tag=v0.1.6#5512e2f5f7713790e78c440d5e558d64f89257d6"
+version = "0.2.0"
+source = "git+https://github.com/canokeys/libcanokey?tag=v0.2.0#5c64464dffe4b13e3b285eb58dbe7de83dc4975b"
 dependencies = [
  "thiserror 2.0.20",
  "zeroize",

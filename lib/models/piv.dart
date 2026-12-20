@@ -79,6 +79,10 @@ class PivAlgorithmExtensionConfig {
   final int mlkem768;
   final int? mldsa44;
   final int? mlkem512;
+  // Keep the additional Ed448, X448, ML-DSA-87 and ML-KEM-1024 IDs intact
+  // even though Console does not offer operations for them yet.
+  final List<int> additionalIds;
+  bool get hasFullV4Map => mldsa44 != null && additionalIds.length == 4;
 
   const PivAlgorithmExtensionConfig({
     required this.enabled,
@@ -93,6 +97,7 @@ class PivAlgorithmExtensionConfig {
     required this.mlkem768,
     this.mldsa44,
     this.mlkem512,
+    this.additionalIds = const [],
   }) : assert((mldsa44 == null) == (mlkem512 == null));
 
   static const defaults = PivAlgorithmExtensionConfig(
@@ -132,8 +137,9 @@ class PivAlgorithmExtensionConfig {
     sm2,
     mldsa65,
     mlkem768,
-    if (mldsa44 case final id?) id,
-    if (mlkem512 case final id?) id,
+    ?mldsa44,
+    ?mlkem512,
+    ...additionalIds,
   ];
 
   Map<int, AlgorithmType> toAlgorithmMap() => {
@@ -146,8 +152,8 @@ class PivAlgorithmExtensionConfig {
     secp521r1: AlgorithmType.eccp521,
     mldsa65: AlgorithmType.mldsa65,
     mlkem768: AlgorithmType.mlkem768,
-    if (mldsa44 case final id?) id: AlgorithmType.mldsa44,
-    if (mlkem512 case final id?) id: AlgorithmType.mlkem512,
+    ?mldsa44: AlgorithmType.mldsa44,
+    ?mlkem512: AlgorithmType.mlkem512,
   };
 
   int idFor(AlgorithmType algorithm) {
@@ -192,6 +198,7 @@ class PivAlgorithmExtensionConfig {
           : PivAlgorithmExtensionConfig.defaults.mlkem768,
       mldsa44: data.length >= 12 ? data[10] : null,
       mlkem512: data.length >= 12 ? data[11] : null,
+      additionalIds: List.unmodifiable(data.skip(12)),
     );
   }
 }

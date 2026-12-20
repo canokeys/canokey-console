@@ -47,7 +47,11 @@ class _StarterScreenState extends State<StarterScreen>
                         Text(S.of(context).homePress,
                             style: TextStyle(fontSize: 18.0)),
                         SizedBox(width: 5.0),
-                        Icon(Icons.menu, color: Colors.black, size: 22.0),
+                        Icon(
+                          Icons.menu,
+                          color: Theme.of(context).colorScheme.onSurface,
+                          size: 22.0,
+                        ),
                         SizedBox(width: 5.0),
                         Text(S.of(context).homeSelect,
                             style: TextStyle(fontSize: 18.0)),

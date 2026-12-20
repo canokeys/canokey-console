@@ -1,4 +1,5 @@
 import 'package:canokey_console/generated/l10n.dart';
+import 'package:canokey_console/helper/utils/apdu_log.dart';
 import 'package:canokey_console/helper/utils/logging.dart';
 import 'package:canokey_console/views/logs/logs_page.dart';
 import 'package:flutter/material.dart';
@@ -43,7 +44,9 @@ void main() {
   ) async {
     final store = LogStore();
     addTearDown(store.dispose);
-    final payload = '0020000006313233343536' * 300;
+    final trace = ApduLog(DiagnosticLogger('USB', store: store).d);
+    await trace.exchange('0020000006313233343536', () async => '63C2');
+    final payload = '0123456789ABCDEF' * 450;
     store.record('USB', LogEvent(Level.trace, payload));
     await tester.pumpWidget(_app(store));
     await tester.pumpAndSettle();
@@ -81,6 +84,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(copied, store.text);
     expect(copied, contains(payload));
+    expect(copied, contains('0020000006<redacted>'));
+    expect(copied, contains('SW=63C2'));
+    expect(copied, isNot(contains('313233343536')));
 
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();

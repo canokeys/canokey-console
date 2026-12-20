@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:canokey_console/src/rust/api/protocol.dart';
+
 /// A local cancellation request. Only the executor closes its Rust operation;
 /// cancellation never races it to free a handle or abort an in-flight exchange.
 class CardCancellation {
@@ -73,7 +75,7 @@ class CardSession {
 
   /// Rebinding is explicit after a new poll/connection. It clears all prior
   /// selected-app evidence, and cannot replace an outstanding exchange.
-  void bind(Future<String> Function(String) exchange) {
+  void bind(Future<String> Function(String) exchange, {CardMedium? medium}) {
     if (_closed ||
         (_lease?._pending != null) ||
         (_lease?._operationToken != null)) {
@@ -82,7 +84,7 @@ class CardSession {
     _owner.invalidate();
     _lease?._closed = true;
     _lease?._releaseResources();
-    _lease = CardLease._(_owner, _owner._generation, exchange);
+    _lease = CardLease._(_owner, _owner._generation, exchange, medium);
   }
 
   Future<void> _close() async {
@@ -99,7 +101,9 @@ class CardSession {
 /// A generation-bound raw channel. Keep this same object through start, every
 /// advance and result publication. It owns neither APDU continuation nor retries.
 class CardLease {
-  CardLease._(this._owner, this._generation, this._exchange);
+  CardLease._(this._owner, this._generation, this._exchange, this.medium);
+  final CardMedium? medium;
+  DeviceFeatures? features;
   final CardSessions _owner;
   final int _generation;
   final Future<String> Function(String) _exchange;
@@ -124,7 +128,10 @@ class CardLease {
 
   /// Local invalidation is valid even after a lost response poisoned the lease.
   /// Every applet's profile evidence must be refreshed after an exposed write.
-  void invalidateProfileEvidence() => _profileGeneration++;
+  void invalidateProfileEvidence() {
+    _profileGeneration++;
+    features = null;
+  }
 
   int? _adminAuthSelection;
   int? _adminAuthProfile;
