@@ -96,12 +96,6 @@ jobs:
 
     # setup environment
     - uses: actions/checkout@v6
-    - uses: actions/cache@v5
-      with:
-        key: apk-${{ hashFiles('rust/Cargo.toml') }}
-        path: |
-          ~/.gradle
-          rust/target
 
     # setup dependencies
     - uses: actions-rust-lang/setup-rust-toolchain@v1
@@ -113,6 +107,23 @@ jobs:
       with:
         distribution: 'temurin'
         java-version: ${{ env.JAVA_VERSION }}
+        cache: gradle
+        cache-dependency-path: |
+          android/**/*.gradle
+          android/gradle.properties
+          android/gradle/wrapper/gradle-wrapper.properties
+          pubspec.lock
+          .github/gradle/maven-central.gradle
+    - name: Prefer the Google-hosted Maven Central mirror
+      if: matrix.target == 'apk'
+      run: install -Dm644 .github/gradle/maven-central.gradle "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/maven-central.gradle"
+    - name: Ensure Flutter SDK archive support
+      if: runner.os == 'Windows'
+      run: |
+        if ! command -v unzip >/dev/null; then
+          choco install unzip --yes --no-progress
+        fi
+        unzip -v
     - name: Setup Flutter SDK
       uses: flutter-actions/setup-flutter@v4
       with:

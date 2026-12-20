@@ -30,7 +30,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: canokeys/canokey-usbip
-          ref: 8b972d05995471f54b35d16404aa90a7e8a85b9f
+          ref: 6fdf8e86e4af91906abec310e942eb99c2f439a6
           path: canokey-usbip
           submodules: false
 
@@ -115,6 +115,10 @@ jobs:
 
       - name: Include the PIV 3.0.3 regression firmware
         run: python3 tool/prepare_usbip_catalog.py canokey-usbip
+
+      - name: Install the Rust virtual card toolchain
+        if: matrix.firmware.id == '4.0.0'
+        run: rustup toolchain install nightly-2026-09-04 --profile minimal
 
       - name: Install host dependencies
         shell: bash
