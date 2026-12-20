@@ -164,10 +164,10 @@ struct SignedDerObject {
 pub fn build_piv_public_key(algorithm: u8, card_data: Vec<u8>) -> Result<PivPublicKeyData, String> {
     let key_data = card_data.as_slice();
 
-    match algorithm {
+    let tags: &[u32] = match algorithm {
         PIV_RSA1024 | PIV_RSA2048 | PIV_RSA3072 | PIV_RSA4096 => {
-            let modulus = tlv_value(key_data, 0x81)?;
-            let exponent = tlv_value(key_data, 0x82)?;
+            let modulus = tlv_value(key_data, &[0x81])?;
+            let exponent = tlv_value(key_data, &[0x82])?;
             let public_key = rsa::RsaPublicKey::new(
                 rsa::BigUint::from_bytes_be(modulus),
                 rsa::BigUint::from_bytes_be(exponent),
@@ -184,18 +184,22 @@ pub fn build_piv_public_key(algorithm: u8, card_data: Vec<u8>) -> Result<PivPubl
                 .map_err(|_| "failed to encode RSA public key")?
                 .as_bytes()
                 .to_vec();
-            Ok(PivPublicKeyData {
+            return Ok(PivPublicKeyData {
                 subject_public_key_info: spki,
                 raw_public_key: Vec::new(),
-            })
+            });
         }
         PIV_ECC_P256 | PIV_ECC_P384 | PIV_ECC_P521 | PIV_SECP256K1 | PIV_SM2 | PIV_ED25519
-        | PIV_X25519 | PIV_MLDSA65 | PIV_MLKEM768 | PIV_MLDSA44 | PIV_MLKEM512 => {
-            let raw = tlv_value(key_data, 0x86)?.to_vec();
-            public_key_data(algorithm, raw)
-        }
-        _ => Err("unsupported PIV public key algorithm".into()),
-    }
+        | PIV_X25519 => &[0x86],
+        // Firmware 4.0 separates signature and KEM public keys. The two
+        // algorithms also available in 3.1 used the shared 0x86 tag there.
+        PIV_MLDSA44 => &[0x87],
+        PIV_MLKEM512 => &[0x88],
+        PIV_MLDSA65 => &[0x87, 0x86],
+        PIV_MLKEM768 => &[0x88, 0x86],
+        _ => return Err("unsupported PIV public key algorithm".into()),
+    };
+    public_key_data(algorithm, tlv_value(key_data, tags)?.to_vec())
 }
 
 pub fn parse_piv_public_key_info(
@@ -921,14 +925,16 @@ fn encode_tlv_length(length: usize, output: &mut Vec<u8>) -> Result<(), String> 
     Ok(())
 }
 
-fn tlv_value(data: &[u8], wanted_tag: u32) -> Result<&[u8], String> {
+fn tlv_value<'a>(data: &'a [u8], tags: &[u32]) -> Result<&'a [u8], String> {
     let mut reader = canokey::tlv::TlvReader::new_ber(data, Default::default());
     while let Some(field) = reader.next().map_err(|error| error.to_string())? {
-        if field.tag.value() == wanted_tag {
+        if tags.contains(&field.tag.value()) {
             return Ok(field.value);
         }
     }
-    Err(format!("missing TLV tag {wanted_tag:X}"))
+    Err(format!(
+        "missing PIV public key field, expected TLV tag in {tags:X?}"
+    ))
 }
 
 fn is_rsa(algorithm: u8) -> bool {
@@ -980,8 +986,11 @@ mod tests {
 
     #[test]
     fn public_key_tlv_accepts_ber_lengths_and_rejects_malformed_fields() {
-        assert_eq!(tlv_value(&[0x86, 0x82, 0, 1, 42], 0x86).unwrap(), &[42]);
-        assert_eq!(tlv_value(&[0x81, 1, 0, 0x86, 1, 42], 0x86).unwrap(), &[42]);
+        assert_eq!(tlv_value(&[0x86, 0x82, 0, 1, 42], &[0x86]).unwrap(), &[42]);
+        assert_eq!(
+            tlv_value(&[0x81, 1, 0, 0x86, 1, 42], &[0x86]).unwrap(),
+            &[42]
+        );
         for bytes in [
             &[0x86][..],         // Missing length.
             &[0x86, 0x80, 0, 0], // Indefinite length.
@@ -990,7 +999,7 @@ mod tests {
             &[0x7f, 0x81],       // Truncated multi-byte tag.
             &[0x81, 1, 42],      // Wanted tag absent.
         ] {
-            assert!(tlv_value(bytes, 0x86).is_err());
+            assert!(tlv_value(bytes, &[0x86]).is_err());
         }
     }
 
@@ -1419,13 +1428,24 @@ mod tests {
     }
 
     #[test]
-    fn roundtrips_new_piv_public_keys_with_the_standard_oids() {
-        for (algorithm, oid, length) in [
-            (PIV_MLDSA44, OID_MLDSA44, 1312),
-            (PIV_MLKEM512, OID_MLKEM512, 800),
+    fn roundtrips_piv_pqc_slot_metadata_with_the_standard_oids() {
+        for (algorithm, tag, oid, length) in [
+            (PIV_MLDSA44, 0x87, OID_MLDSA44, 1312),
+            (PIV_MLKEM512, 0x88, OID_MLKEM512, 800),
+            (PIV_MLDSA65, 0x87, OID_MLDSA65, 1952),
+            (PIV_MLKEM768, 0x88, OID_MLKEM768, 1184),
+            (PIV_MLDSA65, 0x86, OID_MLDSA65, 1952),
+            (PIV_MLKEM768, 0x86, OID_MLKEM768, 1184),
         ] {
-            let raw = vec![0; length];
-            let public = public_key_data(algorithm, raw.clone()).unwrap();
+            let raw = vec![0x42; length];
+            let mut slot = vec![tag];
+            encode_tlv_length(length, &mut slot).unwrap();
+            slot.extend_from_slice(&raw);
+            let public = build_piv_public_key(algorithm, slot.clone()).unwrap();
+            if tag != 0x86 {
+                slot[0] = if tag == 0x87 { 0x88 } else { 0x87 };
+                assert!(build_piv_public_key(algorithm, slot).is_err());
+            }
             let spki = SubjectPublicKeyInfo::from_der(&public.subject_public_key_info).unwrap();
             assert_eq!(spki.algorithm.oid, oid);
             assert!(spki.algorithm.parameters.is_none());
