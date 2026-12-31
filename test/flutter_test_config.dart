@@ -1,10 +1,16 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
+  // Browser tests and the USB/IP harness run without a bundled font manifest.
+  if (kIsWeb || const bool.fromEnvironment('CANOKEY_USBIP')) {
+    await testMain();
+    return;
+  }
   TestWidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
   // Load the bundled weights before a widget tree exists. Late font-change

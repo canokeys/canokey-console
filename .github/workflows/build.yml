@@ -102,6 +102,7 @@ jobs:
       with:
         toolchain: ${{ env.RUST_VERSION }}
         components: rust-src
+        rust-src-dir: rust
     - uses: actions/setup-java@v6
       if: matrix.target == 'apk'
       with:
