@@ -9,14 +9,14 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
-  FLUTTER_VERSION: 3.47.1
+  FLUTTER_VERSION: 3.50.4
   RUST_NIGHTLY: nightly-2026-09-04
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
       with:
         submodules: recursive
     - name: Resolve latest wasm-pack version
@@ -26,7 +26,7 @@ jobs:
           --user-agent 'canokey-console-ci (https://github.com/canokeys/canokey-console)' \
           https://crates.io/api/v1/crates/wasm-pack | jq -er '.crate.max_stable_version')"
         echo "version=$version" >> "$GITHUB_OUTPUT"
-    - uses: actions-rust-lang/setup-rust-toolchain@v1
+    - uses: actions-rust-lang/setup-rust-toolchain@v2
       with:
         toolchain: ${{ env.RUST_NIGHTLY }}
         components: rust-src
@@ -35,12 +35,12 @@ jobs:
         cache-key: web-wasm-pack-${{ steps.wasm_pack.outputs.version }}
         cache-directories: ~/.cache/.wasm-pack
     - name: Setup Flutter SDK
-      uses: flutter-actions/setup-flutter@v4
+      uses: flutter-actions/setup-flutter@v5
       with:
         channel: stable
         version: ${{ env.FLUTTER_VERSION }}
         cache: true
-    - uses: actions/setup-python@v6
+    - uses: actions/setup-python@v7
       with:
         python-version: '3.12'
     - name: Generate bundled CJK fonts
@@ -82,8 +82,8 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v7
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: web-spa
           path: /tmp/console-build
@@ -105,13 +105,13 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v7
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: web-spa
           path: /tmp/console-build
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 'lts/*'
       - name: Install EdgeOne CLI

@@ -11,7 +11,7 @@ in `pubspec.yaml` if necessary.
 
 ## Prerequisites
 
-- Flutter 3.47.1 and Rust 1.98.1.
+- Flutter 3.50.4 and Rust 1.98.1.
 - Python 3 with fonttools (`python3 -m pip install fonttools==4.63.0`; the
   version is pinned so the generated font files are byte-for-byte
   reproducible) for generating the bundled CJK font subsets.

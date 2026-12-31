@@ -1,6 +1,6 @@
 # Console 的设备识别与功能开关
 
-Console 通过 [libcanokey v0.2.0](https://github.com/canokeys/libcanokey/blob/v0.2.0/docs/design/api-design.md#device-compatibility-matrix) 读取 Admin 型号、固件版本和序列号。型号决定硬件上限，固件决定可用命令和配置格式。PIV 和 OpenPGP 还要检查当前连接的访问权限。
+Console 通过 [libcanokey v0.2.1](https://github.com/canokeys/libcanokey/blob/v0.2.1/docs/design/api-design.md#device-compatibility-matrix) 读取 Admin 型号、固件版本和序列号。型号决定硬件上限，固件决定可用命令和配置格式。PIV 和 OpenPGP 还要检查当前连接的访问权限。
 
 | 能力 | Dev | Nano | Canary | Air |
 | --- | --- | --- | --- | --- |

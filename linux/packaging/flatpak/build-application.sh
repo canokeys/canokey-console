@@ -37,12 +37,12 @@ done
 sed -i 's/pub upgrade --suppress-analytics/pub get --offline --enforce-lockfile --suppress-analytics/' bin/internal/shared.sh
 install -m644 "$packaging_dir/flutter-tool.pubspec.lock" packages/flutter_tools/pubspec.lock
 
-plugin_cache="$PUB_CACHE/hosted/pub.dev/flutter_webrtc-1.6.1/third_party/downloads"
+plugin_cache="$PUB_CACHE/hosted/pub.dev/flutter_webrtc-1.8.0/third_party/downloads"
 install -Dm644 "/app/share/canokey-build/libwebrtc-linux-$arch-release.zip" "$plugin_cache/libwebrtc-linux-$arch-release.zip"
-git -C "$PUB_CACHE/hosted/pub.dev/flutter_webrtc-1.6.1" apply "$packaging_dir/flutter-webrtc-linux-capture-frame.patch"
+git -C "$PUB_CACHE/hosted/pub.dev/flutter_webrtc-1.8.0" apply "$packaging_dir/flutter-webrtc-linux-capture-frame.patch"
 # Clang 23 diagnoses a global used only by the plugin's Windows texture path.
 sed -i '/^apply_standard_settings(${PLUGIN_NAME})/a target_compile_options(${PLUGIN_NAME} PRIVATE -Wno-error=unused-but-set-global)' \
-  "$PUB_CACHE/hosted/pub.dev/flutter_webrtc-1.6.1/linux/CMakeLists.txt"
+  "$PUB_CACHE/hosted/pub.dev/flutter_webrtc-1.8.0/linux/CMakeLists.txt"
 
 cd "$source_dir"
 export CARGOKIT_LOCKFILE="$packaging_dir/cargokit-runner.pubspec.lock"

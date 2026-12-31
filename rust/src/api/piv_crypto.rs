@@ -8,11 +8,10 @@ use ed25519_dalek::pkcs8::DecodePrivateKey as Ed25519DecodePrivateKey;
 use ed25519_dalek::SigningKey as Ed25519SigningKey;
 use p256::elliptic_curve::sec1::ToSec1Point;
 use rsa::pkcs1::DecodeRsaPrivateKey;
-use rsa::pkcs8::{DecodePrivateKey as RsaDecodePrivateKey, DecodePublicKey, EncodePublicKey};
+use rsa::pkcs8::{DecodePublicKey, EncodePublicKey};
 use rsa::traits::{PrivateKeyParts, PublicKeyParts};
-use rsa::RsaPrivateKey;
+use rsa::PrivateKey as RsaPrivateKey;
 use sha2::{Digest, Sha256, Sha384, Sha512};
-use sm2::elliptic_curve::sec1::ToEncodedPoint as Sm2ToEncodedPoint;
 use x509_cert::attr::Attributes;
 use x509_cert::certificate::Version as CertificateVersion;
 use x509_cert::ext::pkix::name::GeneralName;
@@ -168,9 +167,9 @@ pub fn build_piv_public_key(algorithm: u8, card_data: Vec<u8>) -> Result<PivPubl
         PIV_RSA1024 | PIV_RSA2048 | PIV_RSA3072 | PIV_RSA4096 => {
             let modulus = tlv_value(key_data, &[0x81])?;
             let exponent = tlv_value(key_data, &[0x82])?;
-            let public_key = rsa::RsaPublicKey::new(
-                rsa::BigUint::from_bytes_be(modulus),
-                rsa::BigUint::from_bytes_be(exponent),
+            let public_key = rsa::PublicKey::new(
+                rsa::BoxedUint::from_be_slice_vartime(modulus),
+                rsa::BoxedUint::from_be_slice_vartime(exponent),
             )
             .map_err(|error| {
                 format!(
@@ -578,7 +577,7 @@ fn parse_ec_private_key_der(der: &[u8]) -> Option<PivPrivateKeyData> {
         sm2::SecretKey::from_pkcs8_der(der).or_else(|_| sm2::SecretKey::from_sec1_der(der))
     {
         let scalar = key.to_bytes().to_vec();
-        let public = key.public_key().to_encoded_point(false).as_bytes().to_vec();
+        let public = key.public_key().to_sec1_point(false).as_bytes().to_vec();
         return ec_private_key_data(PIV_SM2, scalar, public).ok();
     }
     None
@@ -593,7 +592,7 @@ fn parse_ec_private_key_pem(pem: &str) -> Option<PivPrivateKeyData> {
         sm2::SecretKey::from_pkcs8_pem(pem).or_else(|_| sm2::SecretKey::from_sec1_pem(pem))
     {
         let scalar = key.to_bytes().to_vec();
-        let public = key.public_key().to_encoded_point(false).as_bytes().to_vec();
+        let public = key.public_key().to_sec1_point(false).as_bytes().to_vec();
         return ec_private_key_data(PIV_SM2, scalar, public).ok();
     }
     None
@@ -612,21 +611,21 @@ fn rsa_private_key_data(mut key: RsaPrivateKey) -> Result<PivPrivateKeyData, Str
     if key.primes().len() != 2 {
         return Err("multi-prime RSA keys are not supported".into());
     }
-    if key.e() != &rsa::BigUint::from(65537u32) {
+    if key.e() != &rsa::BoxedUint::from(65537u32) {
         return Err("PIV RSA import requires public exponent 65537".into());
     }
     key.precompute()
         .map_err(|_| "failed to compute RSA CRT parameters")?;
     let qinv = key
         .qinv()
-        .and_then(|value| value.to_biguint())
+        .map(|value| value.retrieve())
         .ok_or("invalid RSA CRT coefficient")?;
     let components = [
-        key.primes()[0].to_bytes_be(),
-        key.primes()[1].to_bytes_be(),
-        key.dp().ok_or("missing RSA dP")?.to_bytes_be(),
-        key.dq().ok_or("missing RSA dQ")?.to_bytes_be(),
-        qinv.to_bytes_be(),
+        key.primes()[0].to_be_bytes().into_vec(),
+        key.primes()[1].to_be_bytes().into_vec(),
+        key.dp().ok_or("missing RSA dP")?.to_be_bytes().into_vec(),
+        key.dq().ok_or("missing RSA dQ")?.to_be_bytes().into_vec(),
+        qinv.to_be_bytes().into_vec(),
     ];
     let subject_public_key_info = key
         .to_public_key()
@@ -819,7 +818,7 @@ fn signature_algorithm(algorithm: u8) -> Result<AlgorithmIdentifier, String> {
 fn algorithm_from_spki(spki: &SubjectPublicKeyInfo) -> Result<u8, String> {
     match spki.algorithm.oid {
         OID_RSA_ENCRYPTION => {
-            let rsa = rsa::RsaPublicKey::from_public_key_der(&spki.to_der().map_err(der_error)?)
+            let rsa = rsa::PublicKey::from_public_key_der(&spki.to_der().map_err(der_error)?)
                 .map_err(|_| "invalid RSA subject public key info")?;
             match rsa.size() {
                 128 => Ok(PIV_RSA1024),
@@ -952,7 +951,6 @@ fn der_error(error: impl std::fmt::Display) -> String {
 mod tests {
     use super::*;
     use ed25519_dalek::pkcs8::EncodePrivateKey as Ed25519EncodePrivateKey;
-    use rsa::pkcs8::EncodePrivateKey;
 
     #[test]
     fn accepts_all_supported_rsa_metadata_sizes() {
@@ -978,9 +976,12 @@ mod tests {
                 response.subject_public_key_info
             );
             let key =
-                rsa::RsaPublicKey::from_public_key_der(&metadata.subject_public_key_info).unwrap();
-            assert_eq!(key.n().to_bytes_be(), modulus);
-            assert_eq!(key.e().to_bytes_be(), vec![1, 0, 1]);
+                rsa::PublicKey::from_public_key_der(&metadata.subject_public_key_info).unwrap();
+            assert_eq!(key.n().to_be_bytes_trimmed_vartime().into_vec(), modulus);
+            assert_eq!(
+                key.e().to_be_bytes_trimmed_vartime().into_vec(),
+                vec![1, 0, 1]
+            );
         }
     }
 
@@ -1008,13 +1009,30 @@ mod tests {
         let error = build_piv_public_key(PIV_RSA2048, vec![0x81, 3, 0x80, 0, 0, 0x82, 3, 1, 0, 1])
             .err()
             .unwrap();
-        assert!(error.contains(&rsa::errors::Error::InvalidModulus.to_string()));
+        assert!(error.contains(&rsa::errors::Error::ModulusTooSmall.to_string()));
         assert!(error.contains("modulus: 3 bytes, exponent: 3 bytes"));
 
-        let error = build_piv_public_key(PIV_RSA2048, vec![0x81, 3, 0x80, 0, 1, 0x82, 1, 2])
+        // Exercise both validation errors with a full-width modulus so that
+        // the minimum key size check does not reject the fixture first.
+        let mut data = vec![0x81, 0x82, 0x01, 0x00];
+        data.extend([0xff; 256]);
+        data.extend([0x82, 1, 2]);
+        let error = build_piv_public_key(PIV_RSA2048, data.clone())
             .err()
             .unwrap();
-        assert!(error.contains(&rsa::errors::Error::InvalidExponent.to_string()));
+        assert!(
+            error.contains(&rsa::errors::Error::InvalidExponent.to_string()),
+            "{error}"
+        );
+        // Keep the exponent valid when checking an even modulus.
+        let (modulus, exponent) = data[4..].split_at_mut(256);
+        modulus[255] = 0xfe;
+        exponent[2] = 3;
+        let error = build_piv_public_key(PIV_RSA2048, data).err().unwrap();
+        assert!(
+            error.contains(&rsa::errors::Error::InvalidModulus.to_string()),
+            "{error}"
+        );
     }
 
     #[test]
@@ -1030,24 +1048,23 @@ mod tests {
 
     #[test]
     fn imports_rsa_pkcs8_with_fixed_width_components() {
-        let key = RsaPrivateKey::new(&mut rsa::rand_core::OsRng, 1024).unwrap();
+        let key = RsaPrivateKey::new(&mut rand::rng(), 1024).unwrap();
         let der = key.to_pkcs8_der().unwrap();
         let parsed = parse_piv_import_file(der.as_bytes().to_vec()).unwrap();
         let key = parsed.private_key.unwrap();
         assert_eq!(key.algorithm, PIV_RSA1024);
         assert_eq!(key.components.len(), 5);
+        assert!(key
+            .components
+            .iter()
+            .all(|part| part.as_bytes().len() == 64));
         assert!(key.material(piv::Algorithm::Rsa1024).is_ok());
         assert!(!key.subject_public_key_info.is_empty());
     }
 
     #[test]
     fn rejects_rsa_import_with_nonstandard_exponent() {
-        let key = RsaPrivateKey::new_with_exp(
-            &mut rsa::rand_core::OsRng,
-            1024,
-            &rsa::BigUint::from(3u32),
-        )
-        .unwrap();
+        let key = RsaPrivateKey::new_with_exp(&mut rand::rng(), 1024, 3u32.into()).unwrap();
         assert!(rsa_private_key_data(key).err().unwrap().contains("65537"));
     }
 
@@ -1294,7 +1311,7 @@ mod tests {
             params.extended_key_usage.clear();
             params.key_usage = if is_rsa { 4 } else { 16 };
             if is_rsa {
-                let key = RsaPrivateKey::new(&mut rsa::rand_core::OsRng, 2048).unwrap();
+                let key = RsaPrivateKey::new(&mut rand::rng(), 2048).unwrap();
                 params.subject_public_key_info = key
                     .to_public_key()
                     .to_public_key_der()
@@ -1463,7 +1480,7 @@ mod tests {
 
     #[test]
     fn parses_multiple_pem_blocks() {
-        let key = RsaPrivateKey::new(&mut rsa::rand_core::OsRng, 1024).unwrap();
+        let key = RsaPrivateKey::new(&mut rand::rng(), 1024).unwrap();
         let pem = key
             .to_pkcs8_pem(rsa::pkcs8::LineEnding::LF)
             .unwrap()

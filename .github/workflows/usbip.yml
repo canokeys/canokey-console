@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 env:
-  FLUTTER_VERSION: 3.47.1
+  FLUTTER_VERSION: 3.50.4
   RUST_VERSION: 1.98.1
 
 jobs:
@@ -24,10 +24,10 @@ jobs:
       usbip_sha: ${{ steps.matrix.outputs.usbip_sha }}
     steps:
       - name: Check out CanoKey Console
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Check out CanoKey USB/IP catalog
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: canokeys/canokey-usbip
           ref: 6fdf8e86e4af91906abec310e942eb99c2f439a6
@@ -47,16 +47,16 @@ jobs:
   backend:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Restore native backend
         id: backend_cache
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: build/usbip-backend/librust_lib_canokey_console.so
           key: usbip-backend-v1-ubuntu-24.04-${{ runner.arch }}-${{ env.RUST_VERSION }}-${{ hashFiles('rust/Cargo.toml', 'rust/Cargo.lock', 'rust/src/**', 'rust/build.rs', 'rust/.cargo/**', '.cargo/**') }}
 
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
         if: steps.backend_cache.outputs.cache-hit != 'true'
         with:
           toolchain: ${{ env.RUST_VERSION }}
@@ -71,7 +71,7 @@ jobs:
             build/usbip-backend/librust_lib_canokey_console.so
 
       - name: Set up Flutter
-        uses: flutter-actions/setup-flutter@v4
+        uses: flutter-actions/setup-flutter@v5
         with:
           channel: stable
           version: ${{ env.FLUTTER_VERSION }}
@@ -103,10 +103,10 @@ jobs:
     name: firmware-${{ matrix.firmware.id }}
     steps:
       - name: Check out CanoKey Console
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Check out CanoKey USB/IP harness
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: canokeys/canokey-usbip
           ref: ${{ needs.catalog.outputs.usbip_sha }}
@@ -190,7 +190,7 @@ jobs:
           lsmod | grep -E 'vhci|usbip|hid' || true
 
       - name: Set up Flutter
-        uses: flutter-actions/setup-flutter@v4
+        uses: flutter-actions/setup-flutter@v5
         with:
           channel: stable
           version: ${{ env.FLUTTER_VERSION }}
@@ -200,7 +200,7 @@ jobs:
         run: flutter pub get
 
       - name: Download native backend
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: console-native-backend
           path: rust/target/release

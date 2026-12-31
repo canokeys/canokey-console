@@ -6,11 +6,9 @@ use p256::ecdsa::signature::Verifier as EcdsaVerifier;
 use pbkdf2::pbkdf2_hmac;
 use rsa::pkcs1v15::{Signature as RsaSignature, VerifyingKey as RsaVerifyingKey};
 use rsa::pkcs8::DecodePublicKey;
-use rsa::signature::Verifier as LegacyVerifier;
-use rsa::RsaPublicKey;
+use rsa::PublicKey as RsaPublicKey;
 use sha1::Sha1;
 use sha2::{Digest, Sha256};
-use sha2_legacy::Sha256 as RsaSha256;
 use sm2::dsa::{Signature as Sm2Signature, VerifyingKey as Sm2VerifyingKey};
 use sm3::Sm3;
 use x509_info::CertificateInfo;
@@ -110,7 +108,7 @@ fn verify_rsa_signature(public_key: &[u8], data: &[u8], signature: &[u8]) -> boo
     let Ok(signature) = RsaSignature::try_from(signature) else {
         return false;
     };
-    RsaVerifyingKey::<RsaSha256>::new(public_key)
+    RsaVerifyingKey::<Sha256>::new(public_key)
         .verify(data, &signature)
         .is_ok()
 }
@@ -267,7 +265,7 @@ mod tests {
     use rand::{rngs::StdRng, SeedableRng};
     use rsa::pkcs1v15::SigningKey as RsaSigningKey;
     use rsa::pkcs8::EncodePublicKey;
-    use rsa::signature::{SignatureEncoding, Signer as RsaSigner};
+    use rsa::signature::SignatureEncoding;
 
     const MESSAGE: &[u8] = b"CanoKey PIV signature test";
 
@@ -347,14 +345,14 @@ mod tests {
 
     #[test]
     fn verifies_rsa_signature() {
-        let private_key = rsa::RsaPrivateKey::new(&mut rsa::rand_core::OsRng, 1024).unwrap();
+        let private_key = rsa::PrivateKey::new(&mut rand::rng(), 1024).unwrap();
         let public_key = private_key
             .to_public_key()
             .to_public_key_der()
             .unwrap()
             .as_bytes()
             .to_vec();
-        let signature = RsaSigningKey::<RsaSha256>::new(private_key)
+        let signature = RsaSigningKey::<Sha256>::new(private_key)
             .sign(MESSAGE)
             .to_vec();
         assert!(verify_piv_signature(
