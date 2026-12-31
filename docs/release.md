@@ -3,11 +3,8 @@
 For Google Play-signed APK downloads and Xiaomi submission, see
 [Xiaomi release automation](xiaomi-release.md).
 
-The current candidate is version `1.3.7` with build/version code `33`.
-
-Before building, confirm in both App Store Connect and Google Play Console that
-build number/version code `33` has not already been used. Increment the number
-in `pubspec.yaml` if necessary.
+Before building, check the build number after `+` in [pubspec.yaml](../pubspec.yaml)
+against App Store Connect and Google Play Console. Increment it if already used.
 
 ## Prerequisites
 
@@ -27,10 +24,12 @@ in `pubspec.yaml` if necessary.
 From the repository root:
 
 ```sh
-python3 tool/subset_cjk_font.py  # regenerates assets/fonts/CanoKeyCJK-*.ttf when stale
+flutter pub get
+python3 tool/subset_cjk_font.py
 RUSTUP_TOOLCHAIN=1.98.1 flutter_rust_bridge_codegen generate
 rustup run 1.98.1 cargo test --manifest-path rust/Cargo.toml
-flutter test
+rustup run 1.98.1 cargo build --manifest-path rust/Cargo.toml --release --locked
+FRB_DART_LOAD_EXTERNAL_LIBRARY_NATIVE_LIB_DIR="$PWD/rust/target/release/" flutter test --no-pub
 dart analyze
 flutter build ios --release --no-codesign \
   --dart-define=BUILD_COMMIT="$(git rev-parse HEAD)" \

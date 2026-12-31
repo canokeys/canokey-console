@@ -23,16 +23,8 @@ Keep credentials outside the repository. By default, the script reads
 `~/.config/canokey-release/xiaomi.json`; override these paths with `--play-key`
 and `--credentials`.
 
-Copy `tool/xiaomi-credentials.example.json` to the Xiaomi credentials path and
-replace its placeholder values:
-
-```json
-{
-  "user_name": "developer@example.com",
-  "api_key": "YOUR_XIAOMI_API_ACCESS_KEY",
-  "public_certificate": "xiaomi-public.pem"
-}
-```
+Copy the [credentials template](../tool/xiaomi-credentials.example.json)
+to the Xiaomi credentials path and replace its placeholder values.
 
 `api_key` is the API access key supplied by Xiaomi, not the account password or
 an APK signing key. The certificate path is relative to the credentials JSON,
@@ -41,14 +33,12 @@ or can be absolute. Restrict access to credential files, for example with
 
 ## Submit an update
 
-Run from the repository root:
+Set `VERSION_CODE` to the versionCode of the AAB uploaded to Play, then run
+these commands from the repository root.
 
 ```sh
 python3 -m venv .venv-xiaomi
 .venv-xiaomi/bin/python -m pip install -r tool/requirements-xiaomi-release.txt
-
-# Replace with the versionCode of the AAB uploaded to Play.
-VERSION_CODE=28
 
 .venv-xiaomi/bin/python tool/xiaomi_release.py download \
   --version-code "$VERSION_CODE" \
