@@ -23,6 +23,10 @@ const PIV_ECC_P521: u8 = 0x15;
 const PIV_SECP256K1: u8 = 0x53;
 const PIV_SM2: u8 = 0x54;
 const PIV_ED25519: u8 = 0xE0;
+const PIV_MLDSA65: u8 = 0xE2;
+const PIV_MLDSA44: u8 = 0xE4;
+const PIV_MLDSA87: u8 = 0xE6;
+const PIV_ED448: u8 = 0xE8;
 const SM2_DISTINGUISHING_ID: &str = "1234567812345678";
 
 #[derive(Sequence)]
@@ -97,8 +101,36 @@ pub fn verify_piv_signature(
         PIV_SECP256K1 => verify_k256_signature(&public_key, &data, &signature),
         PIV_SM2 => verify_sm2_signature(&public_key, &data, &signature),
         PIV_ED25519 => verify_ed25519_signature(&public_key, &data, &signature),
+        PIV_ED448 => {
+            use ed448_goldilocks_plus::{Signature, VerifyingKey};
+            let (Ok(key), Ok(sig)) = (
+                public_key.as_slice().try_into(),
+                signature.as_slice().try_into(),
+            ) else {
+                return false;
+            };
+            let (Ok(key), Ok(sig)) = (VerifyingKey::from_bytes(key), Signature::from_bytes(sig))
+            else {
+                return false;
+            };
+            key.verify_raw(&sig, &data).is_ok()
+        }
+        PIV_MLDSA44 => verify_ml_dsa::<ml_dsa::MlDsa44>(&public_key, &data, &signature),
+        PIV_MLDSA65 => verify_ml_dsa::<ml_dsa::MlDsa65>(&public_key, &data, &signature),
+        PIV_MLDSA87 => verify_ml_dsa::<ml_dsa::MlDsa87>(&public_key, &data, &signature),
         _ => false,
     }
+}
+
+fn verify_ml_dsa<P: ml_dsa::MlDsaParams>(key: &[u8], data: &[u8], signature: &[u8]) -> bool {
+    use ml_dsa::{KeyInit, Signature, VerifyingKey};
+    let (Ok(key), Ok(signature)) = (
+        VerifyingKey::<P>::new_from_slice(key),
+        Signature::<P>::try_from(signature),
+    ) else {
+        return false;
+    };
+    key.verify_with_context(data, &[], &signature)
 }
 
 fn verify_rsa_signature(public_key: &[u8], data: &[u8], signature: &[u8]) -> bool {
@@ -438,6 +470,38 @@ mod tests {
             MESSAGE.to_vec(),
             ed25519_signature.to_bytes().to_vec(),
         ));
+    }
+
+    #[test]
+    fn verifies_v4_raw_signatures_and_rejects_changed_messages() {
+        use ml_dsa::{Keypair, MlDsa87, SigningKey};
+        let ed = ed448_goldilocks_plus::SigningKey::try_from(&[6; 57][..]).unwrap();
+        let ml = SigningKey::<MlDsa87>::from_seed(&[7; 32].into());
+        for (algorithm, key, signature) in [
+            (
+                PIV_ED448,
+                ed.verifying_key().to_bytes().to_vec(),
+                ed.sign_raw(MESSAGE).to_bytes().to_vec(),
+            ),
+            (
+                PIV_MLDSA87,
+                ml.verifying_key().encode().to_vec(),
+                ml.sign(MESSAGE).encode().to_vec(),
+            ),
+        ] {
+            assert!(verify_piv_signature(
+                algorithm,
+                key.clone(),
+                MESSAGE.to_vec(),
+                signature.clone()
+            ));
+            assert!(!verify_piv_signature(
+                algorithm,
+                key,
+                b"modified".to_vec(),
+                signature
+            ));
+        }
     }
 
     #[test]

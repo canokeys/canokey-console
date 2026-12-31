@@ -3,10 +3,10 @@ import 'dart:typed_data';
 
 import 'package:canokey_console/helper/utils/card_client.dart';
 import 'package:canokey_console/helper/utils/protocol_operation.dart';
-import 'package:canokey_console/src/rust/api/protocol.dart';
-import 'package:canokey_console/src/rust/api/piv_crypto.dart';
-import 'package:canokey_console/models/piv.dart';
 import 'package:canokey_console/models/canokey.dart';
+import 'package:canokey_console/models/piv.dart';
+import 'package:canokey_console/src/rust/api/piv_crypto.dart';
+import 'package:canokey_console/src/rust/api/protocol.dart';
 import 'package:convert/convert.dart';
 
 class PivCardClient extends ProfileCardClient {
@@ -118,7 +118,8 @@ class PivCardClient extends ProfileCardClient {
   }
 
   /// Firmware streaming modes: 0 = ML-DSA-65 (empty context), 1 = randomized
-  /// Ed25519, 2 = SM2 full message, 3 = ML-DSA-44 (empty context).
+  /// Ed25519, 2 = SM2 full message, 3 = ML-DSA-44, 4 = ML-DSA-87,
+  /// 5 = randomized Ed448. ML-DSA and Ed448 use an empty context.
   /// Classic digest/padded signing uses [sign].
   Future<Uint8List> signStreaming({
     required int slot,
@@ -179,7 +180,7 @@ class PivCardClient extends ProfileCardClient {
 
   /// Import a post-quantum seed (INS FE): kind 0 = ML-DSA-65 (32-byte seed),
   /// 1 = ML-KEM-768 (64 bytes), 2 = ML-DSA-44 (32 bytes),
-  /// 3 = ML-KEM-512 (64 bytes).
+  /// 3 = ML-KEM-512 (64 bytes), 4 = ML-DSA-87 (32 bytes), 5 = ML-KEM-1024 (64 bytes).
   Future<void> importPqSeed({
     required int slot,
     required int kind,
@@ -424,11 +425,17 @@ class PivCardClient extends ProfileCardClient {
     }
   }
 
+  /// Resolve directory and single-slot IDs using the same observed mapping.
+  /// An unresolved key still occupies its slot.
+  AlgorithmType resolveKeyAlgorithm(int wireId) {
+    final id = preparedBinding.profile.pivAlgorithmDisplayId(wireId: wireId);
+    return id == null ? AlgorithmType.unknown : AlgorithmType.fromValue(id);
+  }
+
   /// Requires prepare() in this same lease. Algorithm interpretation comes from
   /// its observed profile, never caller-side cached UI configuration.
   Future<SlotInfo?> readMetadata(int slot) async {
     RangeError.checkValueInInterval(slot, 0, 0xff, 'slot');
-    final binding = preparedBinding;
     Uint8List data;
     try {
       data = await executePrepared(
@@ -441,17 +448,9 @@ class PivCardClient extends ProfileCardClient {
     return SlotInfo.parse(
       slot,
       data,
-      resolveAlgorithm: (wireId) {
-        if (slot == 0x80 || slot == 0x81 || slot == 0x9b) {
-          return AlgorithmType.fromValue(wireId);
-        }
-        final displayId = binding.profile.pivAlgorithmDisplayId(wireId: wireId);
-        // Metadata is still evidence of an occupied slot even if the current
-        // profile could not read the management-gated extension mapping.
-        return displayId == null
-            ? AlgorithmType.unknown
-            : AlgorithmType.fromValue(displayId);
-      },
+      resolveAlgorithm: slot == 0x80 || slot == 0x81 || slot == 0x9b
+          ? AlgorithmType.fromValue
+          : resolveKeyAlgorithm,
     );
   }
 

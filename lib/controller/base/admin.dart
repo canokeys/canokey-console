@@ -1,17 +1,16 @@
 import 'dart:async';
-import 'dart:typed_data';
 import 'dart:convert';
-import 'package:canokey_console/helper/utils/card_session.dart';
-import 'package:canokey_console/models/canokey.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
+import 'dart:typed_data';
 
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/storage/local_storage.dart';
 import 'package:canokey_console/helper/utils/admin_card.dart';
+import 'package:canokey_console/helper/utils/card_session.dart';
 import 'package:canokey_console/helper/utils/logging.dart';
 import 'package:canokey_console/helper/utils/prompts.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/helper/widgets/input_pin_dialog.dart';
+import 'package:canokey_console/models/canokey.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -80,7 +79,7 @@ mixin AdminApplet on GetxController {
       );
       final available = CanoKey.supportedFunctions(version, features);
       if (!available.containsAll(requested)) {
-        Prompts.showPrompt(S.current.notSupported, ContentThemeColor.warning);
+        Prompts.showPrompt(S.current.notSupported, PromptType.warning);
         return false;
       }
     }
@@ -171,7 +170,7 @@ mixin AdminApplet on GetxController {
     // point that can detect the card being swapped before authentication.
     if (await adminCardClient.readSerialFromCard() !=
         expectedSerial.toUpperCase()) {
-      throw StateError('Admin device changed before authentication');
+      throw CardChangedError();
     }
     if (await adminCardClient.verifyPin(pin)) {
       lease.check();

@@ -1,11 +1,9 @@
 import 'package:canokey_console/controller/applets/oath/oath_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
 import 'package:canokey_console/helper/theme/app_theme.dart';
-import 'package:canokey_console/helper/theme/theme_customizer.dart';
-import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/utils/apple_device.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
+import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/widgets/poll_canokey_screen.dart';
 import 'package:canokey_console/views/applets/oath/widgets/top_actions.dart'
     as oath;
@@ -19,7 +17,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 void main() {
   setUp(() {
@@ -28,7 +26,9 @@ void main() {
 
   tearDown(Get.reset);
 
-  testWidgets('home menu hint follows the dark theme', (tester) async {
+  testWidgets('dark home exposes tasks without opening the drawer', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -38,7 +38,10 @@ void main() {
     await tester.pumpWidget(
       GetMaterialApp(
         theme: theme,
-        locale: const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans'),
+        locale: const Locale.fromSubtags(
+          languageCode: 'zh',
+          scriptCode: 'Hans',
+        ),
         localizationsDelegates: const [
           S.delegate,
           GlobalMaterialLocalizations.delegate,
@@ -47,21 +50,34 @@ void main() {
         ],
         supportedLocales: S.delegate.supportedLocales,
         home: const StarterScreen(),
+        getPages: [
+          GetPage(
+            name: '/applets/oath',
+            page: () => const Layout(title: 'OTP'),
+          ),
+        ],
       ),
     );
 
-    await tester.runAsync(() => GoogleFonts.pendingFonts());
     await tester.pumpAndSettle();
     final hint = find.descendant(
       of: find.byType(CustomScrollView),
-      matching: find.byIcon(Icons.menu),
+      matching: find.byIcon(LucideIcons.timer),
     );
+    expect(find.text(S.current.homeSelect), findsOneWidget);
+    expect(find.text('OTP').hitTestable(), findsOneWidget);
+    expect(find.text(S.current.taskOtp), findsOneWidget);
     final color = tester.widget<Icon>(hint).color!;
     final background = theme.scaffoldBackgroundColor;
     expect(
       (color.computeLuminance() + .05) / (background.computeLuminance() + .05),
       greaterThanOrEqualTo(3),
     );
+    await tester.tap(find.text('OTP'));
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, '/applets/oath');
+    expect(find.byType(TopBar), findsOneWidget);
+    expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   for (final dark in [false, true]) {
@@ -75,19 +91,6 @@ void main() {
         addTearDown(tester.view.resetDevicePixelRatio);
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetViewPadding);
-        final previousTheme = ThemeCustomizer.instance.theme;
-        final previousAdminTheme = AdminTheme.theme;
-        final previousThemeType = AppTheme.themeType;
-        ThemeCustomizer.instance.theme = dark
-            ? ThemeMode.dark
-            : ThemeMode.light;
-        AdminTheme.setTheme();
-        addTearDown(() {
-          ThemeCustomizer.instance.theme = previousTheme;
-          AdminTheme.theme = previousAdminTheme;
-          AppTheme.themeType = previousThemeType;
-        });
-
         await tester.pumpWidget(
           GetMaterialApp(
             theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
@@ -111,7 +114,9 @@ void main() {
           matching: find.byWidgetPredicate(
             (widget) =>
                 widget is ColoredBox &&
-                widget.color == AdminTheme.theme.topBarTheme.background,
+                widget.color ==
+                    (dark ? AppTheme.darkTheme : AppTheme.lightTheme)
+                        .scaffoldBackgroundColor,
           ),
         );
         expect(statusBackground, findsOneWidget);
@@ -149,16 +154,13 @@ void main() {
           expectedBrightness,
         );
         expect(tester.takeException(), isNull);
-        await tester.runAsync(() => GoogleFonts.pendingFonts());
         await tester.pumpAndSettle();
         await tester.pumpWidget(const SizedBox.shrink());
       }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
     }
   }
 
-
-  testWidgets('mobile top bar keeps actions compact and title visible',
-      (tester) async {
+  testWidgets('mobile top bar retains full targets and title', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -189,11 +191,6 @@ void main() {
                 icon: const Icon(Icons.add),
                 itemBuilder: (_) => const [],
               ),
-              IconButton(
-                key: const Key('action-3'),
-                onPressed: () {},
-                icon: const Icon(Icons.lock),
-              ),
             ],
           ),
           child: const SizedBox.shrink(),
@@ -202,12 +199,12 @@ void main() {
     );
     await tester.pump();
 
-    for (final key in const ['action-1', 'action-2', 'action-3']) {
-      expect(tester.getSize(find.byKey(Key(key))), const Size(40, 40));
+    for (final key in const ['action-1', 'action-2']) {
+      expect(tester.getSize(find.byKey(Key(key))), const Size(48, 48));
     }
 
     final title = find.descendant(
-      of: find.byType(AppBar),
+      of: find.byType(TopBar),
       matching: find.text('OTP'),
     );
     final titleBox = tester.renderObject<RenderBox>(title);
@@ -223,75 +220,76 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('iOS can pull to refresh when content is shorter than the screen',
-      (tester) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(390, 844);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
+  testWidgets(
+    'iOS can pull to refresh when content is shorter than the screen',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
 
-    AppleDevice.setIPadForTesting(false);
-    addTearDown(() {
       AppleDevice.setIPadForTesting(false);
-    });
+      addTearDown(() {
+        AppleDevice.setIPadForTesting(false);
+      });
 
-    var refreshCount = 0;
-    await tester.pumpWidget(
-      GetMaterialApp(
-        locale: const Locale('en'),
-        localizationsDelegates: const [
-          S.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: S.delegate.supportedLocales,
-        home: Layout(
-          title: 'NFC Tag',
-          onRefresh: () async {
-            refreshCount++;
-          },
-          child: const PollCanoKeyScreen(
-            key: Key('refresh-content'),
+      var refreshCount = 0;
+      await tester.pumpWidget(
+        GetMaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: const [
+            S.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: S.delegate.supportedLocales,
+          home: Layout(
+            title: 'NFC Tag',
+            onRefresh: () async {
+              refreshCount++;
+            },
+            child: const PollCanoKeyScreen(key: Key('refresh-content')),
           ),
         ),
-      ),
-    );
-    await tester.pump();
+      );
+      await tester.pump();
 
-    final scrollView = find.byType(CustomScrollView);
-    expect(scrollView, findsOneWidget);
-    final scrollViewWidget = tester.widget<CustomScrollView>(scrollView);
-    expect(
-      scrollViewWidget.physics,
-      isA<BouncingScrollPhysics>(),
-    );
-    expect(
-      scrollViewWidget.slivers.whereType<CupertinoSliverRefreshControl>(),
-      hasLength(1),
-    );
-    final content = find.byKey(const Key('refresh-content'));
-    expect(tester.getSize(content).height, greaterThan(700));
-    final scrollCenter = tester.getCenter(scrollView);
-    final target = find.text(
-      'Pull down or tap refresh, then hold your iPhone near your CanoKey, '
-      'or insert it into the USB port',
-    );
-    expect(tester.getCenter(target).dy, lessThan(scrollCenter.dy - 60));
-    expect(tester.getTopLeft(target).dy,
-        greaterThan(tester.getTopLeft(scrollView).dy));
+      final scrollView = find.byType(CustomScrollView);
+      expect(scrollView, findsOneWidget);
+      final scrollViewWidget = tester.widget<CustomScrollView>(scrollView);
+      expect(scrollViewWidget.physics, isA<BouncingScrollPhysics>());
+      expect(
+        scrollViewWidget.slivers.whereType<CupertinoSliverRefreshControl>(),
+        hasLength(1),
+      );
+      final content = find.byKey(const Key('refresh-content'));
+      expect(tester.getSize(scrollView).height, greaterThan(700));
+      expect(content, findsOneWidget);
+      final scrollCenter = tester.getCenter(scrollView);
+      final target = find.text(
+        'Pull down or tap Read device, then hold your iPhone near your CanoKey, '
+        'or insert it into the USB port',
+      );
+      expect(tester.getCenter(target).dy, lessThan(scrollCenter.dy - 60));
+      expect(
+        tester.getTopLeft(target).dy,
+        greaterThan(tester.getTopLeft(scrollView).dy),
+      );
 
-    final initialTargetTop = tester.getTopLeft(target).dy;
-    final gesture = await tester.startGesture(tester.getCenter(target));
-    await gesture.moveBy(const Offset(0, 300));
-    await tester.pump();
-    expect(tester.getTopLeft(target).dy, greaterThan(initialTargetTop));
-    await gesture.up();
-    await tester.pumpAndSettle();
+      final initialTargetTop = tester.getTopLeft(target).dy;
+      final gesture = await tester.startGesture(tester.getCenter(target));
+      await gesture.moveBy(const Offset(0, 300));
+      await tester.pump();
+      expect(tester.getTopLeft(target).dy, greaterThan(initialTargetTop));
+      await gesture.up();
+      await tester.pumpAndSettle();
 
-    expect(refreshCount, 1);
-    await tester.pumpWidget(const SizedBox.shrink());
-  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+      expect(refreshCount, 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
 
   testWidgets('iPad uses the macOS USB connection prompt', (tester) async {
     AppleDevice.setIPadForTesting(true);
@@ -316,17 +314,15 @@ void main() {
     );
     await tester.pump();
 
-    expect(
-      find.text('Insert your CanoKey into the USB port'),
-      findsOneWidget,
-    );
+    expect(find.text('Insert your CanoKey into the USB port'), findsOneWidget);
     expect(find.textContaining('iPhone'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-  testWidgets('large top bar clears the status area and sizes refresh action',
-      (tester) async {
+  testWidgets('large top bar clears the status area and sizes refresh action', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1366, 1024);
     tester.view.viewPadding = const FakeViewPadding(top: 24);
@@ -417,20 +413,21 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('TOTP top actions use narrow horizontal slots', (tester) async {
+  testWidgets('OTP shortcuts have separate full touch targets', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(368, 720);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final controller = OathController()..polled = true;
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.lightTheme,
         localizationsDelegates: const [S.delegate],
         supportedLocales: S.delegate.supportedLocales,
         home: Scaffold(
           body: oath.TopActions(
             controller: controller,
-            leading: IconButton(
-              onPressed: () {},
-              icon: const Icon(Icons.sort),
-            ),
             onQrScan: () {},
             onScreenCapture: () {},
             onManualAdd: () {},
@@ -440,15 +437,30 @@ void main() {
     );
     await tester.pump();
 
-    for (final button in find.byType(IconButton).evaluate()) {
-      expect(tester.getSize(find.byWidget(button.widget)), const Size(32, 40));
-    }
-    expect(
-      tester.getSize(
-        find.byWidgetPredicate((widget) => widget is PopupMenuButton),
+    // Tooltip wraps only the visible icon. IconButton includes the padded hit area.
+    Rect target(String tooltip) => tester.getRect(
+      find.ancestor(
+        of: find.byTooltip(tooltip),
+        matching: find.byType(IconButton),
       ),
-      const Size(32, 40),
     );
+    final add = target(S.current.oathAddAccount);
+    final more = target(
+      MaterialLocalizations.of(tester.element(find.byType(oath.TopActions)))
+          .moreButtonTooltip,
+    );
+    expect(add.size, const Size.square(48));
+    expect(more.size, const Size.square(48));
+    expect(add.overlaps(more), isFalse);
+    expect(add.center.dy, more.center.dy);
+    await tester.tapAt(add.centerRight - const Offset(1, 0));
+    await tester.pumpAndSettle();
+    expect(find.text(S.current.oathAddManually), findsOneWidget);
+    await tester.tapAt(const Offset(360, 700));
+    await tester.pumpAndSettle();
+    await tester.tapAt(more.centerLeft + const Offset(1, 0));
+    await tester.pumpAndSettle();
+    expect(find.text(S.current.oathSetCode), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     controller.timerController.dispose();

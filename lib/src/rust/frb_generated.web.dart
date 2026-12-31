@@ -10,9 +10,12 @@ import 'api/crypto.dart';
 import 'api/decode.dart';
 import 'api/piv_crypto.dart';
 import 'api/protocol.dart';
+
 import 'dart:async';
 import 'dart:convert';
+
 import 'frb_generated.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_web.dart';
 
 abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {

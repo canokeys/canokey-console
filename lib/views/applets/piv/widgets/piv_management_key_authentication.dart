@@ -32,10 +32,10 @@ class PivManagementKeyAuthentication extends StatelessWidget {
             onChanged: (value) => onChanged(value ?? usePinOnly),
             child: Column(
               children: [
-                for (final value in [true, false]) ...[
+                for (final value in [true, false])
                   RadioListTile<bool>(
                     value: value,
-                    contentPadding: EdgeInsets.zero,
+
                     dense: true,
                     title: Text(
                       value
@@ -50,12 +50,10 @@ class PivManagementKeyAuthentication extends StatelessWidget {
                           : S.of(context).pivManualManagementKeyDescription,
                     ),
                   ),
-                  if (usePinOnly == value)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 16, bottom: 12),
-                      child: value ? pinField : managementKeyField,
-                    ),
-                ],
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, bottom: 12),
+                  child: usePinOnly ? pinField : managementKeyField,
+                ),
               ],
             ),
           )

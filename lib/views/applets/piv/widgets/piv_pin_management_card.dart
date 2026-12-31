@@ -1,13 +1,11 @@
-import 'package:canokey_console/helper/widgets/responsive_grid.dart';
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
-import 'piv_surface.dart';
-import 'package:canokey_console/helper/widgets/customized_button.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
-import 'package:canokey_console/helper/widgets/spacing.dart';
-import 'package:canokey_console/helper/widgets/lucide_icons.dart';
+import 'package:canokey_console/helper/theme/console_style.dart';
+import 'package:canokey_console/helper/widgets/applet_section_card.dart';
 import 'package:canokey_console/models/piv.dart';
 import 'package:flutter/material.dart';
+
+import 'piv_slot_manager.dart';
+import 'piv_surface.dart';
 
 class PivPinManagementCard extends StatelessWidget {
   final SlotInfo? pinInfo;
@@ -18,17 +16,10 @@ class PivPinManagementCard extends StatelessWidget {
   final bool supportsTouch;
   final bool pinOnlyMode;
   final bool supportsPinOnlyMode;
-  final bool supportsPinRetryConfig;
-  final bool canUnblockPin;
-  final double flexSpacing;
-  final ContentTheme contentTheme;
   final VoidCallback onChangePin;
   final VoidCallback onChangePuk;
-  final VoidCallback onUnblockPin;
   final VoidCallback onChangeManagementKey;
-  final VoidCallback onSetPinRetries;
   final VoidCallback onTogglePinOnlyMode;
-  final String Function(SlotInfo? info) credentialRetryValue;
 
   const PivPinManagementCard({
     super.key,
@@ -40,17 +31,10 @@ class PivPinManagementCard extends StatelessWidget {
     this.supportsTouch = true,
     required this.pinOnlyMode,
     required this.supportsPinOnlyMode,
-    required this.supportsPinRetryConfig,
-    required this.canUnblockPin,
-    required this.flexSpacing,
-    required this.contentTheme,
     required this.onChangePin,
     required this.onChangePuk,
-    required this.onUnblockPin,
     required this.onChangeManagementKey,
-    required this.onSetPinRetries,
     required this.onTogglePinOnlyMode,
-    required this.credentialRetryValue,
   });
 
   @override
@@ -58,181 +42,169 @@ class PivPinManagementCard extends StatelessWidget {
     final s = S.of(context);
     final pinBlocked = (pinInfo?.remainingCount ?? pinRetriesRemaining) == 0;
     final pukBlocked = pukInfo?.remainingCount == 0;
-    return ResponsiveGrid(
-      maxColumns: 4,
-      minWidth: 250,
-      equalRowHeight: true,
-      children: [
-        _credential(
-          context,
-          'PIN',
-          LucideIcons.lock,
-          s.pivPinDescription,
-          info: pinInfo,
-          remaining: pinRetriesRemaining,
-          credential: true,
-          actions: [
-            if (!pinBlocked)
-              _actionButton(
-                context,
-                s.changePin,
-                onChangePin,
-                primary: true,
-                icon: LucideIcons.lock,
-              ),
-            if (canUnblockPin && !pukBlocked)
-              _actionButton(
-                context,
-                s.pivUnblockPin,
-                onUnblockPin,
-                primary: true,
-                icon: Icons.lock_open_outlined,
-              ),
-            if (supportsPinRetryConfig && !pinOnlyMode && !pinBlocked)
-              _actionButton(
-                context,
-                s.pivSetPinPukRetries,
-                onSetPinRetries,
-                icon: Icons.settings_outlined,
-              ),
-          ],
-        ),
-        _credential(
-          context,
-          'PUK',
-          LucideIcons.keyRound,
-          s.pivPukDescription,
-          info: pukInfo,
-          credential: true,
-          actions: [
-            if (!pinOnlyMode && !pukBlocked)
-              _actionButton(
-                context,
-                s.pivChangePUK,
-                onChangePuk,
-                primary: true,
-                icon: LucideIcons.keyRound,
-              ),
-          ],
-        ),
-        _credential(
-          context,
-          s.pivManagementKey,
-          LucideIcons.shieldCheck,
-          supportsTouch
-              ? '${managementKeyAlgorithm.label} · ${_touchPolicyLabel(context)}'
-              : managementKeyAlgorithm.label,
-          actions: [
-            _actionButton(
-              context,
-              s.pivChangeManagementKey,
-              onChangeManagementKey,
-              primary: true,
-              icon: LucideIcons.shieldCheck,
-            ),
-          ],
-        ),
-        if (supportsPinOnlyMode)
-          _credential(
-            context,
-            s.pivManagementKeyAuthentication,
-            LucideIcons.shieldCheck,
-            pinOnlyMode ? s.pivPinProtectedKeyOnCard : s.pivManualManagementKey,
-            actions: [
-              _actionButton(
-                context,
-                s.change,
-                onTogglePinOnlyMode,
-                primary: true,
-                icon: LucideIcons.shieldCheck,
-              ),
-            ],
+
+    final t = Theme.of(context);
+    Widget attempts(SlotInfo? info, int? count) {
+      final remaining = info?.remainingCount ?? count;
+      final style = t.textTheme.bodySmall!.copyWith(
+        color: remaining == 0
+            ? t.colorScheme.error
+            : remaining == 1
+            ? t.colorScheme.attention
+            : t.colorScheme.onSurfaceVariant,
+      );
+      return Wrap(
+        spacing: 6,
+        runSpacing: 3,
+        children: [
+          Text(s.pivRetriesRemaining, style: t.textTheme.bodySmall),
+          Text(
+            '${remaining ?? '—'} / ${info?.retriesCount ?? '—'}',
+            style: style,
           ),
+        ],
+      );
+    }
+
+    Widget setting(
+      String title,
+      Widget? detail,
+      String action,
+      VoidCallback? onPressed, {
+      bool blocked = false,
+    }) {
+      final info = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 3,
+        children: [
+          Text(title, style: t.textTheme.bodyLarge),
+          ?detail,
+        ],
+      );
+      final control = blocked
+          ? Text(
+              s.pivStatusBlocked,
+              style: t.textTheme.labelLarge!.copyWith(
+                color: t.colorScheme.error,
+              ),
+            )
+          : onPressed == null
+          ? null
+          : PivButton(
+              label: action,
+              onPressed: onPressed,
+              width: null,
+              compact: true,
+              plain: true,
+            );
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            if (control == null) return info;
+            if (box.maxWidth <
+                276 * MediaQuery.textScalerOf(context).scale(14) / 14) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  info,
+                  Align(alignment: Alignment.centerLeft, child: control),
+                ],
+              );
+            }
+            return Row(
+              spacing: 8,
+              children: [
+                SizedBox(
+                  width: (box.maxWidth * .5).clamp(134.0, 212.0),
+                  child: info,
+                ),
+                Flexible(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: 1,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 240),
+                      child: control,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+    }
+
+    final pins = [
+      setting(
+        'PIN',
+        attempts(pinInfo, pinRetriesRemaining),
+        s.changePin,
+        onChangePin,
+        blocked: pinBlocked,
+      ),
+      setting(
+        'PUK',
+        attempts(pukInfo, null),
+        s.pivChangePUK,
+        pinOnlyMode ? null : onChangePuk,
+        blocked: pukBlocked,
+      ),
+    ];
+    final management = [
+      setting(
+        s.pivManagementKey,
+        Text(
+          [
+            managementKeyAlgorithm.label,
+            if (supportsTouch) _touchPolicyLabel(context),
+          ].join(' · '),
+          style: t.textTheme.bodySmall,
+        ),
+        s.pivChangeManagementKey,
+        onChangeManagementKey,
+      ),
+      if (supportsPinOnlyMode)
+        setting(
+          s.pivManagementKeyAuthentication,
+          Text(
+            pinOnlyMode ? s.pivPinProtectedKeyOnCard : s.pivManualManagementKey,
+            style: t.textTheme.bodySmall,
+          ),
+          s.change,
+          onTogglePinOnlyMode,
+        ),
+    ];
+    Widget entries(List<Widget> widgets) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, w) in widgets.indexed) ...[
+          if (i > 0) const Divider(height: 6),
+          w,
+        ],
       ],
     );
-  }
-
-  Widget _credential(
-    BuildContext context,
-    String title,
-    IconData icon,
-    String description, {
-    SlotInfo? info,
-    int? remaining,
-    bool credential = false,
-    List<Widget> actions = const [],
-  }) {
-    final s = S.of(context);
-    final remainingCount = info?.remainingCount ?? remaining;
-    final blocked = credential && remainingCount == 0;
-    final unknown = credential && remainingCount == null;
-    return PivSurface(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              PivIcon(icon, size: 44),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            title,
-                            style: PivStyle.text(context, 15, bold: true),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        PivStatus(
-                          unknown
-                              ? s.pivStatusUnknown
-                              : blocked
-                              ? s.pivStatusBlocked
-                              : s.pivStatusReady,
-                          active: !unknown,
-                          danger: blocked,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      description,
-                      style: PivStyle.text(context, 12, secondary: true),
-                    ),
-                    if (credential) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        '${remainingCount ?? '—'} / ${info?.retriesCount ?? '—'}',
-                        style: PivStyle.text(context, 22, bold: true).copyWith(
-                          color: blocked ? PivStyle.danger(context) : null,
-                          height: 1.1,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        s.pivRetriesRemaining,
-                        style: PivStyle.text(context, 12, secondary: true),
-                      ),
-                    ],
-                  ],
+    return AppletSectionCard(
+      title: s.pivAdmin,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          if (box.maxWidth >= 880 &&
+              MediaQuery.textScalerOf(context).scale(14) <= 18) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: slotGutter,
+              children: [
+                SizedBox(
+                  width: slotColumnWidth(box.maxWidth),
+                  child: entries(pins),
                 ),
-              ),
-            ],
-          ),
-          if (actions.isNotEmpty) ...[
-            const Spacer(),
-            const SizedBox(height: 16),
-            Wrap(spacing: 8, runSpacing: 8, children: actions),
-          ],
-        ],
+                Expanded(child: entries(management)),
+              ],
+            );
+          }
+          return entries([...pins, ...management]);
+        },
       ),
     );
   }
@@ -245,58 +217,5 @@ class PivPinManagementCard extends StatelessWidget {
       TouchPolicy.cached => S.of(context).pivTouchPolicyCached,
     };
     return '${S.of(context).pivTouchPolicy}: $value';
-  }
-
-  Widget _actionButton(
-    BuildContext context,
-    String text,
-    VoidCallback onTap, {
-    bool primary = false,
-    required IconData icon,
-  }) {
-    return CustomizedButton(
-      onPressed: onTap,
-      style: ElevatedButton.styleFrom(
-        elevation: 0,
-        minimumSize: Size(96, PivStyle.buttonHeight(context)),
-        visualDensity: VisualDensity.standard,
-        backgroundColor: primary ? PivStyle.primary : PivStyle.soft(context),
-        disabledBackgroundColor: PivStyle.soft(context),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(6),
-          side: BorderSide(
-            color: primary ? Colors.transparent : PivStyle.border(context),
-          ),
-        ),
-      ),
-      elevation: 0,
-      padding: Spacing.xy(18, 13),
-      side: BorderSide(
-        color: primary ? Colors.transparent : PivStyle.border(context),
-      ),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      backgroundColor: primary ? contentTheme.primary : PivStyle.soft(context),
-      borderRadiusAll: 6,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            icon,
-            size: 17,
-            color: primary ? contentTheme.onPrimary : PivStyle.ink(context),
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: CustomizedText.bodySmall(
-              text,
-              color: primary ? contentTheme.onPrimary : PivStyle.ink(context),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }

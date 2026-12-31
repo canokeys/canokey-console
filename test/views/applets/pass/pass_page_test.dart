@@ -2,8 +2,8 @@ import 'package:canokey_console/controller/applets/pass/pass_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/theme/app_theme.dart';
 import 'package:canokey_console/models/pass.dart';
-import 'package:canokey_console/views/applets/pass/pass_page.dart';
 import 'package:canokey_console/views/applets/pass/dialogs/slot_config_dialog.dart';
+import 'package:canokey_console/views/applets/pass/pass_page.dart';
 import 'package:canokey_console/views/applets/pass/widgets/slot_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -30,6 +30,11 @@ void main() {
     Get.put<PassController>(
       _Controller()
         ..polled = true
+        ..slots[0] = PassSlot(
+          type: PassSlotType.static,
+          name: '',
+          withEnter: true,
+        )
         ..hmacSha1Supported = true,
     );
     for (final (size, dark, scale) in [
@@ -41,6 +46,18 @@ void main() {
       await tester.pumpWidget(_app(const PassPage(), dark: dark, scale: scale));
       await tester.pumpAndSettle();
       expect(find.byType(SlotCard), findsNWidgets(2));
+      if (size.width > 1000) {
+        final short = find.byTooltip(
+          S.current.slotTitle(S.current.passSlotShort),
+        );
+        final long = find.byTooltip(
+          S.current.slotTitle(S.current.passSlotLong),
+        );
+        expect(
+          tester.getCenter(short).dy,
+          closeTo(tester.getCenter(long).dy, 1),
+        );
+      }
       expect(tester.takeException(), isNull);
       await tester.tap(find.text(S.current.passStatus).first);
       await tester.pumpAndSettle();
@@ -104,17 +121,27 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(S.current.passSlotHmacSha1));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(S.current.passSlotHmacSha1));
     await tester.pumpAndSettle();
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).obscureText,
+      isTrue,
+    );
     await tester.enterText(find.byType(TextFormField), 'invalid');
-    await tester.ensureVisible(find.text(S.current.save));
-    await tester.tap(find.text(S.current.save));
+    await tester.ensureVisible(
+      find.text(S.current.slotReplace(S.current.passSlotShort)),
+    );
+    await tester.tap(find.text(S.current.slotReplace(S.current.passSlotShort)));
     await tester.pumpAndSettle();
     expect(submissions, isEmpty);
     final key = 'AB' * 20;
     await tester.enterText(find.byType(TextFormField), key);
-    await tester.ensureVisible(find.text(S.current.save));
-    await tester.tap(find.text(S.current.save));
+    await tester.ensureVisible(
+      find.text(S.current.slotReplace(S.current.passSlotShort)),
+    );
+    await tester.tap(find.text(S.current.slotReplace(S.current.passSlotShort)));
     await tester.pump();
     expect(submissions, [(1, PassSlotType.hmacSha1, key.toLowerCase(), false)]);
     expect(find.byType(Checkbox), findsNothing);
@@ -157,9 +184,8 @@ Widget _app(Widget child, {bool dark = false, double scale = 1}) =>
       ],
       supportedLocales: S.delegate.supportedLocales,
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(textScaler: TextScaler.linear(scale)),
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(scale)),
         child: child!,
       ),
       home: child,

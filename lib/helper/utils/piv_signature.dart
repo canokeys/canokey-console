@@ -29,26 +29,31 @@ class PivSignatureTest {
       AlgorithmType.rsa1024 ||
       AlgorithmType.rsa2048 ||
       AlgorithmType.rsa3072 ||
-      AlgorithmType.rsa4096 =>
-        publicKey.encodedSubjectPublicKeyInfo,
+      AlgorithmType.rsa4096 => publicKey.encodedSubjectPublicKeyInfo,
       AlgorithmType.eccp256 ||
       AlgorithmType.eccp384 ||
       AlgorithmType.eccp521 ||
       AlgorithmType.secp256k1 ||
       AlgorithmType.sm2 ||
-      AlgorithmType.ed25519 =>
-        publicKey.rawPublicKey,
+      AlgorithmType.ed25519 ||
+      AlgorithmType.ed448 ||
+      AlgorithmType.mldsa44 ||
+      AlgorithmType.mldsa65 ||
+      AlgorithmType.mldsa87 => publicKey.rawPublicKey,
       _ => throw ArgumentError(
-          'Unsupported signature test algorithm: ${publicKey.algorithm}'),
+        'Unsupported signature test algorithm: ${publicKey.algorithm}',
+      ),
     };
     if (key == null) {
       return Future.value(false);
     }
-    return Future.value(verifyPivSignature(
-      algorithm: publicKey.algorithm.value,
-      publicKey: key,
-      data: data,
-      signature: signature,
-    ));
+    return Future.value(
+      verifyPivSignature(
+        algorithm: publicKey.algorithm.value,
+        publicKey: key,
+        data: data,
+        signature: signature,
+      ),
+    );
   }
 }

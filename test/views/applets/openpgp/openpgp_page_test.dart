@@ -78,6 +78,12 @@ void main() {
       if (size.width > 1000) {
         expect(pins.top, info.top);
         expect(pins.left, greaterThan(info.right));
+        Rect action(String label) =>
+            tester.getRect(find.widgetWithText(TextButton, label));
+        final user = action(S.current.changePin);
+        final admin = action(S.current.openpgpChangeAdminPin);
+        expect(user.left, closeTo(admin.left, 1));
+        expect(user.right, closeTo(admin.right, 1));
       } else {
         expect(pins.top, greaterThan(info.bottom));
       }
@@ -107,13 +113,19 @@ void main() {
         matching: find.byType(TextButton),
       ),
     );
-    expect(recovery().onPressed, isNull);
+    expect(find.text(S.current.openpgpUnblockUserPin), findsNothing);
+    expect(find.text(S.current.changePin), findsOneWidget);
     expect(find.text(S.current.openpgpSetPinRetries), findsNothing);
     controller.cardInfo = _info(retries: 0);
     controller.supportsPinRetryConfig = true;
     controller.update();
     await tester.pumpAndSettle();
     expect(recovery().onPressed, isNotNull);
+    expect(
+      find.text(S.current.openpgpUnblockUserPin).hitTestable(),
+      findsOneWidget,
+    );
+    expect(find.text(S.current.changePin), findsNothing);
     expect(find.text(S.current.openpgpSetPinRetries), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -152,9 +164,8 @@ Widget _app(Widget child, {bool dark = false, double scale = 1}) =>
       ],
       supportedLocales: S.delegate.supportedLocales,
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(textScaler: TextScaler.linear(scale)),
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(scale)),
         child: child!,
       ),
       home: child,

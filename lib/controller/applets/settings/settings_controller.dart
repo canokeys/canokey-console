@@ -1,15 +1,13 @@
-import 'package:canokey_console/src/rust/api/protocol.dart';
-import 'package:canokey_console/helper/utils/applet_switches.dart';
-import 'package:canokey_console/helper/storage/local_storage.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:canokey_console/controller/base/admin.dart';
 import 'package:canokey_console/controller/base/polling_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/utils/app_loader_overlay.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
+import 'package:canokey_console/helper/storage/local_storage.dart';
 import 'package:canokey_console/helper/utils/admin_card.dart';
+import 'package:canokey_console/helper/utils/app_loader_overlay.dart';
+import 'package:canokey_console/helper/utils/applet_switches.dart';
 import 'package:canokey_console/helper/utils/logging.dart';
 import 'package:canokey_console/helper/utils/prompts.dart';
 import 'package:canokey_console/helper/utils/protocol_operation.dart';
@@ -18,6 +16,7 @@ import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/models/canokey.dart';
 import 'package:canokey_console/models/keyboard_keymap.dart';
 import 'package:canokey_console/models/webauthn.dart';
+import 'package:canokey_console/src/rust/api/protocol.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:logger/logger.dart';
@@ -35,6 +34,9 @@ class SettingsController extends PollingController with AdminApplet {
 
   late CanoKey key;
 
+  @override
+  String? get sourceSerial => polled ? key.sn : super.sourceSerial;
+
   bool get supportsSm2Settings =>
       key.getFunctionSet().contains(Func.webAuthnSm2Support);
 
@@ -51,7 +53,7 @@ class SettingsController extends PollingController with AdminApplet {
       return;
     }
 
-    await SmartCard.process((String sn) async {
+    await readCard((String sn) async {
       if (!await authenticate(sn)) {
         return;
       }
@@ -70,7 +72,7 @@ class SettingsController extends PollingController with AdminApplet {
       return;
     }
 
-    await SmartCard.process((String sn) async {
+    await processForCard((String sn) async {
       if (!await authenticateFor(sn, values.keys)) {
         return;
       }
@@ -153,8 +155,7 @@ class SettingsController extends PollingController with AdminApplet {
 
       Prompts.showPrompt(
         S.of(Get.context!).successfullyChanged,
-        ContentThemeColor.success,
-        forceSnackBar: true,
+        PromptType.success,
       );
       if (stopsNfc) {
         polled = false;
@@ -167,7 +168,7 @@ class SettingsController extends PollingController with AdminApplet {
 
   Future<void> changePin(String newPin, bool savePin) async {
     log.t('Call SettingsController.changePin');
-    await SmartCard.process((String sn) async {
+    await processForCard((String sn) async {
       if (!await authenticate(sn)) {
         return;
       }
@@ -179,19 +180,18 @@ class SettingsController extends PollingController with AdminApplet {
       log.i('Successfully changed PIN');
 
       Navigator.pop(Get.context!);
-      Prompts.showPrompt(
-        S.of(Get.context!).pinChanged,
-        ContentThemeColor.success,
-        forceSnackBar: true,
-      );
+      Prompts.showPrompt(S.of(Get.context!).pinChanged, PromptType.success);
 
       await updatePinCache(sn, newPin, savePin);
     });
   }
 
-  Future<void> resetApplet(Applet applet) async {
+  Future<void> resetApplet(
+    Applet applet, {
+    required String expectedSerial,
+  }) async {
     log.t('Call SettingsController.resetApplet');
-    await SmartCard.process((String sn) async {
+    await processForCard((String sn) async {
       final reset = switch (applet) {
         Applet.pass => Func.resetPass,
         Applet.ndef => Func.resetNdef,
@@ -217,22 +217,47 @@ class SettingsController extends PollingController with AdminApplet {
       Navigator.pop(Get.context!);
       Prompts.showPrompt(
         S.of(Get.context!).settingsResetSuccess,
-        ContentThemeColor.success,
-        forceSnackBar: true,
+        PromptType.success,
       );
-    });
+    }, expectedSerial: expectedSerial);
   }
 
-  Future<void> resetCanokey() async {
+  Future<String?> identifyForReset(CardMedium medium) async {
+    String? target;
+    await SmartCard.process((sn) async {
+      if (_client.lease.medium == medium && sn.isNotEmpty) {
+        target = sn;
+      } else {
+        Prompts.showPrompt(S.current.settingsResetFailed, PromptType.warning);
+      }
+    });
+    return target;
+  }
+
+  Future<void> resetCanokey({
+    required CardMedium confirmedMedium,
+    required String expectedSerial,
+  }) async {
     log.t('Call SettingsController.resetCanokey');
     await SmartCard.process((String sn) async {
-      if (SmartCard.usesNfc) {
-        Prompts.showPrompt(S.current.notSupportedInNFC, ContentThemeColor.info);
+      final air = confirmedMedium == CardMedium.nfc;
+      if (sn.isNotEmpty && sn != expectedSerial) {
+        Prompts.showCardChanged();
+        return;
+      }
+      if (sn.isEmpty || _client.lease.medium != confirmedMedium) {
+        Prompts.showPrompt(S.current.settingsResetFailed, PromptType.warning);
         return;
       }
       await _client.prepare();
-      if (_client.lease.features?.factoryReset != true) {
-        Prompts.showPrompt(S.current.notSupported, ContentThemeColor.warning);
+      final features = _client.lease.features;
+      if (features == null ||
+          !features.factoryReset ||
+          (air && features.kind != ProductKind.air)) {
+        Prompts.showPrompt(
+          air ? S.current.notSupportedInNFC : S.current.notSupported,
+          PromptType.warning,
+        );
         return;
       }
       AppLoaderOverlay.show();
@@ -251,30 +276,29 @@ class SettingsController extends PollingController with AdminApplet {
       if (status == 0x9000) {
         Prompts.showPrompt(
           S.of(Get.context!).settingsResetSuccess,
-          ContentThemeColor.success,
+          PromptType.success,
         );
       } else if (status == 0x6985) {
         Prompts.showPrompt(
           S.of(Get.context!).settingsResetConditionNotSatisfying,
-          ContentThemeColor.danger,
+          PromptType.danger,
         );
       } else if (status == 0x6982) {
         Prompts.showPrompt(
-          S.of(Get.context!).settingsResetPresenceTestFailed,
-          ContentThemeColor.danger,
+          air
+              ? S.current.settingsResetAirPresenceFailed
+              : S.current.settingsResetPresenceTestFailed,
+          PromptType.danger,
         );
       } else {
-        Prompts.showPrompt(
-          S.current.settingsResetFailed,
-          ContentThemeColor.danger,
-        );
+        Prompts.showPrompt(S.current.settingsResetFailed, PromptType.danger);
       }
     });
   }
 
   Future<void> changeKeyboardKeymap(KeyboardKeymapPreset preset) async {
     log.t('Call SettingsController.changeKeyboardKeymap');
-    await SmartCard.process((String sn) async {
+    await processForCard((String sn) async {
       if (!await authenticateFor(sn, [Func.keyboardKeymap])) {
         return;
       }
@@ -302,8 +326,7 @@ class SettingsController extends PollingController with AdminApplet {
 
       Prompts.showPrompt(
         S.of(Get.context!).successfullyChanged,
-        ContentThemeColor.success,
-        forceSnackBar: true,
+        PromptType.success,
       );
       await refreshAfterWrite(() => _refresh(sn));
     });
@@ -316,7 +339,7 @@ class SettingsController extends PollingController with AdminApplet {
     }
 
     WebAuthnSm2Config? config;
-    await SmartCard.process((String sn) async {
+    await processForCard((String sn) async {
       if (!await authenticate(sn)) {
         return;
       }
@@ -330,14 +353,11 @@ class SettingsController extends PollingController with AdminApplet {
   Future<void> changeSm2Config(bool enabled, int curveId, int algoId) async {
     log.t('Call SettingsController.changeSm2Config');
     if (!supportsSm2Settings) {
-      Prompts.showPrompt(
-        S.of(Get.context!).notSupported,
-        ContentThemeColor.warning,
-      );
+      Prompts.showPrompt(S.of(Get.context!).notSupported, PromptType.warning);
       return;
     }
 
-    await SmartCard.process((String sn) async {
+    await processForCard((String sn) async {
       if (!await authenticate(sn)) {
         return;
       }
@@ -351,8 +371,7 @@ class SettingsController extends PollingController with AdminApplet {
       Navigator.pop(Get.context!);
       Prompts.showPrompt(
         S.of(Get.context!).successfullyChanged,
-        ContentThemeColor.success,
-        forceSnackBar: true,
+        PromptType.success,
       );
     });
   }

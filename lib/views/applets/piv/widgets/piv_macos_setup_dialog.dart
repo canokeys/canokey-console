@@ -1,8 +1,8 @@
-import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/views/applets/piv/widgets/piv_management_key_authentication.dart';
 import 'package:canokey_console/controller/applets/piv/piv_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
+import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/models/piv_macos_setup.dart';
+import 'package:canokey_console/views/applets/piv/widgets/piv_management_key_authentication.dart';
 import 'package:flutter/material.dart';
 
 class PivMacOsSetupDialog extends StatefulWidget {
@@ -129,7 +129,6 @@ class _PivMacOsSetupDialogState extends State<PivMacOsSetupDialog> {
                     const SizedBox(height: 12),
                     for (final slot in _plan!.slots)
                       ListTile(
-                        contentPadding: EdgeInsets.zero,
                         leading: Text(slot.slotNumber),
                         title: Text(_action(s, slot.action)),
                         subtitle: _progress.containsKey(slot.slotNumber)

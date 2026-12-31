@@ -1,14 +1,12 @@
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/localization/language.dart';
 import 'package:canokey_console/helper/storage/local_storage.dart';
-import 'package:canokey_console/helper/utils/ui_mixins.dart';
+import 'package:canokey_console/helper/utils/app_platform.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text_style.dart';
 import 'package:canokey_console/helper/widgets/spacing.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:canokey_console/helper/utils/app_platform.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 /// OPPO compliance: the privacy consent dialog only applies to Chinese
@@ -19,7 +17,7 @@ bool requiresPrivacyConsent() {
       !LocalStorage.isPrivacyAgreed();
 }
 
-class PrivacyConsentDialog extends StatelessWidget with UIMixin {
+class PrivacyConsentDialog extends StatelessWidget {
   static const String privacyPolicyUrl = 'https://canokeys.com/privacy/';
 
   const PrivacyConsentDialog({super.key});
@@ -44,7 +42,6 @@ class PrivacyConsentDialog extends StatelessWidget with UIMixin {
               title: S.of(context).privacyConsentTitle,
               showClose: false,
             ),
-            Divider(height: 0, thickness: 1),
             Padding(
               padding: Spacing.all(16),
               child: RichText(
@@ -54,7 +51,7 @@ class PrivacyConsentDialog extends StatelessWidget with UIMixin {
                     TextSpan(
                       text: S.of(context).privacyPolicy,
                       style: TextStyle(
-                        color: contentTheme.primary,
+                        color: Theme.of(context).colorScheme.primary,
                         decoration: TextDecoration.underline,
                       ),
                       recognizer: TapGestureRecognizer()
@@ -69,11 +66,10 @@ class PrivacyConsentDialog extends StatelessWidget with UIMixin {
                     ),
                     TextSpan(text: S.of(context).privacyConsentAfterLink),
                   ],
-                  style: CustomizedTextStyle.bodyMedium(),
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
               ),
             ),
-            Divider(height: 0, thickness: 1),
             AppDialogActions(
               children: [
                 AppDialogAction(

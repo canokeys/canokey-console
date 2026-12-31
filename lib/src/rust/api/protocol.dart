@@ -4,7 +4,9 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+
 import 'piv_crypto.dart';
 
 // These functions are ignored because they are not marked as `pub`: `bytes`, `drive`, `drive`, `failure`, `from_operation`, `operation`, `profile`
@@ -399,7 +401,8 @@ abstract class ProtocolProfile implements RustOpaqueInterface {
 
   /// Import a post-quantum seed (INS FE): kind 0 = ML-DSA-65 (32-byte seed),
   /// 1 = ML-KEM-768 (64 bytes), 2 = ML-DSA-44 (32 bytes),
-  /// 3 = ML-KEM-512 (64 bytes). The caller supplies management access.
+  /// 3 = ML-KEM-512 (64 bytes), 4 = ML-DSA-87 (32 bytes), 5 = ML-KEM-1024
+  /// (64 bytes). The caller supplies management access.
   ProtocolOperation pivImportPqSeed({
     required int slot,
     required int kind,
@@ -466,7 +469,8 @@ abstract class ProtocolProfile implements RustOpaqueInterface {
 
   /// Firmware streaming signature modes: 0 = ML-DSA-65 with the empty context,
   /// 1 = randomized Ed25519 (wire mode FF), 2 = SM2 full message with an
-  /// optional user ID, 3 = ML-DSA-44 with the empty context.
+  /// optional user ID, 3 = ML-DSA-44, 4 = ML-DSA-87, 5 = randomized Ed448.
+  /// ML-DSA and Ed448 use the empty context.
   /// Classic digest/padded signing stays with `piv_sign`.
   ProtocolOperation pivSignStreaming({
     required int slot,

@@ -2,14 +2,11 @@ import 'dart:async';
 
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
-import 'package:canokey_console/helper/utils/ui_mixins.dart';
 import 'package:canokey_console/helper/widgets/base_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-class SwitchDialog extends BaseDialog with UIMixin {
+class SwitchDialog extends BaseDialog {
   final String title;
   final bool initialValue;
   final FutureOr<void> Function(bool) onConfirm;
@@ -42,7 +39,7 @@ class SwitchDialog extends BaseDialog with UIMixin {
   State<SwitchDialog> createState() => _SwitchDialogState();
 }
 
-class _SwitchDialogState extends BaseDialogState<SwitchDialog> with UIMixin {
+class _SwitchDialogState extends BaseDialogState<SwitchDialog> {
   late final RxBool newState;
 
   @override
@@ -59,26 +56,17 @@ class _SwitchDialogState extends BaseDialogState<SwitchDialog> with UIMixin {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AppDialogHeader(title: S.of(context).settings),
-          Divider(height: 0, thickness: 1),
           Padding(
             padding: const EdgeInsets.all(24),
             child: AppDialogCheckbox(
               value: newState.value,
               onChanged: (value) => newState.value = value!,
-              title: CustomizedText.bodyMedium(widget.title),
-            ),
-          ),
-          if (errorMessage.value.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: CustomizedText.bodyMedium(
-                errorMessage.value,
-                color: errorLevel.value == 'E'
-                    ? ContentThemeColor.danger.color
-                    : ContentThemeColor.warning.color,
+              title: Text(
+                widget.title,
+                style: Theme.of(context).textTheme.bodyMedium,
               ),
             ),
-          Divider(height: 0, thickness: 1),
+          ),
           AppDialogActions(
             children: [
               AppDialogAction(

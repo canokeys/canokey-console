@@ -3,9 +3,11 @@ import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/storage/local_storage.dart';
 import 'package:canokey_console/helper/theme/app_theme.dart';
 import 'package:canokey_console/models/oath.dart';
+import 'package:canokey_console/views/applets/oath/dialogs/add_account_dialog.dart';
 import 'package:canokey_console/views/applets/oath/oath_page.dart';
-import 'package:canokey_console/views/applets/oath/widgets/oath_account_grid.dart';
+import 'package:canokey_console/views/applets/oath/widgets/oath_account_list.dart';
 import 'package:canokey_console/views/applets/oath/widgets/oath_item_card.dart';
+import 'package:canokey_console/views/layout/top_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -15,9 +17,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timer_controller/timer_controller.dart';
 
 class _Controller extends OathController {
+  bool expired = false;
   final calculations = <(String, OathType)>[];
   @override
-  String copyableCode(OathItem item) => item.code;
+  String copyableCode(OathItem item) => expired ? "" : item.code;
 
   @override
   void onReady() {}
@@ -36,7 +39,46 @@ void main() {
   });
   tearDown(Get.reset);
 
-  testWidgets('account cards change width and column count', (tester) async {
+  testWidgets('OTP form counts UTF-8 bytes including the separator', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final submitted = <(String, int)>[];
+    final account = '名' * 20;
+    await tester.pumpWidget(
+      _app(
+        Scaffold(
+          body: AddAccountDialog(
+            initialIssuer: 'abc',
+            initialAccount: '${account}x',
+            initialSecret: 'JBSWY3DPEHPK3PXP',
+            onAddAccount:
+                (name, secret, type, algo, digits, touch, counter) async {
+                  submitted.add((name, digits));
+                },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.current.save));
+    await tester.pumpAndSettle();
+    expect(find.text(S.current.oathTooLong), findsOneWidget);
+    expect(submitted, isEmpty);
+    await tester.enterText(find.byType(TextFormField).at(1), account);
+    await tester.tap(find.text('4'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.current.save));
+    await tester.pumpAndSettle();
+    expect(submitted, [('abc:$account', 4)]);
+  });
+
+  testWidgets('OTP rows align copy targets and stack codes on phones', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
@@ -50,19 +92,13 @@ void main() {
           code: '721026',
         ),
     };
-    for (final (width, columns) in [
-      (390.0, 1),
-      (780.0, 2),
-      (1000.0, 2),
-      (1200.0, 3),
-      (1600.0, 4),
-    ]) {
+    for (final width in [368.0, 720.0, 1200.0, 1700.0]) {
       tester.view.physicalSize = Size(width, 1600);
       await tester.pumpWidget(
         _app(
           Scaffold(
             body: SingleChildScrollView(
-              child: OathAccountGrid(
+              child: OathAccountList(
                 accounts: accounts,
                 controller: controller,
               ),
@@ -73,9 +109,24 @@ void main() {
       await tester.pumpAndSettle();
       final cards = find.byType(OathItemCard);
       final first = tester.getRect(cards.first);
-      expect(first.width, closeTo((width - 16 * (columns - 1)) / columns, .01));
-      expect(tester.getRect(cards.at(columns - 1)).top, first.top);
-      expect(tester.getRect(cards.at(columns)).top, greaterThan(first.bottom));
+      expect(first.width, width);
+      expect(
+        tester.getTopLeft(cards.at(1)).dy,
+        greaterThanOrEqualTo(first.bottom),
+      );
+      final copies = find.byTooltip(S.current.copy);
+      expect(
+        tester.getCenter(copies.first).dx,
+        closeTo(tester.getCenter(copies.at(1)).dx, 1),
+      );
+      final identity = tester.getRect(find.text('Service 0'));
+      final code = tester.getRect(find.text('721 026').first);
+      if (width < 720) {
+        expect(code.top, greaterThan(identity.bottom));
+      } else {
+        expect(code.left, greaterThan(identity.right));
+        expect(code.top, lessThan(identity.bottom));
+      }
       expect(tester.takeException(), isNull);
     }
   });
@@ -111,23 +162,54 @@ void main() {
           body: OathItemCard(
             controller: controller,
             name: 'Google:account',
-            item: OathItem('Google', 'account', code: '721026'),
+            item: OathItem('Google', 'account', code: '021026'),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('721 026'), findsOneWidget);
+    expect(find.text('021 026'), findsOneWidget);
     expect(find.text('23'), findsOneWidget);
     await tester.tap(find.byTooltip(S.current.copy));
     await tester.pump();
-    expect(copied, '721026');
+    expect(copied, '021026');
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(find.byIcon(Icons.check_rounded), findsNothing);
+    copied = null;
+    controller.expired = true;
+    await tester.tap(find.byTooltip(S.current.copy));
+    await tester.pump();
+    expect(copied, isNull);
+    expect(find.byIcon(Icons.check_rounded), findsNothing);
     controller.timerController.value = TimerValue(
       remaining: 22,
       unit: TimerUnit.second,
     );
     await tester.pump();
     expect(find.text('22'), findsOneWidget);
+    controller.expired = false;
+    for (final item in [
+      OathItem('HOTP', 'account', type: OathType.hotp, code: '00123456'),
+      OathItem('Steam', 'account', code: 'ABCDE'),
+    ]) {
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: OathItemCard(
+              controller: controller,
+              name: item.issuer,
+              item: item,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(S.current.copy));
+      await tester.pump();
+      expect(copied, item.code);
+      expect(controller.calculations, isEmpty);
+    }
     expect(tester.takeException(), isNull);
   });
 
@@ -139,7 +221,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         Scaffold(
-          body: OathAccountGrid(
+          body: OathAccountList(
             controller: controller,
             accounts: {
               'hotp': OathItem('HOTP', 'account', type: OathType.hotp),
@@ -150,21 +232,16 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<IconButton>(
-            find
-                .byWidgetPredicate(
-                  (widget) =>
-                      widget is IconButton && widget.tooltip == S.current.copy,
-                )
-                .first,
-          )
-          .onPressed,
-      isNull,
-    );
-    await tester.tap(find.byTooltip(S.current.refresh));
-    await tester.tap(find.byTooltip(S.current.oathRequireTouch));
+    final copies = find.byTooltip(S.current.copy);
+    expect(copies, findsNWidgets(2));
+    for (final target in tester.widgetList<IconButton>(
+      find.ancestor(of: copies, matching: find.byType(IconButton)),
+    )) {
+      expect(target.onPressed, isNull);
+    }
+    expect(controller.calculations, isEmpty);
+    await tester.tap(find.byTooltip(S.current.otpNext));
+    await tester.tap(find.byTooltip(S.current.otpTouch));
     expect(controller.calculations, [
       ('hotp', OathType.hotp),
       ('touch', OathType.totp),
@@ -186,7 +263,7 @@ void main() {
           _app(
             Scaffold(
               body: SingleChildScrollView(
-                child: OathAccountGrid(
+                child: OathAccountList(
                   controller: controller,
                   accounts: {
                     'long': OathItem(
@@ -211,6 +288,54 @@ void main() {
     },
   );
 
+  testWidgets('desktop OTP keeps Add Account with the toolbar actions', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    Get.put<OathController>(_Controller()..polled = true);
+    tester.view.physicalSize = const Size(575, 800);
+    await tester.pumpWidget(_app(const OathPage(), route: '/applets/oath'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'retained');
+    for (final width in [
+      575.0,
+      576.0,
+      767.0,
+      768.0,
+      1023.0,
+      1024.0,
+      1440.0,
+      868.0,
+    ]) {
+      tester.view.physicalSize = Size(width, 800);
+
+      await tester.pumpAndSettle();
+      expect(find.byType(TextFormField), findsOneWidget);
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        'retained',
+      );
+      final add = find.byTooltip(S.current.oathAddAccount);
+      expect(add, findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(TopBar), matching: add).hitTestable(),
+        findsOneWidget,
+      );
+      if (width >= 868) {
+        expect(find.text(S.current.oathAddAccount), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    }
+    await tester.tap(find.byTooltip(S.current.oathAddAccount));
+    await tester.pumpAndSettle();
+    expect(find.text(S.current.oathAddByScreen), findsOneWidget);
+    await tester.tap(find.text(S.current.oathAddManually));
+    await tester.pumpAndSettle();
+    expect(find.byType(AddAccountDialog), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
   testWidgets('empty page retains add methods and filters accounts', (
     tester,
   ) async {
@@ -224,7 +349,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(S.current.oathDescription), findsNothing);
     expect(find.byTooltip(S.current.oathAddAccount), findsOneWidget);
-    expect(find.text(S.current.noCredential), findsOneWidget);
+    expect(find.text(S.current.otpEmpty), findsOneWidget);
     await tester.tap(find.byTooltip(S.current.oathAddAccount));
     await tester.pumpAndSettle();
     expect(find.text(S.current.oathAddManually), findsOneWidget);
@@ -239,7 +364,20 @@ void main() {
     expect(find.byType(OathItemCard), findsOneWidget);
     await tester.enterText(find.byType(TextFormField), 'missing');
     await tester.pumpAndSettle();
-    expect(find.text(S.current.noMatchingCredential), findsOneWidget);
+    expect(find.text(S.current.otpNoResults), findsOneWidget);
+    controller.polled = false;
+    controller.update();
+    await tester.pumpAndSettle();
+    expect(find.byType(TextFormField), findsNothing);
+    expect(find.byTooltip(S.current.oathAddAccount), findsNothing);
+    controller.polled = true;
+    controller.update();
+    await tester.pumpAndSettle();
+    expect(find.text("missing"), findsOneWidget);
+    await tester.tap(find.text(S.current.clearSearch));
+    await tester.pumpAndSettle();
+    expect(find.byType(OathItemCard), findsOneWidget);
+    expect(controller.calculations, isEmpty);
     expect(tester.takeException(), isNull);
   });
 }

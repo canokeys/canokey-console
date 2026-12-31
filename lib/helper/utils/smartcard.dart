@@ -1,12 +1,11 @@
 import 'dart:async';
 
-import 'package:canokey_console/helper/utils/card_session.dart';
-
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
 import 'package:canokey_console/helper/utils/apdu_log.dart';
 import 'package:canokey_console/helper/utils/apdu_transport.dart';
+import 'package:canokey_console/helper/utils/app_platform.dart';
 import 'package:canokey_console/helper/utils/audio.dart';
+import 'package:canokey_console/helper/utils/card_session.dart';
 import 'package:canokey_console/helper/utils/logging.dart';
 import 'package:canokey_console/helper/utils/prompts.dart';
 import 'package:canokey_console/helper/utils/protocol_operation.dart';
@@ -15,18 +14,20 @@ import 'package:canokey_console/src/rust/api/protocol.dart';
 import 'package:ccid/ccid.dart'
     if (dart.library.html) 'package:canokey_console/helper/ccid_dummy.dart';
 import 'package:convert/convert.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart'
     show listEquals, defaultTargetPlatform, TargetPlatform;
-import 'package:canokey_console/helper/storage/local_storage.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_nfc_kit/flutter_nfc_kit.dart';
 import 'package:get/get.dart';
-import 'package:canokey_console/helper/utils/app_platform.dart';
 
 part 'external_reader.dart';
 
 final log = Logging.logger('SmartCard');
+
+class CardChangedError extends StateError {
+  CardChangedError() : super('A different CanoKey was detected');
+}
 
 enum ConnectionType { none, ccid, nfc, webusb }
 
@@ -54,6 +55,7 @@ class SmartCard {
   static final device = ValueNotifier<DeviceFeatures?>(null);
   static String _serial = '';
   static String get _currentSN => _serial;
+  static String? get connectedSerial => _serial.isEmpty ? null : _serial;
   static set _currentSN(String value) {
     if (value.isEmpty || value != _serial) device.value = null;
     _serial = value;
@@ -65,6 +67,18 @@ class SmartCard {
 
   static CcidCard? _ccidCard;
   static bool _connectionQuarantined = false;
+
+  static const _iosNfcHaptics = MethodChannel(
+    'org.canokeys.console/nfcHaptics',
+  );
+
+  static Future<void> _setScanHaptics(bool active) async {
+    try {
+      await _iosNfcHaptics.invokeMethod<void>(active ? 'start' : 'stop');
+    } catch (error) {
+      log.w('Failed to update NFC haptics', error: error);
+    }
+  }
 
   static Completer<bool>? _androidNfcCompleter;
 
@@ -90,6 +104,7 @@ class SmartCard {
 
   static NfcState _nfcState = NfcState.mute;
   static int _dialogInputScopeDepth = 0;
+  static bool get dialogInputActive => _dialogInputScopeDepth > 0;
   static NfcState? _dialogInputRestoreState;
   static NfcState? _pendingDialogInputRestoreState;
 
@@ -150,11 +165,6 @@ class SmartCard {
 
   static void startReaders() {
     if (isWeb()) return;
-    readers._selected = LocalStorage.externalReader;
-    if (readers.external) {
-      readers._state = ReaderState.unavailable;
-      if (isAndroidApp()) readers._builtInGate = Completer<void>();
-    }
     if (isMobile()) {
       AppLifecycleListener(
         onPause: () => readers._lifecycle(true),
@@ -400,6 +410,17 @@ class SmartCard {
         rethrow;
       }
       _bindConnection();
+      if (ios) {
+        unawaited(_setScanHaptics(true));
+        try {
+          await FlutterNfcKit.setIosAlertMessage(
+            S.current.iosReadingAlertMessage,
+          );
+        } catch (error) {
+          // A display update alone should not interrupt card I/O.
+          log.w('Failed to update the iOS NFC prompt', error: error);
+        }
+      }
       return true;
     }
   }
@@ -467,8 +488,17 @@ class SmartCard {
       }
     } else {
       _sessions.invalidate();
-      await FlutterNfcKit.finish();
+      await _finishCardScan();
     }
+  }
+
+  // A scan can end for PIN input or on failure, before the operation succeeds.
+  static Future<void> _finishCardScan() {
+    if (!isIOSApp()) return FlutterNfcKit.finish();
+    unawaited(_setScanHaptics(false));
+    return FlutterNfcKit.finish(
+      iosAlertMessage: S.current.iosRemoveCardMessage,
+    );
   }
 
   /// Resume an input prompt on a fresh scan. A null result keeps the prompt
@@ -487,13 +517,13 @@ class SmartCard {
       if (readers.external) currentLease.check();
       nfcState = NfcState.processWithInput;
       if (!await pollNfcOrWebUsb()) {
-        Prompts.showPrompt(S.current.noCard, ContentThemeColor.warning);
+        Prompts.showPrompt(S.current.noCard, PromptType.warning);
         return null;
       }
       if (readers.external || connectionType != ConnectionType.ccid) {
         final serial = await _bootstrapIdentity();
         if (serial != expectedSerial.toUpperCase()) {
-          throw StateError('Card changed while waiting for input');
+          throw CardChangedError();
         }
       }
       result = await action();
@@ -501,7 +531,7 @@ class SmartCard {
       return result;
     } on PlatformException catch (error, stack) {
       log.w('Input card scan failed', error: error, stackTrace: stack);
-      Prompts.showPrompt(S.current.interrupted, ContentThemeColor.danger);
+      Prompts.showPrompt(S.current.interrupted, PromptType.danger);
       return null;
     } finally {
       if (result == null) await stopPollingNfc(withInput: true);
@@ -580,7 +610,7 @@ class SmartCard {
           final card = _ccidCard;
           _ccidCard = null;
           _connectionQuarantined = !await _disconnectCcidCard(card);
-          throw StateError('Card changed before operation');
+          throw CardChangedError();
         }
         await f(_currentSN);
       } else {
@@ -624,29 +654,26 @@ class SmartCard {
           if (e.message == 'NotFoundError: No device selected.') {
             Prompts.showPrompt(
               S.of(Get.context!).pollCanceled,
-              ContentThemeColor.danger,
+              PromptType.danger,
             );
           } else if (e.message ==
               'NetworkError: A transfer error has occurred.') {
             Prompts.showPrompt(
               S.of(Get.context!).networkError,
-              ContentThemeColor.danger,
+              PromptType.danger,
             );
           } else if (e.message == 'SessionCanceled') {
             Prompts.showPrompt(
               S.of(Get.context!).pollCanceled,
-              ContentThemeColor.danger,
+              PromptType.danger,
             );
           } else if (e.code == '500') {
             Prompts.showPrompt(
               S.of(Get.context!).interrupted,
-              ContentThemeColor.danger,
+              PromptType.danger,
             );
           } else {
-            Prompts.showPrompt(
-              S.current.operationFailed,
-              ContentThemeColor.danger,
-            );
+            Prompts.showPrompt(S.current.operationFailed, PromptType.danger);
           }
           if (isAndroidApp()) {
             Audio.error();
@@ -739,7 +766,7 @@ class SmartCard {
               if (reset != null && !reset.isCompleted) reset.complete();
             }
             try {
-              await FlutterNfcKit.finish();
+              await _finishCardScan();
               _connectionQuarantined = false;
             } catch (cleanupError) {
               // In particular, Android can reject isConnected/close for an

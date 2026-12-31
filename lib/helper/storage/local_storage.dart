@@ -25,6 +25,10 @@ class LocalStorage {
 
   static Future<void> init() async {
     _preferencesInstance = await SharedPreferences.getInstance();
+    // Reader selection is session-only. Drop the preference from older builds.
+    if (preferences.containsKey('external_reader')) {
+      await preferences.remove('external_reader');
+    }
   }
 
   static Future<bool> setLanguage(Language language) {
@@ -55,12 +59,6 @@ class LocalStorage {
   static String? getStartPage() {
     return preferences.getString(_startPageKey);
   }
-
-  static String? get externalReader => preferences.getString('external_reader');
-
-  static Future<bool> setExternalReader(String? name) => name == null
-      ? preferences.remove('external_reader')
-      : preferences.setString('external_reader', name);
 
   static int? getNfcSound() {
     return preferences.getInt(_nfcSoundKey);

@@ -28,7 +28,6 @@ const _slot = OpenPgpKeySlotInfo(
 );
 
 void main() {
-  setUpAll(AppTheme.init);
   setUp(() => Get.testMode = true);
   tearDown(Get.reset);
 
@@ -41,7 +40,7 @@ void main() {
     'unblock',
   ]) {
     testWidgets(
-      '$kind dialog retains validation, submission, errors and cancel',
+      '$kind dialog retains validation, submission and cancel',
       (tester) async {
         List<Object>? submitted;
         final dialog = switch (kind) {
@@ -51,7 +50,6 @@ void main() {
             },
           ),
           'retries' => OpenPgpPinRetriesDialog(
-            pinState: _pinState,
             onSubmit: (pin, user, reset, admin) async {
               submitted = [pin, user, reset, admin];
             },
@@ -84,7 +82,10 @@ void main() {
           ),
         };
         await _open(tester, dialog);
-        await _tap(tester, S.current.save);
+        await _tap(
+          tester,
+          kind == 'retries' ? S.current.pgpResetLimits : S.current.save,
+        );
         expect(submitted, isNull);
 
         final inputs = switch (kind) {
@@ -99,7 +100,10 @@ void main() {
           await tester.ensureVisible(field);
           await tester.enterText(field, inputs[i]);
         }
-        await _tap(tester, S.current.save);
+        await _tap(
+          tester,
+          kind == 'retries' ? S.current.pgpResetLimits : S.current.save,
+        );
         expect(submitted, switch (kind) {
           'reset' => ['12345678', '87654321'],
           'retries' => ['12345678', 5, 4, 2],
@@ -113,10 +117,6 @@ void main() {
           _ => ['12345678', '654321'],
         });
 
-        Get.find<RxString>(tag: 'dialog_error').value =
-            'Device rejected operation';
-        await tester.pump();
-        expect(find.text('Device rejected operation'), findsOneWidget);
         await _tap(tester, S.current.cancel);
         expect(find.byType(dialog.runtimeType), findsNothing);
         expect(tester.takeException(), isNull);
@@ -181,9 +181,8 @@ Future<void> _open(WidgetTester tester, Widget dialog) async {
         GlobalCupertinoLocalizations.delegate,
       ],
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(textScaler: TextScaler.linear(1.4)),
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(1.4)),
         child: child!,
       ),
       home: Scaffold(

@@ -1,32 +1,32 @@
-import 'package:canokey_console/models/piv_macos_setup.dart';
-import 'package:canokey_console/models/piv_self_sign_options.dart';
 import 'dart:async';
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
-    show PlatformInt64Util;
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:canokey_console/controller/base/polling_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
 import 'package:canokey_console/helper/tlv.dart';
 import 'package:canokey_console/helper/utils/applet_switches.dart';
 import 'package:canokey_console/helper/utils/logging.dart';
 import 'package:canokey_console/helper/utils/piv_card.dart';
-import 'package:canokey_console/helper/utils/piv_pin_retries.dart';
 import 'package:canokey_console/helper/utils/piv_csr.dart';
 import 'package:canokey_console/helper/utils/piv_metadata_directory.dart';
+import 'package:canokey_console/helper/utils/piv_pin_retries.dart';
 import 'package:canokey_console/helper/utils/piv_signature.dart';
 import 'package:canokey_console/helper/utils/prompts.dart';
 import 'package:canokey_console/helper/utils/protocol_operation.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/models/canokey.dart';
 import 'package:canokey_console/models/piv.dart';
+import 'package:canokey_console/models/piv_macos_setup.dart';
+import 'package:canokey_console/models/piv_self_sign_options.dart';
+import 'package:canokey_console/models/piv_slot_review.dart';
 import 'package:canokey_console/src/rust/api/crypto.dart';
 import 'package:canokey_console/src/rust/api/piv_crypto.dart';
 import 'package:convert/convert.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/material.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show PlatformInt64Util;
 import 'package:get/get.dart';
 import 'package:logger/logger.dart';
 
@@ -150,13 +150,63 @@ class PivController extends PollingController {
   bool get _isFirmware40 =>
       firmwareVersion.major == 4 && firmwareVersion.minor == 0;
 
+  // Core 4.0 applies the same algorithm map to every ordinary PIV slot.
+  // The special F9 attestation key is outside the slot manager.
+  bool canProvisionAgreementKey(String slotNumber) =>
+      _isFirmware40 || slotNumber == '9D';
+
+  List<AlgorithmType> standaloneAlgorithms(String slotNumber) {
+    if (_isFirmware40) return provisioningAlgorithms;
+    return [
+      if (canProvisionAgreementKey(slotNumber)) AlgorithmType.x25519,
+      AlgorithmType.mlkem768,
+    ].where(supportsAlgorithm).toList();
+  }
+
+  List<AlgorithmType> get provisioningAlgorithms => const [
+    AlgorithmType.eccp256,
+    AlgorithmType.eccp384,
+    AlgorithmType.eccp521,
+    AlgorithmType.secp256k1,
+    AlgorithmType.sm2,
+    AlgorithmType.ed25519,
+    AlgorithmType.ed448,
+    AlgorithmType.x25519,
+    AlgorithmType.x448,
+    AlgorithmType.mldsa44,
+    AlgorithmType.mldsa65,
+    AlgorithmType.mldsa87,
+    AlgorithmType.mlkem512,
+    AlgorithmType.mlkem768,
+    AlgorithmType.mlkem1024,
+    AlgorithmType.rsa2048,
+    AlgorithmType.rsa3072,
+    AlgorithmType.rsa4096,
+  ].where(supportsAlgorithm).toList();
+
+  bool get supportsMlDsaCsr =>
+      _isFirmware40 &&
+      algorithmExtensionConfig.hasFullV4Map &&
+      algorithmExtensionConfig.enabled;
+
   bool get canConfigureAlgorithmIds =>
       extendedRetiredSlots &&
       (!_isFirmware40 || algorithmExtensionConfig.hasFullV4Map);
 
+  // Existing RSA-1024 keys can sign on older firmware even though the
+  // provisioning UI does not offer new RSA-1024 keys.
+  bool canUseStoredKey(AlgorithmType algorithm) =>
+      algorithm == AlgorithmType.rsa1024
+      ? !_isFirmware40
+      : supportsAlgorithm(algorithm);
+
   bool supportsAlgorithm(AlgorithmType algorithm) {
     if (_isFirmware40 && !algorithmExtensionConfig.hasFullV4Map) {
-      return const {AlgorithmType.eccp256, AlgorithmType.eccp384, AlgorithmType.rsa2048}.contains(algorithm);
+      return const {
+        AlgorithmType.eccp256,
+        AlgorithmType.eccp384,
+        AlgorithmType.rsa2048,
+      }.contains(algorithm);
     }
     switch (algorithm) {
       case AlgorithmType.eccp256:
@@ -179,9 +229,11 @@ class PivController extends PollingController {
             algorithmExtensionConfig.enabled;
       case AlgorithmType.mldsa44:
       case AlgorithmType.mlkem512:
-        return _isFirmware40 &&
-            algorithmExtensionConfig.enabled &&
-            algorithmExtensionConfig.mldsa44 != null;
+      case AlgorithmType.ed448:
+      case AlgorithmType.x448:
+      case AlgorithmType.mldsa87:
+      case AlgorithmType.mlkem1024:
+        return _isFirmware40 && algorithmExtensionConfig.enabled;
       case AlgorithmType.unknown:
       case AlgorithmType.pin:
       case AlgorithmType.tdes:
@@ -195,12 +247,26 @@ class PivController extends PollingController {
 
   bool _hasLoadedData = false;
   String? _dataSerial;
+  @override
+  String? get sourceSerial => _dataSerial;
   bool dataRefreshFailed = false;
+
+  // PIN and key operations without a slot review still belong to the page
+  // that opened the form. Capture its identity before queuing a new session.
+  Future<void> _processPageCard(Future<void> Function() action) {
+    final expected = _dataSerial;
+    return SmartCard.process((sn) async {
+      if (expected != null && (sn != expected || _dataSerial != expected)) {
+        throw CardChangedError();
+      }
+      await action();
+    });
+  }
 
   /// A transport disconnect or incomplete read does not erase the last snapshot.
   bool get hasLoadedData => polled || _hasLoadedData;
 
-  void _markDataStale() {
+  void markDataStale() {
     _hasLoadedData = hasLoadedData;
     dataRefreshFailed = true;
     polled = false;
@@ -217,11 +283,12 @@ class PivController extends PollingController {
         // Another scan must not replace its capabilities or cached slot data.
         Prompts.showPrompt(
           S.current.pivManagementKeyCardStateChanged,
-          ContentThemeColor.warning,
+          PromptType.warning,
         );
         return;
       }
       if (_dataSerial != null && _dataSerial != sn) {
+        if (SmartCard.dialogInputActive) throw CardChangedError();
         _adoptData(
           PivController(client: _client, readAppletStatus: _readAppletStatus),
         );
@@ -245,7 +312,7 @@ class PivController extends PollingController {
         dataRefreshFailed = false;
         update();
       } catch (_) {
-        _markDataStale();
+        markDataStale();
         rethrow;
       }
     });
@@ -354,7 +421,7 @@ class PivController extends PollingController {
         error: error,
         stackTrace: stack,
       );
-      _markDataStale();
+      markDataStale();
     }
   }
 
@@ -397,7 +464,7 @@ class PivController extends PollingController {
   void _refreshSlotsFromDirectory(PivMetadataDirectory directory) {
     for (final entry in directory.entries) {
       if (entry.hasKey) {
-        slots[entry.slot] = entry.toSlotInfo(algorithmExtensionConfig);
+        slots[entry.slot] = entry.toSlotInfo(_client.resolveKeyAlgorithm);
       }
       if (entry.hasCertificate) {
         certificateSlots.add(entry.slot);
@@ -417,11 +484,8 @@ class PivController extends PollingController {
     await SmartCard.process((String sn) async {
       if (expectedSerial != null &&
           (sn != expectedSerial || _dataSerial != expectedSerial)) {
-        if (_dataSerial == expectedSerial) _markDataStale();
-        Prompts.showPrompt(
-          S.current.pivSlotCardChanged,
-          ContentThemeColor.warning,
-        );
+        if (_dataSerial == expectedSerial) markDataStale();
+        Prompts.showPrompt(S.current.pivSlotCardChanged, PromptType.warning);
         return;
       }
 
@@ -551,7 +615,7 @@ class PivController extends PollingController {
     Future<bool> Function() operation, {
     bool refresh = false,
   }) async {
-    await SmartCard.process((String sn) async {
+    await _processPageCard(() async {
       await _client.prepare();
       if (!await operation()) {
         Prompts.promptPinFailureResult(_client.lastStatusWord ?? '');
@@ -567,13 +631,13 @@ class PivController extends PollingController {
             error: error,
             stackTrace: stack,
           );
-          _markDataStale();
+          markDataStale();
         }
         update();
       }
       Prompts.showPrompt(
         S.of(Get.context!).successfullyChanged,
-        ContentThemeColor.success,
+        PromptType.success,
       );
     });
   }
@@ -688,7 +752,7 @@ class PivController extends PollingController {
         );
       }
     });
-    if (hasPendingManagementKeyChange) _markDataStale();
+    if (hasPendingManagementKeyChange) markDataStale();
     update();
     return result;
   }
@@ -808,7 +872,7 @@ class PivController extends PollingController {
         error: error,
         stackTrace: stack,
       );
-      _markDataStale();
+      markDataStale();
     }
   }
 
@@ -838,6 +902,92 @@ class PivController extends PollingController {
           ),
         );
 
+  PivSlotReview reviewSlot(String slot) {
+    final id = int.parse(slot, radix: 16);
+    return PivSlotReview(
+      slot: slot,
+      serial: _dataSerial,
+      stale: dataRefreshFailed || !polled,
+      metadataSupported: supportsMetadata,
+      key: slots[id],
+      hasCertificate: hasCertificate(id),
+      certificate: certificateBytes[id],
+      subject: certificates[id]?.subject,
+      issuer: certificates[id]?.issuer,
+      validTo: certificates[id]?.notAfter,
+    );
+  }
+
+  // The UI may be displaying a cached NFC snapshot. Check identity and both
+  // objects on the same lease as the write, before presenting credentials.
+  Future<bool> _checkReview(
+    String sn,
+    String slot,
+    PivSlotReview? review, {
+    bool prepared = false,
+  }) async {
+    review?.stage = PivWriteStage.changed;
+    if (review != null && (sn.isEmpty || review.slot != slot)) return false;
+    if ((_dataSerial != null && _dataSerial != sn) ||
+        (review != null && (review.serial != sn || _dataSerial != sn))) {
+      if (review == null) throw CardChangedError();
+      review.stage = PivWriteStage.cardChanged;
+      return false;
+    }
+    if (!prepared) await _client.prepare();
+    if (review == null) return true;
+    final key = review.metadataSupported
+        ? await _readKeyMetadata(review.id)
+        : null;
+    final cert = await _client.readCertificate(_certDO[review.id]!);
+    if (!review.matches(key, cert)) return false;
+    review.stage = PivWriteStage.beforeWrite;
+    return true;
+  }
+
+  Future<bool> reconcileSlot(PivSlotReview review) async {
+    var checked = false;
+    await SmartCard.processSequence(() async {
+      await SmartCard.process((sn) async {
+        if (sn.isEmpty || sn != review.serial) return;
+        await doRefreshData();
+        if (!polled || dataRefreshFailed || _dataSerial != sn) return;
+        checked = await loadSlotDetails(review.id);
+      });
+    });
+    return checked;
+  }
+
+  Future<PivPublicKey?> _signingKey(
+    String slot,
+    AlgorithmType algorithm,
+    PinPolicy pinPolicy,
+    TouchPolicy touchPolicy,
+    bool reuse,
+    PivSlotReview? review,
+  ) async {
+    final id = int.parse(slot, radix: 16);
+    if (reuse) {
+      final existing = await _readKeyMetadata(id);
+      if (existing == null ||
+          existing.algorithm != algorithm ||
+          existing.public.isEmpty ||
+          (review != null && !listEquals(existing.public, review.public))) {
+        return null;
+      }
+      return PivPublicKey.fromSlotMetadata(algorithm, existing.public);
+    }
+    review?.stage = PivWriteStage.keyPending;
+    final spki = await _client.generateKey(
+      slot: id,
+      algorithm: algorithm.value,
+      pinPolicy: pinPolicy.value,
+      touchPolicy: touchPolicy.value,
+    );
+    review?.stage = PivWriteStage.keyWritten;
+    return PivPublicKey.fromSubjectPublicKeyInfo(algorithm, spki);
+  }
+
   Future<String?> generateCsr(
     String slot,
     AlgorithmType algorithm,
@@ -847,37 +997,41 @@ class PivController extends PollingController {
     String managementKey,
     Map<String, String> subject,
     List<String> subjectAlternativeNames,
-    bool usePinOnly,
-  ) async {
+    bool usePinOnly, {
+    bool reuseExistingKey = false,
+    PivSlotReview? review,
+  }) async {
     log.t('Call PivController.generateCsr');
     final c = Completer<String?>();
     await SmartCard.process((String sn) async {
-      await _client.prepare();
+      if (!await _checkReview(sn, slot, review)) return;
       if (!await _verifyPinInSession(pin)) {
         c.complete(null);
         return;
       }
-      if (!await _authenticateManagementKeyOrPinOnly(
-        pin,
-        managementKey,
-        usePinOnly,
-      )) {
+      if (!reuseExistingKey &&
+          !await _authenticateManagementKeyOrPinOnly(
+            pin,
+            managementKey,
+            usePinOnly,
+          )) {
         c.complete(null);
         return;
       }
-      Uint8List spki;
+      final PivPublicKey? publicKey;
       try {
-        spki = await _client.generateKey(
-          slot: int.parse(slot, radix: 16),
-          algorithm: algorithm.value,
-          pinPolicy: pinPolicy.value,
-          touchPolicy: touchPolicy.value,
+        publicKey = await _signingKey(
+          slot,
+          algorithm,
+          pinPolicy,
+          touchPolicy,
+          reuseExistingKey,
+          review,
         );
-      } catch (_) {
-        c.complete(null);
+      } on ProtocolException {
         return;
       }
-      final publicKey = PivPublicKey.fromSubjectPublicKeyInfo(algorithm, spki);
+      if (publicKey == null) return;
       final certificationRequestInfo =
           PivCsrBuilder.buildCertificationRequestInfo(
             subject: subject,
@@ -950,7 +1104,7 @@ class PivController extends PollingController {
   Future<PivMacOsSetupPlan?> inspectMacOsSetup() async {
     if (!supportsMetadata) return null;
     PivMacOsSetupPlan? plan;
-    await SmartCard.process((_) async {
+    await _processPageCard(() async {
       await _client.prepare();
       final serial = await _client.readSerial();
       final entries = <PivMacOsSetupSlot>[];
@@ -1060,13 +1214,14 @@ class PivController extends PollingController {
     List<String> extendedKeyUsage = const [],
     bool includeBasicConstraints = false,
     bool reuseExistingKey = false,
+    PivSlotReview? review,
     PivMacOsSetupSlot? expectedState,
     String? expectedSerial,
   }) async {
     log.t('Call PivController.generateSelfSignedCertificate');
     final c = Completer<Uint8List?>();
     await SmartCard.process((String sn) async {
-      await _client.prepare();
+      if (!await _checkReview(sn, slot, review)) return;
       if (expectedSerial != null &&
           expectedSerial != await _client.readSerial()) {
         return;
@@ -1079,39 +1234,29 @@ class PivController extends PollingController {
         c.complete(null);
         return;
       }
-      if (!await _authenticateManagementKeyOrPinOnly(
-        pin,
-        managementKey,
-        usePinOnly,
-      )) {
+      if (!(reuseExistingKey && algorithm == AlgorithmType.mldsa87) &&
+          !await _authenticateManagementKeyOrPinOnly(
+            pin,
+            managementKey,
+            usePinOnly,
+          )) {
         c.complete(null);
         return;
       }
-      PivPublicKey publicKey;
-      if (reuseExistingKey) {
-        final existing = await _readKeyMetadata(int.parse(slot, radix: 16));
-        if (existing == null ||
-            existing.algorithm != algorithm ||
-            existing.public.isEmpty) {
-          return;
-        }
-        publicKey = PivPublicKey.fromSlotMetadata(
-          existing.algorithm,
-          existing.public,
+      final PivPublicKey? publicKey;
+      try {
+        publicKey = await _signingKey(
+          slot,
+          algorithm,
+          pinPolicy,
+          touchPolicy,
+          reuseExistingKey,
+          review,
         );
-      } else {
-        try {
-          final spki = await _client.generateKey(
-            slot: int.parse(slot, radix: 16),
-            algorithm: algorithm.value,
-            pinPolicy: pinPolicy.value,
-            touchPolicy: touchPolicy.value,
-          );
-          publicKey = PivPublicKey.fromSubjectPublicKeyInfo(algorithm, spki);
-        } catch (_) {
-          return;
-        }
+      } on ProtocolException {
+        return;
       }
+      if (publicKey == null) return;
       final now = DateTime.now().toUtc();
       final tbsCertificate = PivCertificateBuilder.buildTbsCertificate(
         subject: subject,
@@ -1140,9 +1285,12 @@ class PivController extends PollingController {
         algorithm: algorithm,
         signature: signature,
       );
-      if (!await _importCertInSession(slot, cert)) {
-        c.complete(null);
-        return;
+      if (algorithm != AlgorithmType.mldsa87) {
+        if (!certificateFits(cert)) return;
+        review?.stage = reuseExistingKey
+            ? PivWriteStage.certificatePending
+            : PivWriteStage.keyWrittenCertificatePending;
+        if (!await _importCertInSession(slot, cert)) return;
       }
       c.complete(cert);
     });
@@ -1157,12 +1305,13 @@ class PivController extends PollingController {
     TouchPolicy touchPolicy,
     String pin,
     String managementKey,
-    bool usePinOnly,
-  ) async {
+    bool usePinOnly, {
+    PivSlotReview? review,
+  }) async {
     log.t('Call PivController.generateKey');
     final c = Completer<bool>();
     await SmartCard.process((String sn) async {
-      await _client.prepare();
+      if (!await _checkReview(sn, slot, review)) return;
       if (usePinOnly && !await _verifyPinInSession(pin)) {
         c.complete(false);
         return;
@@ -1175,6 +1324,7 @@ class PivController extends PollingController {
         c.complete(false);
         return;
       }
+      review?.stage = PivWriteStage.keyPending;
       final publicKey = await _client.generateKey(
         slot: int.parse(slot, radix: 16),
         algorithm: algorithm.value,
@@ -1199,7 +1349,7 @@ class PivController extends PollingController {
       return PivPinRetryResetResult.failed;
     }
     final c = Completer<PivPinRetryResetResult>();
-    await SmartCard.process((String sn) async {
+    await _processPageCard(() async {
       await _client.prepare();
       // Read the card as well: the UI state may be stale or the card changed.
       if (await _readPinOnlyModeInSession()) {
@@ -1260,7 +1410,7 @@ class PivController extends PollingController {
       return false;
     }
     final c = Completer<bool>();
-    await SmartCard.process((String sn) async {
+    await _processPageCard(() async {
       await _client.prepare();
       if (!await _verifyPinInSession(pin)) {
         c.complete(false);
@@ -1320,7 +1470,7 @@ class PivController extends PollingController {
       return false;
     }
     final c = Completer<bool>();
-    await SmartCard.process((String sn) async {
+    await _processPageCard(() async {
       await _client.prepare();
       if (usePinOnly && !await _verifyPinInSession(pin)) {
         c.complete(false);
@@ -1351,14 +1501,19 @@ class PivController extends PollingController {
     return c.future;
   }
 
-  Future<Uint8List?> deriveX25519Secret(
+  Future<Uint8List?> deriveSecret(
     String slot,
     String pin,
     Uint8List peerPublicKey,
+    AlgorithmType algorithm,
   ) async {
-    log.t('Call PivController.deriveX25519Secret');
+    log.t('Call PivController.deriveSecret');
+    if (algorithm.peerLength != peerPublicKey.length ||
+        !supportsAlgorithm(algorithm)) {
+      return null;
+    }
     final c = Completer<Uint8List?>();
-    await SmartCard.process((String sn) async {
+    await _processPageCard(() async {
       await _client.prepare();
       if (!await _verifyPinInSession(pin)) {
         c.complete(null);
@@ -1368,7 +1523,7 @@ class PivController extends PollingController {
         c.complete(
           await _client.derive(
             int.parse(slot, radix: 16),
-            algorithmExtensionConfig.idFor(AlgorithmType.x25519),
+            algorithmExtensionConfig.idFor(algorithm),
             peerPublicKey,
           ),
         );
@@ -1393,7 +1548,7 @@ class PivController extends PollingController {
     }
     final c = Completer<Uint8List?>();
     try {
-      await SmartCard.process((String sn) async {
+      await _processPageCard(() async {
         await _client.prepare();
         if (!await _verifyPinInSession(pin)) {
           c.complete(null);
@@ -1411,6 +1566,8 @@ class PivController extends PollingController {
           c.complete(null);
         }
       });
+    } on CardChangedError {
+      rethrow;
     } catch (_) {
       if (!c.isCompleted) {
         c.complete(null);
@@ -1429,13 +1586,14 @@ class PivController extends PollingController {
     Uint8List data,
   ) async {
     log.t('Call PivController.signData');
+    if (!canUseStoredKey(slotInfo.algorithm)) return null;
     final publicKey = publicKeyForSlot(slotInfo);
     if (publicKey == null) {
       return null;
     }
     final c = Completer<Uint8List?>();
     try {
-      await SmartCard.process((String sn) async {
+      await _processPageCard(() async {
         try {
           await _client.prepare();
           if (!await _verifyPinInSession(pin)) {
@@ -1455,6 +1613,8 @@ class PivController extends PollingController {
           }
         }
       });
+    } on CardChangedError {
+      rethrow;
     } catch (_) {
       if (!c.isCompleted) {
         c.complete(null);
@@ -1495,7 +1655,7 @@ class PivController extends PollingController {
   }) async {
     log.t('Call PivController.changeAlgorithmExtensionConfigAuthenticated');
     final c = Completer<bool>();
-    await SmartCard.process((String sn) async {
+    await _processPageCard(() async {
       await _client.prepare();
       if (usePinOnly && !await _verifyPinInSession(pin)) {
         c.complete(false);
@@ -1532,8 +1692,10 @@ class PivController extends PollingController {
     Uint8List? cert,
     required PinPolicy pinPolicy,
     required TouchPolicy touchPolicy,
+    PivSlotReview? review,
   }) async {
     log.t('Call PivController.importAuthenticated');
+    if (cert != null && !certificateFits(cert)) return false;
     if (pqSeed != null &&
         (privateKey != null ||
             cert != null ||
@@ -1543,7 +1705,7 @@ class PivController extends PollingController {
     }
     final c = Completer<bool>();
     await SmartCard.process((String sn) async {
-      await _client.prepare();
+      if (!await _checkReview(sn, slot, review)) return;
       if (usePinOnly && !await _verifyPinInSession(pin)) {
         c.complete(false);
         return;
@@ -1556,6 +1718,8 @@ class PivController extends PollingController {
         c.complete(false);
         return;
       }
+      final importsKey = privateKey != null || pqSeed != null;
+      if (importsKey) review?.stage = PivWriteStage.keyPending;
       if (privateKey != null &&
           !await _importPrivateKeyInSession(
             slot,
@@ -1576,6 +1740,11 @@ class PivController extends PollingController {
           )) {
         c.complete(false);
         return;
+      }
+      if (cert != null) {
+        review?.stage = importsKey
+            ? PivWriteStage.keyWrittenCertificatePending
+            : PivWriteStage.certificatePending;
       }
       if (cert != null && !await _importCertInSession(slot, cert)) {
         c.complete(false);
@@ -1620,6 +1789,8 @@ class PivController extends PollingController {
       AlgorithmType.mlkem768 => 1,
       AlgorithmType.mldsa44 => 2,
       AlgorithmType.mlkem512 => 3,
+      AlgorithmType.mldsa87 => 4,
+      AlgorithmType.mlkem1024 => 5,
       _ => null,
     };
     if (kind == null) {
@@ -1641,6 +1812,10 @@ class PivController extends PollingController {
       copy.fillRange(0, copy.length, 0);
     }
   }
+
+  // Core 4.0 reserves 6568 bytes per certificate object, including TLVs.
+  bool certificateFits(Uint8List cert) =>
+      !_isFirmware40 || cert.length + 9 <= 6568;
 
   /// Normalized certificate object value; libcanokey adds the outer 53
   /// container and the PUT DATA framing/segmentation.
@@ -1674,6 +1849,7 @@ class PivController extends PollingController {
     required String pin,
     required String managementKey,
     required bool usePinOnly,
+    PivSlotReview? review,
   }) async {
     log.t('Call PivController.clearSlotAuthenticated');
     if (!supportsCurrentDevelopmentFeatures) {
@@ -1681,7 +1857,7 @@ class PivController extends PollingController {
     }
     final c = Completer<bool>();
     await SmartCard.process((String sn) async {
-      await _client.prepare();
+      if (!await _checkReview(sn, slot, review)) return;
       if (usePinOnly && !await _verifyPinInSession(pin)) {
         c.complete(false);
         return;
@@ -1695,7 +1871,10 @@ class PivController extends PollingController {
         return;
       }
       try {
-        await _client.deleteKey(int.parse(slot, radix: 16));
+        review?.stage = PivWriteStage.keyPending;
+        if (review?.hasKey ?? true) {
+          await _client.deleteKey(int.parse(slot, radix: 16));
+        }
       } catch (_) {
         c.complete(false);
         return;
@@ -1712,6 +1891,8 @@ class PivController extends PollingController {
     required String pin,
     required String managementKey,
     required bool usePinOnly,
+    PivSlotReview? review,
+    PivSlotReview? destination,
   }) async {
     log.t('Call PivController.moveKeyAuthenticated');
     if (!supportsCurrentDevelopmentFeatures) {
@@ -1719,20 +1900,28 @@ class PivController extends PollingController {
     }
     final c = Completer<bool>();
     await SmartCard.process((String sn) async {
-      await _client.prepare();
-      if (usePinOnly && !await _verifyPinInSession(pin)) {
-        c.complete(false);
+      if (!await _checkReview(sn, sourceSlot, review)) return;
+      review?.stage = PivWriteStage.changed;
+      if (review != null &&
+          (destination == null ||
+              destination.hasKey ||
+              destination.hasCertificate)) {
         return;
       }
+      if (!await _checkReview(sn, targetSlot, destination, prepared: true)) {
+        return;
+      }
+      review?.stage = PivWriteStage.beforeWrite;
+      if (usePinOnly && !await _verifyPinInSession(pin)) return;
       if (!await _authenticateManagementKeyOrPinOnly(
         pin,
         managementKey,
         usePinOnly,
       )) {
-        c.complete(false);
         return;
       }
       try {
+        review?.stage = PivWriteStage.keyPending;
         await _client.moveKey(
           int.parse(sourceSlot, radix: 16),
           int.parse(targetSlot, radix: 16),
@@ -1752,7 +1941,7 @@ class PivController extends PollingController {
       return null;
     }
     final c = Completer<Uint8List?>();
-    await SmartCard.process((String sn) async {
+    await _processPageCard(() async {
       await _client.prepare();
       try {
         c.complete(await _client.attest(int.parse(slot, radix: 16)));
@@ -1773,7 +1962,7 @@ class PivController extends PollingController {
   }
 
   /// Sign through libcanokey; host-side digest/padding stays here. ML-DSA
-  /// messages and Ed25519 messages outside the classic input budget use the
+  /// messages and EdDSA messages outside the classic input budget use the
   /// firmware streaming modes; SM2 keeps the host-computed ZA digest.
   Future<Uint8List?> _signInSession(
     String slot,
@@ -1783,19 +1972,18 @@ class PivController extends PollingController {
   ) async {
     final slotId = int.parse(slot, radix: 16);
     try {
-      if (algorithm.isMlDsa) {
+      final mode = switch (algorithm) {
+        AlgorithmType.mldsa65 => 0,
+        AlgorithmType.mldsa44 => 3,
+        AlgorithmType.mldsa87 => 4,
+        AlgorithmType.ed25519 when data.isEmpty || data.length > 512 => 1,
+        AlgorithmType.ed448 when data.isEmpty || data.length > 544 => 5,
+        _ => null,
+      };
+      if (mode != null) {
         return await _client.signStreaming(
           slot: slotId,
-          mode: algorithm == AlgorithmType.mldsa44 ? 3 : 0,
-          message: data,
-        );
-      }
-      if (algorithm == AlgorithmType.ed25519 &&
-          (data.isEmpty || data.length > 512)) {
-        // Randomized Ed25519; the signature still verifies as plain Ed25519.
-        return await _client.signStreaming(
-          slot: slotId,
-          mode: 1,
+          mode: mode,
           message: data,
         );
       }
@@ -1812,7 +2000,7 @@ class PivController extends PollingController {
           AlgorithmType.rsa2048 ||
           AlgorithmType.rsa3072 ||
           AlgorithmType.rsa4096 => 0,
-          AlgorithmType.ed25519 => 2,
+          AlgorithmType.ed25519 || AlgorithmType.ed448 => 2,
           _ => 1,
         },
       );

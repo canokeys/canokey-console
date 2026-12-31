@@ -1,10 +1,10 @@
 import 'package:canokey_console/controller/applets/pass/pass_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
-import 'package:canokey_console/helper/widgets/lucide_icons.dart';
+import 'package:canokey_console/helper/theme/console_style.dart';
 import 'package:canokey_console/models/pass.dart';
 import 'package:canokey_console/views/applets/pass/dialogs/slot_config_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class SlotCard extends StatelessWidget {
   final String title;
@@ -22,95 +22,80 @@ class SlotCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const accent = Color(0xff009b83);
-    final colors = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final border = dark ? const Color(0xff35414c) : const Color(0xffe5edf2);
+    final t = Theme.of(context);
+    final s = S.of(context);
+    final c = t.colorScheme;
+    final configured =
+        slot.type != PassSlotType.none && slot.type != PassSlotType.unknown;
     return Material(
-      color: dark ? const Color(0xff202b34) : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: border),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            border: Border.all(color: border),
-            borderRadius: BorderRadius.circular(8),
-          ),
+      color: c.surface,
+      borderRadius: ConsoleStyle.card,
+      child: InkWell(
+        borderRadius: ConsoleStyle.card,
+        onTap: () => SlotConfigDialog.show(
+          index: slotIndex,
+          slot: slot,
+          hmacSha1Supported: controller.hmacSha1Supported,
+          onSetSlot: controller.setSlot,
+        ),
+        child: Padding(
+          padding: ConsoleStyle.inset,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                color: accent.withValues(alpha: .10),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 14,
-                ),
-                child: Row(
-                  children: [
-                    const Icon(LucideIcons.keyboard, color: accent, size: 22),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: CustomizedText.titleMedium(
-                        title,
-                        fontSize: 18,
-                        fontWeight: 600,
-                        color: accent,
-                      ),
+              Row(
+                children: [
+                  Icon(
+                    slotIndex == PassController.short
+                        ? LucideIcons.hand
+                        : LucideIcons.clock,
+                    color: c.touch,
+                    size: 21,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(title, style: t.textTheme.titleMedium)),
+                  Tooltip(
+                    message: s.slotTitle(title),
+                    child: Icon(
+                      slot.type == PassSlotType.none
+                          ? LucideIcons.plus
+                          : LucideIcons.pencil,
+                      size: 18,
+                      color: c.link,
                     ),
-                  ],
-                ),
-              ),
-              InkWell(
-                onTap: () => SlotConfigDialog.show(
-                  index: slotIndex,
-                  slot: slot,
-                  hmacSha1Supported: controller.hmacSha1Supported,
-                  onSetSlot: controller.setSlot,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 22,
                   ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        LucideIcons.shieldCheck,
-                        size: 28,
-                        color: colors.onSurface,
-                      ),
-                      const SizedBox(width: 24),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            CustomizedText.bodyLarge(
-                              S.of(context).passStatus,
-                              fontSize: 17,
-                              color: colors.onSurface,
-                            ),
-                            const SizedBox(height: 5),
-                            CustomizedText.bodyMedium(
-                              _slotStatus(context),
-                              color: colors.onSurfaceVariant,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Icon(
-                        Icons.chevron_right,
-                        size: 28,
-                        color: colors.onSurface,
-                      ),
-                    ],
-                  ),
-                ),
+                ],
               ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 10,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(s.passStatus, style: t.textTheme.bodySmall),
+                  if (configured)
+                    Text(
+                      s.passConfigured,
+                      style: t.textTheme.bodyMedium!.copyWith(color: c.link),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                configured
+                    ? _slotStatus(context)
+                    : slot.type == PassSlotType.unknown
+                    ? s.passSlotUnknown
+                    : s.passUnconfigured,
+                style: configured
+                    ? t.textTheme.titleLarge
+                    : t.textTheme.bodyLarge,
+              ),
+              if (configured && slot.withEnter) ...[
+                const SizedBox(height: 6),
+                Text(s.passSlotWithEnter, style: t.textTheme.bodySmall),
+              ],
             ],
           ),
         ),

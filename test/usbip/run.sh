@@ -12,7 +12,6 @@ fi
 
 flutter test \
   --no-pub \
-  --dart-define=CANOKEY_USBIP=true \
   --no-test-assets \
   --coverage \
   --coverage-path "$CANOKEY_TEST_OUTPUT/console-coverage.lcov" \

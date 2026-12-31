@@ -1,9 +1,11 @@
 import 'dart:typed_data';
-import 'package:canokey_console/helper/utils/smartcard.dart';
-import 'package:canokey_console/helper/utils/card_session.dart';
+
 import 'package:canokey_console/controller/applets/piv/piv_controller.dart';
+import 'package:canokey_console/helper/utils/card_session.dart';
+import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/models/piv.dart';
 import 'package:canokey_console/models/piv_macos_setup.dart';
+import 'package:canokey_console/models/piv_slot_review.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 PivMacOsSetupSlot entry(
@@ -63,6 +65,7 @@ class SetupController extends PivController {
     List<String> extendedKeyUsage = const [],
     bool includeBasicConstraints = false,
     bool reuseExistingKey = false,
+    PivSlotReview? review,
     PivMacOsSetupSlot? expectedState,
     String? expectedSerial,
   }) async {

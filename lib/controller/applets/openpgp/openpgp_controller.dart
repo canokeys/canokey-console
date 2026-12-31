@@ -1,11 +1,9 @@
 import 'package:canokey_console/controller/base/polling_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
 import 'package:canokey_console/helper/utils/applet_switches.dart';
 import 'package:canokey_console/helper/utils/logging.dart';
 import 'package:canokey_console/helper/utils/openpgp_card.dart';
 import 'package:canokey_console/helper/utils/prompts.dart';
-import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/models/canokey.dart';
 import 'package:canokey_console/models/openpgp.dart';
 import 'package:flutter/material.dart';
@@ -33,7 +31,7 @@ class OpenPgpController extends PollingController {
   @override
   Future<void> doRefreshData() async {
     log.t('Call OpenPgpController.doRefreshData');
-    await SmartCard.process((String sn) async {
+    await readCard((String sn) async {
       final switchStatus = await AppletSwitches.readStatus();
       supportsTouch = switchStatus.device?.touch ?? true;
       supportsPinRetryConfig = switchStatus.functionSet.contains(
@@ -138,7 +136,7 @@ class OpenPgpController extends PollingController {
     Future<bool> Function() operation, {
     String Function()? successMessage,
   }) async {
-    await SmartCard.process((String sn) async {
+    await processForCard((String sn) async {
       await _client.prepare();
       final ok = await operation();
       if (!ok) {
@@ -148,8 +146,7 @@ class OpenPgpController extends PollingController {
       Navigator.pop(Get.context!);
       Prompts.showPrompt(
         successMessage?.call() ?? S.of(Get.context!).successfullyChanged,
-        ContentThemeColor.success,
-        forceSnackBar: true,
+        PromptType.success,
       );
       await refreshAfterWrite(() async {
         cardInfo = await _client.readCardInfo();

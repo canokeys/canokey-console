@@ -1,8 +1,6 @@
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/theme/app_theme.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:canokey_console/helper/widgets/field_validator.dart';
 import 'package:canokey_console/helper/widgets/form_validator.dart';
 import 'package:canokey_console/helper/widgets/keyboard_safe_dialog.dart';
@@ -102,14 +100,15 @@ class _ChangePinDialogState extends State<ChangePinDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AppDialogHeader(title: widget.title),
-              Divider(height: 0, thickness: 1),
               Padding(
-                padding: Spacing.all(24),
-                child: CustomizedText.bodyMedium(widget.prompt),
+                padding: const EdgeInsets.fromLTRB(24, 10, 24, 10),
+                child: Text(
+                  widget.prompt,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
               ),
-              Divider(height: 0, thickness: 1),
               Padding(
-                padding: Spacing.all(24),
+                padding: const EdgeInsets.fromLTRB(24, 10, 24, 10),
                 child: Form(
                   key: _validator.formKey,
                   child: Obx(
@@ -123,13 +122,8 @@ class _ChangePinDialogState extends State<ChangePinDialog> {
                           validator: _validator.getValidator('old'),
                           decoration: InputDecoration(
                             labelText: widget.oldValueLabel,
-                            border: _outlineInputBorder,
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                showOldPin.value
-                                    ? Icons.visibility
-                                    : Icons.visibility_off,
-                              ),
+                            suffixIcon: SecretVisibilityButton(
+                              visible: showOldPin.value,
                               onPressed: () => showOldPin.toggle(),
                             ),
                           ),
@@ -144,13 +138,8 @@ class _ChangePinDialogState extends State<ChangePinDialog> {
                           validator: _validator.getValidator('new'),
                           decoration: InputDecoration(
                             labelText: widget.newValueLabel,
-                            border: _outlineInputBorder,
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                showNewPin.value
-                                    ? Icons.visibility
-                                    : Icons.visibility_off,
-                              ),
+                            suffixIcon: SecretVisibilityButton(
+                              visible: showNewPin.value,
                               onPressed: () => showNewPin.toggle(),
                             ),
                           ),
@@ -160,7 +149,6 @@ class _ChangePinDialogState extends State<ChangePinDialog> {
                   ),
                 ),
               ),
-              Divider(height: 0, thickness: 1),
               AppDialogActions(
                 children: [
                   AppDialogAction(
@@ -183,13 +171,4 @@ class _ChangePinDialogState extends State<ChangePinDialog> {
       ),
     );
   }
-
-  final _outlineInputBorder = OutlineInputBorder(
-    borderRadius: BorderRadius.all(Radius.circular(4)),
-    borderSide: BorderSide(
-      width: 1,
-      strokeAlign: 0,
-      color: AppTheme.theme.colorScheme.onSurface.withAlpha(80),
-    ),
-  );
 }

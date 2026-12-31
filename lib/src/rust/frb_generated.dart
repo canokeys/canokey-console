@@ -7,11 +7,14 @@ import 'api/crypto.dart';
 import 'api/decode.dart';
 import 'api/piv_crypto.dart';
 import 'api/protocol.dart';
+
 import 'dart:async';
 import 'dart:convert';
+
 import 'frb_generated.dart';
 import 'frb_generated.io.dart'
     if (dart.library.js_interop) 'frb_generated.web.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 /// Main entrypoint of the Rust API
@@ -8265,7 +8268,8 @@ class ProtocolProfileImpl extends RustOpaque implements ProtocolProfile {
 
   /// Import a post-quantum seed (INS FE): kind 0 = ML-DSA-65 (32-byte seed),
   /// 1 = ML-KEM-768 (64 bytes), 2 = ML-DSA-44 (32 bytes),
-  /// 3 = ML-KEM-512 (64 bytes). The caller supplies management access.
+  /// 3 = ML-KEM-512 (64 bytes), 4 = ML-DSA-87 (32 bytes), 5 = ML-KEM-1024
+  /// (64 bytes). The caller supplies management access.
   ProtocolOperation pivImportPqSeed({
     required int slot,
     required int kind,
@@ -8386,7 +8390,8 @@ class ProtocolProfileImpl extends RustOpaque implements ProtocolProfile {
 
   /// Firmware streaming signature modes: 0 = ML-DSA-65 with the empty context,
   /// 1 = randomized Ed25519 (wire mode FF), 2 = SM2 full message with an
-  /// optional user ID, 3 = ML-DSA-44 with the empty context.
+  /// optional user ID, 3 = ML-DSA-44, 4 = ML-DSA-87, 5 = randomized Ed448.
+  /// ML-DSA and Ed448 use the empty context.
   /// Classic digest/padded signing stays with `piv_sign`.
   ProtocolOperation pivSignStreaming({
     required int slot,

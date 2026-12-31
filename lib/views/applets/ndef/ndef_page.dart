@@ -1,13 +1,11 @@
-import 'package:ndef/ndef.dart';
 import 'package:canokey_console/controller/applets/ndef/ndef_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/utils/ui_mixins.dart';
-import 'package:canokey_console/helper/widgets/applet_disabled_screen.dart';
+import 'package:canokey_console/helper/theme/console_style.dart';
+import 'package:canokey_console/helper/utils/app_platform.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
-import 'package:canokey_console/helper/widgets/lucide_icons.dart';
+import 'package:canokey_console/helper/widgets/applet_disabled_screen.dart';
+import 'package:canokey_console/helper/widgets/applet_section_card.dart';
 import 'package:canokey_console/helper/widgets/poll_canokey_screen.dart';
-import 'package:canokey_console/helper/widgets/responsive.dart';
 import 'package:canokey_console/helper/widgets/spacing.dart';
 import 'package:canokey_console/models/ndef.dart';
 import 'package:canokey_console/views/applets/ndef/dialogs/ndef_record_dialog.dart';
@@ -16,7 +14,8 @@ import 'package:canokey_console/views/layout/layout.dart';
 import 'package:canokey_console/views/layout/top_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:canokey_console/helper/utils/app_platform.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:ndef/ndef.dart';
 
 class NdefPage extends StatefulWidget {
   const NdefPage({super.key});
@@ -25,8 +24,35 @@ class NdefPage extends StatefulWidget {
   State<NdefPage> createState() => _NdefPageState();
 }
 
-class _NdefPageState extends State<NdefPage> with UIMixin {
+class _NdefPageState extends State<NdefPage> {
   final NdefController _controller = Get.put(NdefController());
+
+  // The controller also sets writing during refresh and read-only changes.
+  bool _saving = false;
+  Future<void> _save() async {
+    _saving = true;
+    try {
+      await _controller.save();
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<bool> _beforeLeave() async {
+    if (_controller.writing) return false;
+    if (!_controller.dirty) return true;
+    final s = S.of(context);
+    return await AppDialog.show<bool>(
+          AppConfirmationDialog(
+            title: s.ndefUnsavedChanges,
+            message: s.leaveDraft,
+            cancelLabel: s.keepEditing,
+            confirmLabel: s.discardChanges,
+            destructive: true,
+          ),
+        ) ==
+        true;
+  }
 
   Future<void> _refresh() async {
     if (_controller.writing) return;
@@ -40,6 +66,7 @@ class _NdefPageState extends State<NdefPage> with UIMixin {
         title: s.ndefUnsavedChanges,
         message: s.ndefDiscardDraftDescription,
         confirmLabel: s.refresh,
+        cancelLabel: s.keepEditing,
         destructive: true,
       ),
     );
@@ -64,304 +91,235 @@ class _NdefPageState extends State<NdefPage> with UIMixin {
 
   @override
   Widget build(BuildContext context) {
-    final mobile = ScreenMedia.getTypeFromWidth(
-      MediaQuery.sizeOf(context).width,
-    ).isMobile;
-    return Layout(
-      title: 'NFC Tag',
-      onRefresh: _refresh,
-      topActions: GetBuilder<NdefController>(
-        builder: (_) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (_controller.cardSerial case final serial?
-                when _controller.polled && _controller.disabledMessage == null)
-              IconButton(
-                tooltip: S.of(context).settingsNDEFReadonly,
-                onPressed: _controller.writing
-                    ? null
-                    : () => _showReadOnlySetting(serial),
-                color: topBarTheme.onBackground,
-                icon: Icon(LucideIcons.settings),
-              ),
-            if (isWeb() || isIOSApp() || _controller.dirty)
-              TopBarRefreshButton(onPressed: _refresh),
-          ],
-        ),
-      ),
-      child: GetBuilder<NdefController>(
-        init: _controller,
-        builder: (_) {
-          if (_controller.disabledMessage != null) {
-            return AppletDisabledScreen(message: _controller.disabledMessage!);
+    final mobile = ConsoleWidth.of(context) == ConsoleWidth.phone;
+    return GetBuilder<NdefController>(
+      builder: (_) => PopScope(
+        canPop: !_controller.dirty && !_controller.writing,
+        onPopInvokedWithResult: (didPop, result) async {
+          if (didPop || !await _beforeLeave() || !context.mounted) return;
+          final navigator = Navigator.of(context);
+          if (navigator.canPop()) {
+            navigator.pop(result);
+          } else {
+            // Applet navigation replaces the root. Never pop the last route.
+            Get.offNamed('/');
           }
-          if (!_controller.polled) return const PollCanoKeyScreen();
-
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              final compact =
-                  constraints.maxWidth < 640 ||
-                  MediaQuery.textScalerOf(context).scale(14) > 20;
-              return IgnorePointer(
-                ignoring: _controller.writing,
-                child: Opacity(
-                  opacity: _controller.writing ? .7 : 1,
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      compact ? 16 : flexSpacing,
-                      compact ? 16 : 0,
-                      compact ? 16 : flexSpacing,
-                      24,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _buildOverview(mobile),
-                        const SizedBox(height: 28),
-                        _surface(
-                          padding: EdgeInsets.all(compact ? 16 : 20),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _buildRecordHeader(compact),
-                              const SizedBox(height: 16),
-                              if (_controller.decodeError != null)
-                                _buildNotice(
-                                  LucideIcons.shieldAlert,
-                                  _controller.decodeError!,
-                                  contentTheme.danger,
-                                )
-                              else if (_controller.records.isEmpty)
-                                _buildEmptyState()
-                              else
-                                for (
-                                  var index = 0;
-                                  index < _controller.records.length;
-                                  index++
-                                ) ...[
-                                  if (index > 0) const SizedBox(height: 12),
-                                  _buildRecord(index),
-                                ],
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 28),
-                        _buildFooter(compact),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
-          );
         },
+        child: _buildLayout(context, mobile),
       ),
     );
   }
 
-  static const _accent = Color(0xff009b83);
+  Widget _buildLayout(BuildContext context, bool mobile) {
+    return Layout(
+      pageWidth: _controller.polled && _controller.disabledMessage == null
+          ? PageWidth.standard
+          : PageWidth.status,
+      beforeLeave: _beforeLeave,
+      footer: Builder(
+        builder: (context) {
+          if (!_controller.dirty) return const SizedBox.shrink();
+          return Material(
+            elevation: 0,
+            color: Theme.of(context).colorScheme.canvas,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 0,
+                  vertical: 12,
+                ),
+                child: _buildFooter(
+                  mobile || MediaQuery.textScalerOf(context).scale(14) > 20,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+      title: mobile ? 'NFC Tag' : S.of(context).ndefTagContent,
+      onRefresh: _refresh,
+      topActions: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_controller.cardSerial case final serial?
+              when _controller.polled && _controller.disabledMessage == null)
+            IconButton(
+              tooltip: S.of(context).settingsNDEFReadonly,
+              onPressed: _controller.writing
+                  ? null
+                  : () => _showReadOnlySetting(serial),
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              icon: Icon(LucideIcons.settings),
+            ),
+          if (_controller.disabledMessage == null &&
+              ((_controller.polled && (isWeb() || isIOSApp())) ||
+                  _controller.dirty))
+            TopBarRefreshButton(onPressed: _refresh),
+        ],
+      ),
+      child: _buildBody(),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_controller.disabledMessage != null) {
+      return AppletDisabledScreen(
+        message: _controller.disabledMessage!,
+        onRead: _refresh,
+      );
+    }
+    if (!_controller.polled) {
+      return PollCanoKeyScreen(
+        previouslyRead: _controller.cardSerial != null,
+        onRead: _refresh,
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact =
+            constraints.maxWidth < 640 ||
+            MediaQuery.textScalerOf(context).scale(14) > 20;
+        return IgnorePointer(
+          ignoring: _controller.writing,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildOverview(),
+              const SizedBox(height: 20),
+              _buildRecordHeader(),
+              const SizedBox(height: 8),
+              if (_controller.decodeError != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: _buildNotice(
+                    LucideIcons.shieldAlert,
+                    _controller.decodeError!,
+                    Theme.of(context).colorScheme.error,
+                  ),
+                )
+              else if (_controller.records.isEmpty)
+                _buildEmptyState()
+              else
+                for (
+                  var index = 0;
+                  index < _controller.records.length;
+                  index++
+                ) ...[
+                  if (index > 0)
+                    const Divider(height: 7, indent: 46, endIndent: 12),
+                  _buildRecord(index, compact),
+                ],
+              if (!_controller.dirty) ...[
+                const SizedBox(height: 16),
+                _buildFooter(compact),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Color get _ink => Theme.of(context).colorScheme.onSurface;
   Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
-  Color get _border => Theme.of(context).brightness == Brightness.dark
-      ? const Color(0xff35414c)
-      : const Color(0xffe5edf2);
-
-  Widget _surface({
-    required Widget child,
-    EdgeInsetsGeometry padding = const EdgeInsets.all(24),
-  }) => Material(
-    color: Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xff202b34)
-        : Colors.white,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(9),
-      side: BorderSide(color: _border),
-    ),
-    child: Padding(padding: padding, child: child),
-  );
-
-  ButtonStyle get _buttonStyle => FilledButton.styleFrom(
-    backgroundColor: _accent,
-    foregroundColor: Colors.white,
-    minimumSize: const Size(0, 46),
-    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-    shape: const StadiumBorder(),
-  );
-
-  Widget _buildOverview(bool mobile) {
+  Widget _buildOverview() {
+    final t = Theme.of(context);
+    final c = t.colorScheme;
+    final s = S.of(context);
     final used = _controller.messageLength;
     final total = _controller.maxMessageLength;
-    final progress = total <= 0 ? 0.0 : (used / total).clamp(0.0, 1.0);
-    return _surface(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact =
-              constraints.maxWidth < 540 ||
-              MediaQuery.textScalerOf(context).scale(14) > 20;
-          final status = _StatusLabel(
-            text: _controller.readOnly
-                ? S.of(context).ndefReadOnlyStatus
-                : S.of(context).ndefWritable,
-            color: _controller.readOnly ? contentTheme.warning : _accent,
-          );
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (!mobile)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: compact ? 56 : 72,
-                      height: compact ? 56 : 72,
-                      decoration: BoxDecoration(
-                        color: _accent.withValues(alpha: .14),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(
-                        LucideIcons.nfc,
-                        color: _accent,
-                        size: compact ? 30 : 38,
-                      ),
-                    ),
-                    SizedBox(width: compact ? 16 : 26),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          CustomizedText.headlineSmall(
-                            S.of(context).ndefTagContent,
-                            fontSize: 24,
-                            fontWeight: 600,
-                            color: _ink,
-                          ),
-                          const SizedBox(height: 8),
-                          CustomizedText.bodyMedium(
-                            S.of(context).ndefTagContentDescription,
-                            color: _muted,
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (!compact) ...[const SizedBox(width: 20), status],
-                  ],
+    final readOnly = _controller.readOnly;
+    final tone = readOnly ? c.attention : c.link;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 16,
+          runSpacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  readOnly ? LucideIcons.fileLock : LucideIcons.pencil,
+                  color: tone,
+                  size: 18,
                 ),
-              if (compact || mobile) ...[
-                if (!mobile) const SizedBox(height: 16),
-                Align(alignment: Alignment.centerLeft, child: status),
-              ],
-              if (_controller.readOnly) ...[
-                const SizedBox(height: 20),
-                _buildNotice(
-                  LucideIcons.fileLock,
-                  S.of(context).ndefReadOnlyDescription,
-                  contentTheme.warning,
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    readOnly ? s.ndefReadOnlyStatus : s.ndefWritable,
+                    style: t.textTheme.titleSmall!.copyWith(color: tone),
+                  ),
                 ),
               ],
-              const SizedBox(height: 32),
-              if (compact) ...[
-                CustomizedText.bodyLarge(
-                  S.of(context).ndefCapacity,
-                  color: _ink,
+            ),
+            Wrap(
+              spacing: 12,
+              children: [
+                Text(s.ndefCapacity, style: t.textTheme.bodyMedium),
+                Text(
+                  s.ndefBytesUsed(used, total),
+                  style: t.textTheme.bodyMedium!.copyWith(
+                    color: _controller.exceedsCapacity ? c.error : _muted,
+                  ),
                 ),
-                const SizedBox(height: 6),
-                CustomizedText.bodyMedium(
-                  S.of(context).ndefBytesUsed(used, total),
-                  color: _controller.exceedsCapacity
-                      ? contentTheme.danger
-                      : _muted,
-                ),
-              ] else
-                Row(
-                  children: [
-                    Expanded(
-                      child: CustomizedText.bodyLarge(
-                        S.of(context).ndefCapacity,
-                        color: _ink,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Flexible(
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: CustomizedText.bodyMedium(
-                          S.of(context).ndefBytesUsed(used, total),
-                          textAlign: TextAlign.right,
-                          color: _controller.exceedsCapacity
-                              ? contentTheme.danger
-                              : _muted,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 9,
-                  color: _controller.exceedsCapacity
-                      ? contentTheme.danger
-                      : _accent,
-                  backgroundColor: _accent.withValues(alpha: .13),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        LinearProgressIndicator(
+          value: total <= 0 ? 0 : (used / total).clamp(0.0, 1.0),
+          minHeight: 5,
+          borderRadius: ConsoleStyle.control,
+          color: _controller.exceedsCapacity ? c.error : c.tag,
+          backgroundColor: c.edge,
+        ),
+        if (readOnly) ...[
+          const SizedBox(height: 12),
+          _buildNotice(LucideIcons.fileLock, s.ndefReadOnlyDescription, tone),
+        ],
+      ],
     );
   }
 
-  Widget _buildRecordHeader(bool mobile) {
-    final heading = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: _accent.withValues(alpha: .12),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(LucideIcons.fileText, color: _ink, size: 24),
-        ),
-        const SizedBox(width: 12),
-        Flexible(
-          child: CustomizedText.titleLarge(
-            S.of(context).ndefRecords,
-            fontSize: 22,
-            fontWeight: 600,
-            color: _ink,
-          ),
-        ),
-      ],
+  Widget _buildRecordHeader() {
+    final heading = Text(
+      S.of(context).ndefRecords,
+      style: Theme.of(context).textTheme.titleMedium,
     );
     final addButton = FilledButton.icon(
-      style: _buttonStyle,
+      style: _controller.dirty
+          ? FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+              foregroundColor: Theme.of(context)
+                  .colorScheme
+                  .onSecondaryContainer,
+              minimumSize: const Size(48, 40),
+            )
+          : null,
       onPressed: _controller.canEdit ? () => _openEditor() : null,
-      icon: const Icon(LucideIcons.plus, size: 22),
+      icon: const Icon(LucideIcons.plus, size: 18),
       label: Text(S.of(context).ndefAddRecord),
     );
-    return mobile
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [heading, const SizedBox(height: 16), addButton],
-          )
-        : Row(
-            children: [
-              Expanded(child: heading),
-              const SizedBox(width: 16),
-              addButton,
-            ],
-          );
+    return Wrap(
+      spacing: 18,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [heading, addButton],
+    );
   }
 
   String _recordTypeLabel(NDEFRecord record) {
     final s = S.of(context);
     if (record.editableType == NdefEditableRecordType.phone) return s.ndefPhone;
-    if (record.editableType == NdefEditableRecordType.contact) return s.ndefContact;
+    if (record.editableType == NdefEditableRecordType.contact) {
+      return s.ndefContact;
+    }
     return switch (record) {
       UriRecord() => s.ndefUri,
       TextRecord() => s.ndefText,
@@ -383,12 +341,9 @@ class _NdefPageState extends State<NdefPage> with UIMixin {
     };
   }
 
-  Widget _buildRecord(int index) {
+  Widget _buildRecord(int index, bool compact) {
     final record = _controller.records[index];
     final editable = record.editableType != null && _controller.canEdit;
-    final compact =
-        MediaQuery.sizeOf(context).width < 900 ||
-        MediaQuery.textScalerOf(context).scale(14) > 20;
     final summary = record.summary;
     final icon = switch (record.editableType) {
       NdefEditableRecordType.uri => LucideIcons.link,
@@ -401,73 +356,38 @@ class _NdefPageState extends State<NdefPage> with UIMixin {
       null => LucideIcons.fileText,
     };
 
-    return _surface(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+    return Padding(
+      padding: ConsoleStyle.rowInset,
       child: Row(
         children: [
-          Container(
-            width: 38,
-            height: 38,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: _accent.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Icon(icon, color: _accent, size: 21),
-          ),
+          Icon(icon, color: Theme.of(context).colorScheme.tag, size: 20),
           Spacing.width(14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CustomizedText.bodyLarge(
-                  _recordTypeLabel(record),
-                  fontWeight: 600,
-                  color: _ink,
+                Text(
+                  summary.isEmpty ? _recordTypeLabel(record) : summary,
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
                 if (summary.isNotEmpty) ...[
-                  Spacing.height(3),
-                  CustomizedText.bodySmall(
-                    summary,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    color: _muted,
+                  const SizedBox(height: 4),
+                  Text(
+                    _recordTypeLabel(record),
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
               ],
             ),
           ),
           if (_controller.canEdit) ...[
-            if (compact)
-              _recordMenu(index, editable)
-            else ...[
+            if (!compact && editable)
               _recordAction(
-                S.of(context).ndefMoveUp,
-                LucideIcons.arrowUp,
-                index == 0
-                    ? null
-                    : () => _controller.moveRecord(index, index - 1),
+                S.of(context).ndefEditRecord,
+                LucideIcons.pencil,
+                () => _openEditor(index: index),
               ),
-              _recordAction(
-                S.of(context).ndefMoveDown,
-                LucideIcons.arrowDown,
-                index == _controller.records.length - 1
-                    ? null
-                    : () => _controller.moveRecord(index, index + 1),
-              ),
-              if (editable)
-                _recordAction(
-                  S.of(context).ndefEditRecord,
-                  LucideIcons.pencil,
-                  () => _openEditor(index: index),
-                ),
-              _recordAction(
-                S.of(context).delete,
-                LucideIcons.trash2,
-                () => _controller.removeRecord(index),
-                color: contentTheme.danger,
-              ),
-            ],
+            _recordMenu(index, compact && editable),
           ],
         ],
       ),
@@ -513,7 +433,7 @@ class _NdefPageState extends State<NdefPage> with UIMixin {
           _RecordAction.delete,
           LucideIcons.trash2,
           S.of(context).delete,
-          color: contentTheme.danger,
+          color: Theme.of(context).colorScheme.error,
         ),
       ],
     );
@@ -533,7 +453,13 @@ class _NdefPageState extends State<NdefPage> with UIMixin {
         children: [
           Icon(icon, size: 18, color: enabled ? color : null),
           Spacing.width(12),
-          CustomizedText.bodyMedium(text, color: enabled ? color : null),
+          Flexible(
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.bodyMedium!
+                  .copyWith(color: enabled ? color : null),
+            ),
+          ),
         ],
       ),
     );
@@ -549,76 +475,31 @@ class _NdefPageState extends State<NdefPage> with UIMixin {
       message: tooltip,
       child: IconButton(
         onPressed: onPressed,
-        visualDensity: VisualDensity.compact,
         icon: Icon(icon, size: 18, color: onPressed == null ? null : color),
       ),
     );
   }
 
-  Widget _buildEmptyState() => Container(
-    constraints: const BoxConstraints(minHeight: 260),
-    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
-    decoration: BoxDecoration(
-      border: Border.all(color: _border),
-      borderRadius: BorderRadius.circular(7),
-    ),
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        SizedBox(
-          width: 90,
-          height: 88,
-          child: Stack(
-            children: [
-              Positioned(
-                left: 10,
-                bottom: 0,
-                child: Icon(
-                  LucideIcons.fileText,
-                  size: 62,
-                  color: _muted.withValues(alpha: .55),
-                ),
-              ),
-              Positioned(
-                right: 3,
-                top: 2,
-                child: Icon(
-                  LucideIcons.plus,
-                  size: 26,
-                  color: _accent.withValues(alpha: .4),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 24),
-        CustomizedText.titleLarge(
-          S.of(context).ndefNoRecords,
-          fontSize: 22,
-          fontWeight: 600,
-          color: _ink,
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 10),
-        CustomizedText.bodyMedium(
-          S.of(context).ndefNoRecordsDescription,
-          color: _muted,
-          textAlign: TextAlign.center,
-        ),
-      ],
-    ),
+  Widget _buildEmptyState() => AppStatus(
+    icon: LucideIcons.tag,
+    color: Theme.of(context).colorScheme.tag,
+    title: S.of(context).ndefNoRecords,
+    description: S.of(context).ndefNoRecordsDescription,
   );
 
   Widget _buildFooter(bool mobile) {
-    final status = _controller.exceedsCapacity
+    final status = _saving && _controller.writing
+        ? S.of(context).ndefWriting
+        : _controller.exceedsCapacity
         ? S.of(context).ndefCapacityExceeded
         : _controller.dirty
         ? S.of(context).ndefUnsavedChanges
+        : _controller.decodeError == null && _controller.cardSerial != null
+        ? S.of(context).ndefSynced
         : '';
     final button = FilledButton.icon(
-      style: _buttonStyle,
-      onPressed: _controller.canSave ? _controller.save : null,
-      icon: _controller.writing
+      onPressed: _controller.canSave ? _save : null,
+      icon: _saving && _controller.writing
           ? const SizedBox(
               width: 18,
               height: 18,
@@ -630,12 +511,17 @@ class _NdefPageState extends State<NdefPage> with UIMixin {
 
     if (mobile) {
       return Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (status.isNotEmpty) ...[
-            CustomizedText.bodySmall(
+            Text(
               status,
-              color: _controller.exceedsCapacity ? contentTheme.danger : _muted,
+              style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                color: _controller.exceedsCapacity
+                    ? Theme.of(context).colorScheme.error
+                    : _muted,
+              ),
             ),
             Spacing.height(10),
           ],
@@ -645,34 +531,40 @@ class _NdefPageState extends State<NdefPage> with UIMixin {
     }
     return Row(
       children: [
-        Expanded(
-          child: CustomizedText.bodySmall(
+        Flexible(
+          child: Text(
             status,
-            color: _controller.exceedsCapacity ? contentTheme.danger : _muted,
+            style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+              color: _controller.exceedsCapacity
+                  ? Theme.of(context).colorScheme.error
+                  : _muted,
+            ),
           ),
         ),
+        const SizedBox(width: 16),
         button,
       ],
     );
   }
 
-  Widget _buildNotice(
-    IconData icon,
-    String text,
-    Color color, {
-    bool square = false,
-  }) {
+  Widget _buildNotice(IconData icon, String text, Color color) {
     return Container(
       padding: Spacing.xy(16, 12),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: square ? null : BorderRadius.circular(6),
+        borderRadius: ConsoleStyle.control,
       ),
       child: Row(
         children: [
           Icon(icon, size: 18, color: color),
           Spacing.width(12),
-          Expanded(child: CustomizedText.bodyMedium(text, color: _ink)),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.bodyMedium!
+                  .copyWith(color: _ink),
+            ),
+          ),
         ],
       ),
     );
@@ -689,25 +581,6 @@ class _NdefPageState extends State<NdefPage> with UIMixin {
     } else {
       _controller.updateRecord(index, record);
     }
-  }
-}
-
-class _StatusLabel extends StatelessWidget {
-  final String text;
-  final Color color;
-
-  const _StatusLabel({required this.text, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(7),
-      ),
-      child: CustomizedText.bodyMedium(text, color: color, fontWeight: 600),
-    );
   }
 }
 

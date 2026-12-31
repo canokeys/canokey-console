@@ -5,9 +5,10 @@
 
 import '../frb_generated.dart';
 import 'crypto.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `algorithm_from_spki`, `der_error`, `ec_private_key_data`, `ed25519_private_key_data`, `escape_dn_value`, `is_rsa`, `material`, `normalize_signature`, `parse_ec_private_key_der`, `parse_ec_private_key_pem`, `parse_piv_pem_file`, `parse_private_key_der`, `parse_private_key_pem`, `pem_blocks`, `public_key_data`, `rsa_pkcs1_v15_input`, `rsa_private_key_data`, `signature_algorithm`, `subject_alt_name_extension`, `subject_name`, `tlv_value`, `validate_raw_public_key`
+// These functions are ignored because they are not marked as `pub`: `algorithm_from_spki`, `der_error`, `ec_private_key_data`, `ed25519_private_key_data`, `escape_dn_value`, `is_rsa`, `material`, `normalize_signature`, `parse_448_private_key`, `parse_ec_private_key_der`, `parse_ec_private_key_pem`, `parse_piv_pem_file`, `parse_private_key_der`, `parse_private_key_pem`, `pem_blocks`, `public_key_data`, `rsa_pkcs1_v15_input`, `rsa_private_key_data`, `signature_algorithm`, `subject_alt_name_extension`, `subject_name`, `tlv_value`, `validate_raw_public_key`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `EcSignature`, `SignedDerObject`, `TbsCertificate`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `decode_value`, `decode_value`, `decode_value`, `encode_value`, `encode_value`, `encode_value`, `value_len`, `value_len`, `value_len`
 

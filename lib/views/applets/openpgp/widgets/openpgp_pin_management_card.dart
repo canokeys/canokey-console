@@ -1,8 +1,7 @@
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/widgets/lucide_icons.dart';
-import 'package:canokey_console/models/openpgp.dart';
+import 'package:canokey_console/helper/theme/console_style.dart';
 import 'package:canokey_console/helper/widgets/applet_section_card.dart';
-import 'package:canokey_console/views/applets/settings/widgets/info_item.dart';
+import 'package:canokey_console/models/openpgp.dart';
 import 'package:flutter/material.dart';
 
 class OpenPgpPinManagementCard extends StatelessWidget {
@@ -29,42 +28,126 @@ class OpenPgpPinManagementCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = S.of(context);
+    final adminEnabled = pinState.adminRetries != 0;
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final t = Theme.of(context);
+    Widget entry(String title, String detail, Widget action) {
+      final info = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 3,
+        children: [
+          Text(title, style: t.textTheme.bodyLarge),
+          Text(
+            detail,
+            style: t.textTheme.bodyMedium!.copyWith(
+              fontSize: 14,
+              color: t.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      );
+      return Padding(
+        padding: ConsoleStyle.rowInset,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            if (box.maxWidth < 400 * scale) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [info, action],
+              );
+            }
+            return Row(
+              spacing: 12,
+              children: [
+                SizedBox(
+                  width: (box.maxWidth * .53).clamp(172.0, 280.0),
+                  child: info,
+                ),
+                Flexible(
+                  child: SizedBox(width: 204 * scale, child: action),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+    }
+
     return AppletSectionCard(
-      clipBehavior: Clip.none,
-      titleColor: Theme.of(context).colorScheme.onSurface,
-      icon: LucideIcons.lock,
-      title: S.of(context).pivPinManagement,
+      title: s.pivPinManagement,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          InfoItem(
-            iconData: LucideIcons.user,
-            title: S.of(context).openpgpUserPin,
-            value: _retryValue(context, pinState.userRetries),
+          if (_locked) ...[
+            Text(
+              s.pgpUserLocked,
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(color: Theme.of(context).colorScheme.error),
+            ),
+            if (!_recoverable) Text(s.pgpNoRecovery),
+            const SizedBox(height: 8),
+          ],
+          entry(
+            s.openpgpUserPin,
+            _retryValue(context, pinState.userRetries),
+            _locked
+                ? _button(
+                    context,
+                    s.openpgpUnblockUserPin,
+                    onUnblockPin,
+                    enabled: _recoverable,
+                    primary: _recoverable,
+                  )
+                : _button(context, s.changePin, onChangeUserPin),
           ),
-          Divider(height: 1, color: AppletStyle.border(context)),
-          InfoItem(
-            iconData: LucideIcons.shieldCheck,
-            title: S.of(context).openpgpAdminPin,
-            value: _retryValue(context, pinState.adminRetries),
+          const Divider(height: 5, indent: 12, endIndent: 12),
+          entry(
+            s.openpgpAdminPin,
+            _retryValue(context, pinState.adminRetries),
+            _button(
+              context,
+              s.openpgpChangeAdminPin,
+              onChangeAdminPin,
+              enabled: adminEnabled,
+            ),
           ),
-          Divider(height: 1, color: AppletStyle.border(context)),
-          InfoItem(
-            iconData: LucideIcons.keyRound,
-            title: S.of(context).openpgpResetCode,
-            value: _retryValue(context, pinState.resetRetries),
+          const Divider(height: 5, indent: 12, endIndent: 12),
+          entry(
+            s.openpgpResetCode,
+            _retryValue(context, pinState.resetRetries),
+            _button(
+              context,
+              s.openpgpSetResetCode,
+              onSetResetCode,
+              enabled: adminEnabled,
+            ),
           ),
-          Divider(height: 1, color: AppletStyle.border(context)),
-          InfoItem(
-            iconData: LucideIcons.fileLock,
-            title: S.of(context).openpgpSignaturePin,
-            value: pinState.signaturePinForced
-                ? S.of(context).openpgpVerifyEverySignature
-                : S.of(context).openpgpVerifyOnceAfterInsertion,
+          const Divider(height: 5, indent: 12, endIndent: 12),
+          entry(
+            s.openpgpSignaturePin,
+            pinState.signaturePinForced
+                ? s.openpgpVerifyEverySignature
+                : s.openpgpVerifyOnceAfterInsertion,
+            _button(
+              context,
+              s.openpgpSignaturePinPolicy,
+              onSetSignaturePinPolicy,
+              enabled: adminEnabled,
+            ),
           ),
-          Divider(height: 1, color: AppletStyle.border(context)),
-          const SizedBox(height: 18),
-          _actions(context),
+          if (supportsPinRetryConfig) ...[
+            const Divider(height: 5, indent: 12, endIndent: 12),
+            Padding(
+              padding: const EdgeInsets.only(left: 4, top: 4),
+              child: _button(
+                context,
+                s.openpgpSetPinRetries,
+                onSetPinRetries,
+                enabled: adminEnabled,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -77,37 +160,9 @@ class OpenPgpPinManagementCard extends StatelessWidget {
     return S.of(context).openpgpRetries(remaining);
   }
 
-  Widget _actions(BuildContext context) {
-    final actions = [
-      _Action(S.of(context).changePin, onChangeUserPin),
-      _Action(S.of(context).openpgpChangeAdminPin, onChangeAdminPin),
-      _Action(
-        S.of(context).openpgpUnblockUserPin,
-        onUnblockPin,
-        enabled: pinState.userRetries == 0,
-      ),
-      _Action(S.of(context).openpgpSetResetCode, onSetResetCode),
-      if (supportsPinRetryConfig)
-        _Action(S.of(context).openpgpSetPinRetries, onSetPinRetries),
-      _Action(S.of(context).openpgpSignaturePinPolicy, onSetSignaturePinPolicy),
-    ];
-
-    return Wrap(
-      spacing: 12,
-      runSpacing: 12,
-      children: [
-        for (final action in actions)
-          _button(
-            context,
-            action.text,
-            action.onTap,
-            enabled: action.enabled,
-            primary: action == actions.first,
-          ),
-      ],
-    );
-  }
-
+  bool get _locked => pinState.userRetries == 0;
+  bool get _recoverable =>
+      pinState.adminRetries != 0 || pinState.resetRetries != 0;
   Widget _button(
     BuildContext context,
     String text,
@@ -115,36 +170,15 @@ class OpenPgpPinManagementCard extends StatelessWidget {
     bool enabled = true,
     bool primary = false,
   }) {
+    final colors = Theme.of(context).colorScheme;
     return TextButton(
       onPressed: enabled ? onTap : null,
       style: TextButton.styleFrom(
-        foregroundColor: primary
-            ? Colors.white
-            : Theme.of(context).colorScheme.onSurface,
-        disabledForegroundColor: Theme.of(
-          context,
-        ).colorScheme.onSurface.withValues(alpha: .35),
-        backgroundColor: primary
-            ? AppletStyle.accent
-            : AppletStyle.soft(context),
-        minimumSize: const Size(0, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(7),
-          side: BorderSide(
-            color: primary ? AppletStyle.accent : AppletStyle.border(context),
-          ),
-        ),
+        alignment: Alignment.centerLeft,
+        backgroundColor: primary ? colors.primary : null,
+        foregroundColor: primary ? colors.onPrimary : null,
       ),
       child: Text(text),
     );
   }
-}
-
-class _Action {
-  final String text;
-  final VoidCallback onTap;
-  final bool enabled;
-
-  const _Action(this.text, this.onTap, {this.enabled = true});
 }

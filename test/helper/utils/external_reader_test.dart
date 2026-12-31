@@ -6,8 +6,8 @@ import 'dart:async';
 import 'package:canokey_console/controller/applets/settings/settings_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/storage/local_storage.dart';
-import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/helper/utils/applet_switches.dart';
+import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/helper/utils/webauthn_card.dart';
 import 'package:canokey_console/src/rust/frb_generated.dart';
 import 'package:canokey_console/views/layout/reader_selector.dart';
@@ -54,7 +54,7 @@ void main() {
   setUpAll(() => RustLib.init());
   tearDownAll(RustLib.dispose);
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'external_reader': reader});
     await LocalStorage.init();
     air = false;
     serial = '01020304';
@@ -113,7 +113,8 @@ void main() {
     'reader menu opens only the selected slot and restores automatic mode',
     (tester) async {
       devices = [reader];
-      await selection.select(null);
+      expect(LocalStorage.preferences.containsKey('external_reader'), isFalse);
+      SmartCard.pollCcid().cancel();
       await tester.pumpWidget(
         const MaterialApp(
           localizationsDelegates: [S.delegate],
@@ -129,7 +130,8 @@ void main() {
       await tester.tapAt(tester.getCenter(find.text(reader)));
       await tester.pumpAndSettle();
       expect(find.text(S.current.readerWaiting), findsOneWidget);
-      expect(LocalStorage.externalReader, reader);
+      expect(selection.selected, reader);
+      expect(LocalStorage.preferences.containsKey('external_reader'), isFalse);
       expect(commands, isEmpty);
       await tester.tap(find.text(reader));
       await tester.pumpAndSettle();
@@ -141,7 +143,7 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
       expect(selection.state, ReaderState.automatic);
-      expect(LocalStorage.externalReader, isNull);
+      expect(selection.selected, isNull);
       expect(opens, 1);
     },
   );
@@ -286,25 +288,22 @@ void main() {
     },
   );
 
-  test(
-    'USB permission denial waits for explicit retry, never falls back to a different key',
-    () async {
-      deny = true;
-      await selection.select(reader);
-      await until(ReaderState.denied);
-      await SmartCard.process((_) async => fail('No card should be selected'));
-      expect(commands, isEmpty);
-      deny = false;
-      await selection.select(reader);
-      await until(ReaderState.waiting);
-      await status('present');
-      await until(ReaderState.connected);
-      serial = '09080706';
-      await expectLater(
-        SmartCard.process((_) async => fail('Swapped card')),
-        throwsStateError,
-      );
-      expect(SmartCard.connectionType, ConnectionType.none);
-    },
-  );
+  test('USB permission denial waits for explicit retry, never falls back to a different key', () async {
+    deny = true;
+    await selection.select(reader);
+    await until(ReaderState.denied);
+    await SmartCard.process((_) async => fail('No card should be selected'));
+    expect(commands, isEmpty);
+    deny = false;
+    await selection.select(reader);
+    await until(ReaderState.waiting);
+    await status('present');
+    await until(ReaderState.connected);
+    serial = '09080706';
+    await expectLater(
+      SmartCard.process((_) async => fail('Swapped card')),
+      throwsStateError,
+    );
+    expect(SmartCard.connectionType, ConnectionType.none);
+  });
 }

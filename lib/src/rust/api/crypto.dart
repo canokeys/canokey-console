@@ -4,9 +4,10 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `certificate_data`, `copy_unsigned_integer`, `fixed_width_signature`, `parse_x509_cert_from_pem`, `sm2_message_digest`, `verify_ed25519_signature`, `verify_k256_signature`, `verify_p256_signature`, `verify_p384_signature`, `verify_p521_signature`, `verify_rsa_signature`, `verify_sm2_signature`
+// These functions are ignored because they are not marked as `pub`: `certificate_data`, `copy_unsigned_integer`, `fixed_width_signature`, `parse_x509_cert_from_pem`, `sm2_message_digest`, `verify_ed25519_signature`, `verify_k256_signature`, `verify_ml_dsa`, `verify_p256_signature`, `verify_p384_signature`, `verify_p521_signature`, `verify_rsa_signature`, `verify_sm2_signature`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `DerSignature`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `decode_value`, `encode_value`, `value_len`
 

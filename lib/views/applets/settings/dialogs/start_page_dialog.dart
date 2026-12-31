@@ -1,9 +1,7 @@
-import 'package:canokey_console/helper/utils/prompts.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/storage/local_storage.dart';
-import 'package:canokey_console/helper/utils/ui_mixins.dart';
+import 'package:canokey_console/helper/utils/prompts.dart';
+import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -39,7 +37,7 @@ class StartPageDialog extends StatefulWidget {
   State<StartPageDialog> createState() => _StartPageDialogState();
 }
 
-class _StartPageDialogState extends State<StartPageDialog> with UIMixin {
+class _StartPageDialogState extends State<StartPageDialog> {
   late final startPage = (LocalStorage.getStartPage() ?? '/').obs;
 
   Widget _buildStartPageItem(
@@ -67,7 +65,6 @@ class _StartPageDialogState extends State<StartPageDialog> with UIMixin {
               title: S.of(context).settingsStartPage,
               icon: Icons.home_outlined,
             ),
-            Divider(height: 0, thickness: 1),
             Obx(
               () => Column(
                 children: [
@@ -81,7 +78,6 @@ class _StartPageDialogState extends State<StartPageDialog> with UIMixin {
                 ],
               ),
             ),
-            Divider(height: 0, thickness: 1),
             AppDialogActions(
               children: [
                 AppDialogAction(
@@ -96,7 +92,7 @@ class _StartPageDialogState extends State<StartPageDialog> with UIMixin {
                     await LocalStorage.setStartPage(startPage.value);
                     Prompts.showPrompt(
                       S.current.successfullyChanged,
-                      ContentThemeColor.success,
+                      PromptType.success,
                     );
                     if (context.mounted) Navigator.pop(context);
                   },

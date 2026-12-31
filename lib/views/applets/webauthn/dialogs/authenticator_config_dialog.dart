@@ -1,20 +1,17 @@
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
-import 'package:canokey_console/helper/utils/ui_mixins.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/widgets/applet_section_card.dart';
-import 'package:canokey_console/helper/widgets/lucide_icons.dart';
 import 'package:canokey_console/helper/widgets/base_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:canokey_console/helper/widgets/form_validator.dart';
 import 'package:canokey_console/helper/widgets/validators.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Device-global authenticatorConfig settings. The RP allowlist of
 /// minPinLength (minPinLengthRPIDs) is deliberately not exposed.
-class AuthenticatorConfigDialog extends BaseDialog with UIMixin {
+class AuthenticatorConfigDialog extends BaseDialog {
   final bool? alwaysUv;
   final int? minPinLength;
   final Future<bool> Function() onToggleAlwaysUv;
@@ -62,8 +59,7 @@ class AuthenticatorConfigDialog extends BaseDialog with UIMixin {
 }
 
 class _AuthenticatorConfigDialogState
-    extends BaseDialogState<AuthenticatorConfigDialog>
-    with UIMixin {
+    extends BaseDialogState<AuthenticatorConfigDialog> {
   final FormValidator validator = FormValidator();
 
   late final RxBool alwaysUv;
@@ -150,34 +146,8 @@ class _AuthenticatorConfigDialogState
         false;
   }
 
-  Widget _section(String title, Widget child, {bool accent = false}) {
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: AppletStyle.surface(context),
-        border: Border.all(color: AppletStyle.border(context)),
-        borderRadius: BorderRadius.circular(9),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            color: AppletStyle.soft(context),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Text(
-              title,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: accent ? AppletStyle.accent : null,
-              ),
-            ),
-          ),
-          Padding(padding: const EdgeInsets.all(16), child: child),
-        ],
-      ),
-    );
-  }
+  Widget _section(String title, Widget child) =>
+      AppletSectionCard(title: title, child: child);
 
   @override
   Widget buildDialogContent() {
@@ -215,15 +185,19 @@ class _AuthenticatorConfigDialogState
                                     controlContext,
                                     _toggleAlwaysUv,
                                   ),
-                            title: CustomizedText.bodyLarge(
+                            title: Text(
                               strings.webauthnAlwaysUv,
-                              fontWeight: 600,
+                              style: Theme.of(context).textTheme.bodyLarge!
+                                  .copyWith(fontWeight: FontWeight.w600),
                             ),
-                            subtitle: CustomizedText.bodyMedium(
+                            subtitle: Text(
                               strings.webauthnAlwaysUvDescription,
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurfaceVariant,
+                              style: Theme.of(context).textTheme.bodyMedium!
+                                  .copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
                             ),
                           ),
                         ),
@@ -236,18 +210,22 @@ class _AuthenticatorConfigDialogState
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            CustomizedText.bodyLarge(
+                            Text(
                               strings.webauthnMinPinLength,
-                              fontWeight: 600,
+                              style: Theme.of(context).textTheme.bodyLarge!
+                                  .copyWith(fontWeight: FontWeight.w600),
                             ),
                             const SizedBox(height: 6),
-                            CustomizedText.bodyMedium(
+                            Text(
                               strings.webauthnMinPinLengthHint(
                                 minPinLength.value,
                               ),
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurfaceVariant,
+                              style: Theme.of(context).textTheme.bodyMedium!
+                                  .copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
                             ),
                             const SizedBox(height: 10),
                             Form(
@@ -264,9 +242,6 @@ class _AuthenticatorConfigDialogState
                                 keyboardType: TextInputType.number,
                                 decoration: InputDecoration(
                                   hintText: strings.webauthnMinPinLength,
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
                                   contentPadding: const EdgeInsets.symmetric(
                                     horizontal: 14,
                                     vertical: 12,
@@ -282,8 +257,9 @@ class _AuthenticatorConfigDialogState
                               onChanged: busy.value
                                   ? null
                                   : (value) => forcePinChange.value = value!,
-                              title: CustomizedText.bodyMedium(
+                              title: Text(
                                 strings.webauthnForcePinChange,
+                                style: Theme.of(context).textTheme.bodyMedium,
                               ),
                             ),
                             const SizedBox(height: 12),
@@ -298,76 +274,71 @@ class _AuthenticatorConfigDialogState
                             ),
                           ],
                         ),
-                        accent: true,
                       ),
                       const SizedBox(height: 16),
                     ],
-                    if (SmartCard.device.value?.touch != false) Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: danger.withValues(alpha: .045),
-                        border: Border.all(
-                          color: danger.withValues(alpha: .25),
-                        ),
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(Icons.error, color: danger, size: 30),
-                          const SizedBox(width: 20),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                CustomizedText.bodyLarge(
-                                  strings.webauthnDangerZone,
-                                  fontWeight: 600,
-                                  color: danger,
-                                ),
-                                const SizedBox(height: 8),
-                                CustomizedText.bodyMedium(
-                                  strings.webauthnLongTouchWarning,
-                                  color: danger,
-                                ),
-                                const SizedBox(height: 12),
-                                if (longTouchEnabled.value)
-                                  CustomizedText.bodyMedium(
-                                    strings.enabled,
-                                    color: danger,
-                                  )
-                                else
-                                  AppDialogAction(
-                                    label: strings.enable,
-                                    onPressed: busy.value
-                                        ? null
-                                        : _enableLongTouch,
-                                    destructive: true,
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (errorMessage.value.isNotEmpty)
+                    if (SmartCard.device.value?.touch != false)
                       Padding(
-                        padding: const EdgeInsets.only(top: 16),
-                        child: CustomizedText.bodyMedium(
-                          errorMessage.value,
-                          color: errorLevel.value == 'E'
-                              ? danger
-                              : ContentThemeColor.warning.color,
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.error, color: danger, size: 20),
+                            const SizedBox(width: 20),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    strings.webauthnDangerZone,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyLarge!
+                                        .copyWith(
+                                          fontWeight: FontWeight.w600,
+                                          color: danger,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    strings.webauthnLongTouchWarning,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium!
+                                        .copyWith(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  if (longTouchEnabled.value)
+                                    Text(
+                                      strings.enabled,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium!
+                                          .copyWith(color: danger),
+                                    )
+                                  else
+                                    TextButton(
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: danger,
+                                      ),
+                                      onPressed: busy.value
+                                          ? null
+                                          : _enableLongTouch,
+                                      child: Text(strings.enable),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                   ],
                 ),
               ),
-            ),
-            Divider(
-              height: 1,
-              thickness: 1,
-              color: AppletStyle.border(context),
             ),
             AppDialogActions(
               children: [

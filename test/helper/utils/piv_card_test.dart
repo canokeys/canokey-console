@@ -3,13 +3,15 @@ library;
 
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:canokey_console/src/rust/frb_generated.dart';
-import 'package:canokey_console/src/rust/api/piv_crypto.dart';
-import 'package:canokey_console/helper/utils/protocol_operation.dart';
-import 'package:convert/convert.dart';
+
 import 'package:canokey_console/helper/utils/apdu_transport.dart';
 import 'package:canokey_console/helper/utils/piv_card.dart';
+import 'package:canokey_console/helper/utils/piv_metadata_directory.dart';
+import 'package:canokey_console/helper/utils/protocol_operation.dart';
 import 'package:canokey_console/models/piv.dart';
+import 'package:canokey_console/src/rust/api/piv_crypto.dart';
+import 'package:canokey_console/src/rust/frb_generated.dart';
+import 'package:convert/convert.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -247,9 +249,8 @@ void main() {
   test(
     'reads the reported four-part certificate without PIV metadata',
     () async {
-      final responses = File(
-        'test/fixtures/piv/certificate_response.txt',
-      ).readAsLinesSync();
+      final responses = File('test/fixtures/piv/certificate_response.txt')
+          .readAsLinesSync();
       final transport = _QueueApduTransport(responses);
       final certificate = await _withPreparedClient(
         transport,
@@ -368,18 +369,15 @@ void main() {
     expect(transport.commands, hasLength(257));
   });
 
-  test(
-    'the 3.0.x management-key gate falls back to defaults and keeps the profile',
-    () async {
-      // The 6982 gate answer leaves card state untouched; dependent reads
-      // continue on the same prepared profile.
-      final transport = _QueueApduTransport(['6982', '9000']);
-      await _withPreparedClient(transport, (client) async {
-        expect(await client.readAlgorithmExtensions(), isNull);
-        expect(await client.readPinRetries(), '9000');
-      });
-    },
-  );
+  test('the 3.0.x management-key gate falls back to defaults and keeps the profile', () async {
+    // The 6982 gate answer leaves card state untouched; dependent reads
+    // continue on the same prepared profile.
+    final transport = _QueueApduTransport(['6982', '9000']);
+    await _withPreparedClient(transport, (client) async {
+      expect(await client.readAlgorithmExtensions(), isNull);
+      expect(await client.readPinRetries(), '9000');
+    });
+  });
 
   test(
     'algorithm configuration authenticates the management key when supplied',
@@ -441,6 +439,66 @@ void main() {
       });
     }
   });
+
+  for (final enabled in [true, false]) {
+    test(
+      '4.0 directory and metadata agree with extensions enabled=$enabled',
+      () async {
+        const expected = {
+          0xe2: AlgorithmType.mldsa44,
+          0xe3: AlgorithmType.mldsa65,
+          0xe4: AlgorithmType.mldsa87,
+          0xe6: AlgorithmType.mlkem768,
+          0xe7: AlgorithmType.mlkem1024,
+          0xe8: AlgorithmType.ed448,
+          0xe9: AlgorithmType.x448,
+          0x56: AlgorithmType.ed25519,
+          0xe0: AlgorithmType.unknown,
+        };
+        final directoryBytes = [
+          1,
+          1,
+          1,
+          2,
+          expected.length * 6,
+          for (final (index, id) in expected.keys.indexed) ...[
+            0x82 + index,
+            1,
+            id,
+            1,
+            2,
+            1,
+          ],
+        ];
+        final transport = _QueueApduTransport([
+          '9000',
+          '342E302E309000',
+          '43616E6F4B6579204169729000',
+          ..._probeResponses.skip(3).take(3),
+          '${enabled ? '01' : '00'}560516E1531554E3E6E2E5E8E9E4E79000',
+          '${hex.encode(directoryBytes)}9000',
+          for (final id in expected.keys)
+            '0101${id.toRadixString(16)}020202010301019000',
+        ]);
+        final client = PivCardClient(transport: transport);
+        await client.withSession(() async {
+          await client.prepare();
+          final directory = PivMetadataDirectory.parse(
+            await client.readMetadataDirectory(),
+          );
+          for (final entry in directory.entries) {
+            final slot = entry.toSlotInfo(client.resolveKeyAlgorithm);
+            expect(slot.wireAlgorithm, entry.algorithmId);
+            expect(slot.algorithm, expected[entry.algorithmId]);
+            expect(
+              (await client.readMetadata(slot.number))!.algorithm,
+              slot.algorithm,
+            );
+          }
+        });
+      },
+    );
+  }
 
   test('metadata algorithms resolve through this device profile', () async {
     final responses = [..._probeResponses.take(6)];

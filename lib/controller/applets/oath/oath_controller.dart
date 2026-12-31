@@ -5,7 +5,7 @@ import 'package:canokey_console/controller/applets/oath/qr_scan_result.dart';
 import 'package:canokey_console/controller/base/polling_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/storage/local_storage.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
+import 'package:canokey_console/helper/utils/app_platform.dart';
 import 'package:canokey_console/helper/utils/logging.dart';
 import 'package:canokey_console/helper/utils/oath_card.dart';
 import 'package:canokey_console/helper/utils/prompts.dart';
@@ -16,7 +16,6 @@ import 'package:canokey_console/models/oath.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:logger/logger.dart';
-import 'package:canokey_console/helper/utils/app_platform.dart';
 import 'package:timer_controller/timer_controller.dart';
 
 class OathController extends PollingController {
@@ -111,7 +110,19 @@ class OathController extends PollingController {
     );
   }
 
+  @override
+  void discardCardData() {
+    _totpExpiryTimer?.cancel();
+    _totpChallenge = null;
+    timerController.reset();
+    for (final item in oathMap.values) {
+      item.code = '';
+    }
+    oathMap.clear();
+  }
+
   String copyableCode(OathItem item) {
+    if (!identical(oathMap[item.name], item)) return '';
     if (item.type == OathType.totp && _totpChallenge != _currentChallenge) {
       return '';
     }
@@ -131,7 +142,7 @@ class OathController extends PollingController {
   @override
   Future<void> doRefreshData() async {
     log.t('Call OathController.doRefreshData');
-    await SmartCard.process((String sn) async {
+    await readCard((String sn) async {
       final (authenticated, key) = await _authenticate(sn);
       try {
         if (!authenticated) {
@@ -155,7 +166,7 @@ class OathController extends PollingController {
     int initValue,
   ) async {
     log.t('Call OathController.addAccount');
-    await SmartCard.process((String sn) async {
+    await processForCard((String sn) async {
       final (authenticated, key) = await _authenticate(
         sn,
         requireTouch: requireTouch,
@@ -180,7 +191,7 @@ class OathController extends PollingController {
           if (e.details.statusWord == 0x6985) {
             Prompts.showPrompt(
               S.of(Get.context!).oathDuplicated,
-              ContentThemeColor.danger,
+              PromptType.danger,
             );
             return;
           }
@@ -188,20 +199,16 @@ class OathController extends PollingController {
           if (sw != null && Prompts.isStorageFull(sw)) {
             Prompts.showPrompt(
               S.of(Get.context!).storageFull,
-              ContentThemeColor.danger,
+              PromptType.danger,
             );
             return;
           }
           rethrow;
         }
-        log.i('Successfully added $name');
+        log.i('Successfully added OTP account');
 
         Navigator.pop(Get.context!);
-        Prompts.showPrompt(
-          S.of(Get.context!).oathAdded,
-          ContentThemeColor.success,
-          forceSnackBar: true,
-        );
+        Prompts.showPrompt(S.of(Get.context!).oathAdded, PromptType.success);
 
         await refreshAfterWrite(() => _refresh(key));
       } finally {
@@ -212,7 +219,7 @@ class OathController extends PollingController {
 
   Future<void> setCode(String newCode, bool saveCode) async {
     log.t('Call OathController.setCode');
-    await SmartCard.process((String sn) async {
+    await processForCard((String sn) async {
       await _client.prepare();
       final selection = await _client.select();
       version = selection.version;
@@ -260,8 +267,7 @@ class OathController extends PollingController {
       Navigator.pop(Get.context!);
       Prompts.showPrompt(
         S.of(Get.context!).oathCodeChanged,
-        ContentThemeColor.success,
-        forceSnackBar: true,
+        PromptType.success,
       );
     });
   }
@@ -287,7 +293,7 @@ class OathController extends PollingController {
   Future<String> _calculate(String name, OathType type) async {
     log.t('Call OathController.calculate');
     String code = '';
-    await SmartCard.process((String sn) async {
+    await processForCard((String sn) async {
       final (authenticated, key) = await _authenticate(sn);
       try {
         if (!authenticated) {
@@ -319,7 +325,7 @@ class OathController extends PollingController {
 
   Future<void> delete(String name) async {
     log.t('Call OathController.delete');
-    await SmartCard.process((String sn) async {
+    await processForCard((String sn) async {
       final (authenticated, key) = await _authenticate(sn);
       try {
         if (!authenticated) {
@@ -327,14 +333,10 @@ class OathController extends PollingController {
         }
 
         await _client.delete(name, key: key);
-        log.i('Successfully deleted $name');
+        log.i('Successfully deleted OTP account');
 
         Navigator.pop(Get.context!);
-        Prompts.showPrompt(
-          S.of(Get.context!).deleted,
-          ContentThemeColor.success,
-          forceSnackBar: true,
-        );
+        Prompts.showPrompt(S.of(Get.context!).deleted, PromptType.success);
         await refreshAfterWrite(() => _refresh(key));
       } finally {
         key?.fillRange(0, key.length, 0);
@@ -344,7 +346,7 @@ class OathController extends PollingController {
 
   Future<void> setDefault(String name, int slot, bool withEnter) async {
     log.t('Call OathController.setDefault');
-    await SmartCard.process((String sn) async {
+    await processForCard((String sn) async {
       final (authenticated, key) = await _authenticate(
         sn,
         requireKeyboard: true,
@@ -369,14 +371,14 @@ class OathController extends PollingController {
               e.details.phase == 'Construction') {
             Prompts.showPrompt(
               S.of(Get.context!).notSupported,
-              ContentThemeColor.warning,
+              PromptType.warning,
             );
             return;
           }
           if (e.details.kind == 'NotFound') {
             Prompts.showPrompt(
               S.of(Get.context!).operationFailed,
-              ContentThemeColor.danger,
+              PromptType.danger,
             );
             return;
           }
@@ -387,8 +389,7 @@ class OathController extends PollingController {
         Navigator.pop(Get.context!);
         Prompts.showPrompt(
           S.of(Get.context!).successfullyChanged,
-          ContentThemeColor.success,
-          forceSnackBar: true,
+          PromptType.success,
         );
       } finally {
         key?.fillRange(0, key.length, 0);
@@ -417,13 +418,8 @@ class OathController extends PollingController {
         ? label.substring(issuer.length + 1)
         : label;
     final isSteam = OathCodeFormat.fromIssuer(issuer) == OathCodeFormat.steam;
-    int digits = int.parse(query['digits'] ?? '6');
-    if ((!isSteam && digits < 6) || digits > 12) {
-      return;
-    }
-    if (isSteam) {
-      digits = 6;
-    }
+    final digits = int.tryParse(query['digits'] ?? '6', radix: 10);
+    if (digits == null || !oathDigitsOptions.contains(digits)) return;
     final algo = OathAlgorithm.fromName(algorithm);
     final type = OathType.fromName(uri.host.toLowerCase());
     if (type == OathType.hotp && !query.containsKey('counter')) {
@@ -437,7 +433,7 @@ class OathController extends PollingController {
       secret: secret,
       type: type,
       algo: algo,
-      digits: digits,
+      digits: isSteam ? 6 : digits,
       initValue: counter,
     );
   }
@@ -462,7 +458,7 @@ class OathController extends PollingController {
         if (report) {
           Prompts.showPrompt(
             S.of(Get.context!).pinIncorrect,
-            ContentThemeColor.danger,
+            PromptType.danger,
           );
         }
         return null;
@@ -490,7 +486,7 @@ class OathController extends PollingController {
     supportsKeyboard = features?.keyboard ?? true;
     if ((requireKeyboard && !supportsKeyboard) ||
         (requireTouch && features?.touch == false)) {
-      Prompts.showPrompt(S.current.notSupported, ContentThemeColor.warning);
+      Prompts.showPrompt(S.current.notSupported, PromptType.warning);
       return (false, null);
     }
     final selection = await _client.select();
@@ -608,32 +604,20 @@ class OathController extends PollingController {
     final isCurrentChallenge = _trackTotpChallenge(challenge);
     polled = true;
 
-    var items = entries.map(_itemOf).toList();
-    // update oathMap with items
-    for (var item in items) {
-      if (!isCurrentChallenge && item.type == OathType.totp) {
-        item.code = '';
-      }
-      if (oathMap.containsKey(item.name)) {
-        // only update code
-        if (item.code.isNotEmpty) {
-          oathMap[item.name]!.code = item.code;
-        }
-      } else {
-        oathMap[item.name] = item;
-      }
+    // An empty result (e.g. touch required) supersedes the previous code,
+    // including when the account name and the time step have not changed.
+    final next = <String, OathItem>{};
+    for (final entry in entries) {
+      final item = _itemOf(entry);
+      if (!isCurrentChallenge && item.type == OathType.totp) item.code = '';
+      next[item.name] = item;
     }
-    // find names to remove
-    List<String> toRemove = [];
-    for (var name in oathMap.keys) {
-      if (!items.any((element) => element.name == name)) {
-        toRemove.add(name);
-      }
+    for (final old in oathMap.values) {
+      old.code = '';
     }
-    // remove items by names
-    for (var name in toRemove) {
-      oathMap.remove(name);
-    }
+    oathMap
+      ..clear()
+      ..addAll(next);
 
     update();
   }

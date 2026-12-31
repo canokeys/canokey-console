@@ -1,12 +1,8 @@
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
-import 'package:canokey_console/helper/utils/ui_mixins.dart';
 import 'package:canokey_console/helper/widgets/base_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:canokey_console/models/canokey.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
 class AppletSwitchesDialog extends BaseDialog {
   @override
@@ -36,10 +32,9 @@ class AppletSwitchesDialog extends BaseDialog {
   State<AppletSwitchesDialog> createState() => _AppletSwitchesDialogState();
 }
 
-class _AppletSwitchesDialogState extends BaseDialogState<AppletSwitchesDialog>
-    with UIMixin {
+class _AppletSwitchesDialogState extends BaseDialogState<AppletSwitchesDialog> {
   late final Map<Func, bool> _initialValues;
-  late final Map<Func, RxBool> _values;
+  late final Map<Func, bool> _values;
 
   @override
   void initState() {
@@ -54,84 +49,82 @@ class _AppletSwitchesDialogState extends BaseDialogState<AppletSwitchesDialog>
       Func.openPgpCcIdSwitch: widget.canokey.openPgpCcIdEnabled,
       Func.openPgpNfcSwitch: widget.canokey.openPgpNfcEnabled,
     }..removeWhere((func, _) => !supported.contains(func));
-    _values = {
-      for (final entry in _initialValues.entries) entry.key: entry.value.obs,
-    };
+    _values = Map.of(_initialValues);
   }
+
+  String get _disabled => [
+    for (final entry in _values.entries)
+      if (_initialValues[entry.key] == true && !entry.value)
+        switch (entry.key) {
+          Func.passSwitch => 'Pass',
+          Func.webAuthnSwitch => 'WebAuthn',
+          Func.ndefEnabled => 'NFC Tag',
+          Func.pivCcIdSwitch => 'PIV USB',
+          Func.pivNfcSwitch => 'PIV NFC',
+          Func.openPgpCcIdSwitch => 'OpenPGP USB',
+          Func.openPgpNfcSwitch => 'OpenPGP NFC',
+          _ => entry.key.name,
+        },
+  ].join(', ');
 
   @override
   Widget buildDialogContent() {
-    return Obx(
-      () => AppDialogColumn(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AppDialogHeader(
-            title: S.of(context).settingsAppletSwitches,
-            icon: Icons.settings_outlined,
-            description: S.of(context).settingsAppletSwitchesDescription,
-          ),
-          Divider(height: 0, thickness: 1),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _row('Pass', switches: {Func.passSwitch: S.of(context).enable}),
-                _row(
-                  'WebAuthn',
-                  switches: {Func.webAuthnSwitch: S.of(context).enable},
-                ),
-                _row(
-                  'NFC Tag',
-                  switches: {Func.ndefEnabled: S.of(context).enable},
-                ),
-                _row(
-                  'PIV',
-                  switches: {
-                    Func.pivCcIdSwitch: 'USB',
-                    Func.pivNfcSwitch: 'NFC',
-                  },
-                ),
-                _row(
-                  'OpenPGP',
-                  switches: {
-                    Func.openPgpCcIdSwitch: 'USB',
-                    Func.openPgpNfcSwitch: 'NFC',
-                  },
-                ),
-              ],
-            ),
-          ),
-          if (errorMessage.value.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-              child: CustomizedText.bodyMedium(
-                errorMessage.value,
-                color: errorLevel.value == 'E'
-                    ? ContentThemeColor.danger.color
-                    : ContentThemeColor.warning.color,
-              ),
-            ),
-          Divider(height: 0, thickness: 1),
-          AppDialogActions(
+    return AppDialogColumn(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppDialogHeader(
+          title: S.of(context).settingsAppletSwitches,
+          icon: Icons.settings_outlined,
+          description: _disabled.isEmpty
+              ? S.of(context).settingsAppletSwitchesDescription
+              : S.of(context).disableInterfaces(_disabled),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              AppDialogAction(
-                label: S.of(context).cancel,
-                onPressed: () => Navigator.pop(context),
-                secondary: true,
-                destructive: false,
+              _row('Pass', switches: {Func.passSwitch: S.of(context).enable}),
+              _row(
+                'WebAuthn',
+                switches: {Func.webAuthnSwitch: S.of(context).enable},
               ),
-              AppDialogAction(
-                label: S.of(context).save,
-                onPressed: _submit,
-                secondary: false,
-                destructive: false,
+              _row(
+                'NFC Tag',
+                switches: {Func.ndefEnabled: S.of(context).enable},
+              ),
+              _row(
+                'PIV',
+                switches: {Func.pivCcIdSwitch: 'USB', Func.pivNfcSwitch: 'NFC'},
+              ),
+              _row(
+                'OpenPGP',
+                switches: {
+                  Func.openPgpCcIdSwitch: 'USB',
+                  Func.openPgpNfcSwitch: 'NFC',
+                },
               ),
             ],
           ),
-        ],
-      ),
+        ),
+        AppDialogActions(
+          children: [
+            AppDialogAction(
+              label: S.of(context).cancel,
+              onPressed: () => Navigator.pop(context),
+              secondary: true,
+              destructive: false,
+            ),
+            AppDialogAction(
+              label: S.of(context).save,
+              onPressed: _submit,
+              secondary: false,
+              destructive: false,
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -153,9 +146,8 @@ class _AppletSwitchesDialogState extends BaseDialogState<AppletSwitchesDialog>
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(
-            color: Theme.of(
-              context,
-            ).colorScheme.outlineVariant.withValues(alpha: .5),
+            color: Theme.of(context).colorScheme.outlineVariant
+                .withValues(alpha: .5),
           ),
         ),
       ),
@@ -165,7 +157,12 @@ class _AppletSwitchesDialogState extends BaseDialogState<AppletSwitchesDialog>
             children: [
               Icon(icon, size: 24),
               const SizedBox(width: 16),
-              Expanded(child: CustomizedText.bodyMedium(title)),
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
             ],
           );
           final controls = Column(
@@ -195,22 +192,18 @@ class _AppletSwitchesDialogState extends BaseDialogState<AppletSwitchesDialog>
   }
 
   Widget _switchControl(Func func, String label) {
-    // LayoutBuilder runs after the outer Obx has finished tracking reads.
-    // Observe each value here so checkbox changes rebuild their own control.
-    return Obx(
-      () => AppDialogCheckbox(
-        value: _values[func]!.value,
-        onChanged: (value) => _values[func]!.value = value ?? false,
-        title: CustomizedText.bodySmall(label),
-      ),
+    return AppDialogCheckbox(
+      value: _values[func]!,
+      onChanged: (value) => setState(() => _values[func] = value ?? false),
+      title: Text(label, style: Theme.of(context).textTheme.bodySmall),
     );
   }
 
   Future<void> _submit() async {
     final changed = <Func, bool>{};
     for (final entry in _values.entries) {
-      if (_initialValues[entry.key] != entry.value.value) {
-        changed[entry.key] = entry.value.value;
+      if (_initialValues[entry.key] != entry.value) {
+        changed[entry.key] = entry.value;
       }
     }
     await widget.onConfirm(changed);

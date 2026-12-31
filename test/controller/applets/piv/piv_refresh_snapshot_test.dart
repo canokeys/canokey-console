@@ -9,6 +9,10 @@ import 'package:canokey_console/models/piv.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _Client extends PivCardClient {
+  @override
+  AlgorithmType resolveKeyAlgorithm(int wireId) =>
+      AlgorithmType.fromValue(wireId);
+
   bool fail = false;
   int remaining = 3;
   int slot = 0x9A;
@@ -192,34 +196,31 @@ void main() {
     });
   }
 
-  test(
-    'PIN-protected 3.1 configuration loads without PIN or management authentication',
-    () async {
-      final client = _AutoConfigurationClient(
-        defaultKey: false,
-        publicConfiguration: true,
-        protectedKey: true,
-      );
-      final controller = PivController(
-        client: client,
-        readAppletStatus: () async => AppletSwitchStatus.fromConfig(
-          firmwareVersion: const FirmwareVersion(3, 1, 0),
-          functionSetVersion: FunctionSetVersion.v5,
-          config: [0, 0, 0, 0, 0, 0xff],
-        ),
-      );
-      try {
-        await controller.refreshData();
-        expect(controller.hasLoadedData, isTrue);
-        expect(controller.pinOnlyMode, isTrue);
-        expect(controller.slots[0x9d]!.algorithm, AlgorithmType.secp256k1);
-        expect(client.authenticationAttempts, isEmpty);
-        expect(client.pinAttempts, 0);
-      } finally {
-        controller.onClose();
-      }
-    },
-  );
+  test('PIN-protected 3.1 configuration loads without PIN or management authentication', () async {
+    final client = _AutoConfigurationClient(
+      defaultKey: false,
+      publicConfiguration: true,
+      protectedKey: true,
+    );
+    final controller = PivController(
+      client: client,
+      readAppletStatus: () async => AppletSwitchStatus.fromConfig(
+        firmwareVersion: const FirmwareVersion(3, 1, 0),
+        functionSetVersion: FunctionSetVersion.v5,
+        config: [0, 0, 0, 0, 0, 0xff],
+      ),
+    );
+    try {
+      await controller.refreshData();
+      expect(controller.hasLoadedData, isTrue);
+      expect(controller.pinOnlyMode, isTrue);
+      expect(controller.slots[0x9d]!.algorithm, AlgorithmType.secp256k1);
+      expect(client.authenticationAttempts, isEmpty);
+      expect(client.pinAttempts, 0);
+    } finally {
+      controller.onClose();
+    }
+  });
 
   test('3.0.3 page refresh keeps an unresolved key occupied', () async {
     final controller = PivController(

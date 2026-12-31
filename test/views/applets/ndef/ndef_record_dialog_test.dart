@@ -1,4 +1,5 @@
 import 'package:canokey_console/generated/l10n.dart';
+import 'package:canokey_console/helper/theme/app_theme.dart';
 import 'package:canokey_console/models/ndef.dart';
 import 'package:canokey_console/views/applets/ndef/dialogs/ndef_record_dialog.dart';
 import 'package:flutter/material.dart';
@@ -34,15 +35,20 @@ void main() {
         find.byType(PopupMenuButton<NdefEditableRecordType>),
         findsOneWidget,
       );
-      final typeMenu = tester.widget<PopupMenuButton<NdefEditableRecordType>>(
-        find.byType(PopupMenuButton<NdefEditableRecordType>),
-      );
-      expect(typeMenu.color?.a, 1);
-
       await tester.tap(find.byType(PopupMenuButton<NdefEditableRecordType>));
       await tester.pumpAndSettle();
 
       final menuScrollView = find.byType(Scrollable).last;
+      final surface = tester.widget<Material>(
+        find
+            .ancestor(of: menuScrollView, matching: find.byType(Material))
+            .first,
+      );
+      expect(
+        surface.color?.a,
+        1,
+        reason: 'Record choices must obscure the editor behind them.',
+      );
       expect(tester.getSize(menuScrollView).height, lessThanOrEqualTo(320));
 
       for (final label in [
@@ -82,6 +88,7 @@ void main() {
 
 Widget _app(Locale locale) {
   return GetMaterialApp(
+    theme: AppTheme.lightTheme,
     locale: locale,
     localizationsDelegates: const [
       S.delegate,

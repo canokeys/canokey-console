@@ -1,9 +1,7 @@
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/theme/app_theme.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
+import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/widgets/base_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:canokey_console/helper/widgets/form_validator.dart';
 import 'package:canokey_console/helper/widgets/validators.dart';
 import 'package:canokey_console/models/openpgp.dart';
@@ -61,6 +59,12 @@ class _OpenPgpSignaturePinPolicyDialogState
   }
 
   @override
+  void dispose() {
+    _validator.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget buildDialogContent() => Obx(
     () => buildFormContent(
       title: S.of(context).openpgpChangeSignaturePinPolicy,
@@ -74,18 +78,18 @@ class _OpenPgpSignaturePinPolicyDialogState
             RadioListTile<bool>(
               dense: true,
               value: true,
-              title: CustomizedText.bodyMedium(
+              title: Text(
                 S.of(context).openpgpVerifyEverySignaturePrompt,
+                style: Theme.of(context).textTheme.bodyMedium,
               ),
-              contentPadding: EdgeInsets.zero,
             ),
             RadioListTile<bool>(
               dense: true,
               value: false,
-              title: CustomizedText.bodyMedium(
+              title: Text(
                 S.of(context).openpgpVerifyOnceAfterInsertionPrompt,
+                style: Theme.of(context).textTheme.bodyMedium,
               ),
-              contentPadding: EdgeInsets.zero,
             ),
           ],
         ),
@@ -100,11 +104,8 @@ class _OpenPgpSignaturePinPolicyDialogState
           validator: _validator.getValidator('admin'),
           decoration: InputDecoration(
             labelText: S.of(context).openpgpAdminPin,
-            border: _outlineInputBorder,
-            suffixIcon: IconButton(
-              icon: Icon(
-                _showAdminPin.value ? Icons.visibility : Icons.visibility_off,
-              ),
+            suffixIcon: SecretVisibilityButton(
+              visible: _showAdminPin.value,
               onPressed: () => _showAdminPin.toggle(),
             ),
           ),
@@ -123,13 +124,4 @@ class _OpenPgpSignaturePinPolicyDialogState
       _verifyForEverySignature.value,
     );
   }
-
-  final _outlineInputBorder = OutlineInputBorder(
-    borderRadius: BorderRadius.all(Radius.circular(4)),
-    borderSide: BorderSide(
-      width: 1,
-      strokeAlign: 0,
-      color: AppTheme.theme.colorScheme.onSurface.withAlpha(80),
-    ),
-  );
 }

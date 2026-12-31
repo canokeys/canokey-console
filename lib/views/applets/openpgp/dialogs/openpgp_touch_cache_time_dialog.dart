@@ -1,9 +1,7 @@
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/theme/app_theme.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
+import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/widgets/base_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:canokey_console/helper/widgets/form_validator.dart';
 import 'package:canokey_console/helper/widgets/spacing.dart';
 import 'package:canokey_console/helper/widgets/validators.dart';
@@ -63,11 +61,18 @@ class _OpenPgpTouchCacheTimeDialogState
   }
 
   @override
+  void dispose() {
+    _validator.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget buildDialogContent() => Obx(
     () => buildFormContent(
       title: S.of(context).openpgpSetTouchCacheTime,
-      description: CustomizedText.bodyMedium(
+      description: Text(
         S.of(context).openpgpSetTouchCacheTimePrompt,
+        style: Theme.of(context).textTheme.bodyMedium,
         maxLines: 4,
       ),
       form: Form(
@@ -82,13 +87,8 @@ class _OpenPgpTouchCacheTimeDialogState
               validator: _validator.getValidator('admin'),
               decoration: InputDecoration(
                 labelText: S.of(context).openpgpAdminPin,
-                border: _outlineInputBorder,
-                suffixIcon: IconButton(
-                  icon: Icon(
-                    _showAdminPin.value
-                        ? Icons.visibility
-                        : Icons.visibility_off,
-                  ),
+                suffixIcon: SecretVisibilityButton(
+                  visible: _showAdminPin.value,
                   onPressed: () => _showAdminPin.toggle(),
                 ),
               ),
@@ -100,7 +100,6 @@ class _OpenPgpTouchCacheTimeDialogState
               validator: _validator.getValidator('seconds'),
               decoration: InputDecoration(
                 labelText: S.of(context).openpgpCacheSeconds,
-                border: _outlineInputBorder,
               ),
             ),
           ],
@@ -119,13 +118,4 @@ class _OpenPgpTouchCacheTimeDialogState
       int.parse(_validator.getController('seconds')!.text),
     );
   }
-
-  final _outlineInputBorder = OutlineInputBorder(
-    borderRadius: BorderRadius.all(Radius.circular(4)),
-    borderSide: BorderSide(
-      width: 1,
-      strokeAlign: 0,
-      color: AppTheme.theme.colorScheme.onSurface.withAlpha(80),
-    ),
-  );
 }

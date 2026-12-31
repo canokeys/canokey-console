@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/widgets/field_validator.dart';
 import 'package:get/get.dart';
@@ -53,6 +55,26 @@ class LengthValidator implements FieldValidatorRule<String> {
     }
     return null;
   }
+}
+
+class WebAuthnPinValidator implements FieldValidatorRule<String> {
+  final int minLength;
+
+  const WebAuthnPinValidator({this.minLength = 4});
+
+  String? check(String? value) {
+    if (value == null || value.runes.length < minLength) {
+      return S.current.validationAtLeastCharacters(minLength);
+    }
+    if (value.contains('\u0000') || utf8.encode(value).length > 63) {
+      return S.current.webauthnPinEncodingError;
+    }
+    return null;
+  }
+
+  @override
+  String? validate(String? value, bool required, Map<String, dynamic> data) =>
+      check(value);
 }
 
 class HexStringValidator implements FieldValidatorRule<String> {

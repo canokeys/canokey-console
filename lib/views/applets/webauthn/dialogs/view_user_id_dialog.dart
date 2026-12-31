@@ -1,11 +1,10 @@
 import 'dart:convert';
 
 import 'package:canokey_console/generated/l10n.dart';
+import 'package:canokey_console/helper/utils/prompts.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:canokey_console/helper/widgets/spacing.dart';
 import 'package:flutter/material.dart';
-import 'package:canokey_console/helper/utils/prompts.dart';
 
 class WebAuthnViewUserIdDialog extends StatelessWidget {
   final List<int> userId;
@@ -44,14 +43,13 @@ class WebAuthnViewUserIdDialog extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (utf8Value != null) ...[
-                  CustomizedText.bodyMedium('UTF-8:'),
+                  Text('UTF-8:', style: Theme.of(context).textTheme.bodyMedium),
                   Row(
                     children: [
                       Expanded(child: SelectableText(utf8Value)),
                       IconButton(
-                        tooltip: MaterialLocalizations.of(
-                          context,
-                        ).copyButtonLabel,
+                        tooltip: MaterialLocalizations.of(context)
+                            .copyButtonLabel,
                         icon: const Icon(Icons.copy),
                         onPressed: () => Prompts.copyText(utf8Value!),
                       ),
@@ -59,14 +57,16 @@ class WebAuthnViewUserIdDialog extends StatelessWidget {
                   ),
                   Spacing.height(16),
                 ],
-                CustomizedText.bodyMedium('${S.of(context).ndefPayloadHex}:'),
+                Text(
+                  '${S.of(context).ndefPayloadHex}:',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
                 Row(
                   children: [
                     Expanded(child: SelectableText(hexValue)),
                     IconButton(
-                      tooltip: MaterialLocalizations.of(
-                        context,
-                      ).copyButtonLabel,
+                      tooltip: MaterialLocalizations.of(context)
+                          .copyButtonLabel,
                       icon: const Icon(Icons.copy),
                       onPressed: () => Prompts.copyText(hexValue),
                     ),

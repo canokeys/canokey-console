@@ -1,18 +1,15 @@
-import 'package:canokey_console/helper/widgets/lucide_icons.dart';
+import 'package:canokey_console/controller/applets/pass/pass_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
-import 'package:canokey_console/helper/utils/ui_mixins.dart';
+import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/widgets/base_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:canokey_console/helper/widgets/form_validator.dart';
 import 'package:canokey_console/helper/widgets/validators.dart';
 import 'package:canokey_console/models/pass.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-class SlotConfigDialog extends BaseDialog with UIMixin {
+class SlotConfigDialog extends BaseDialog {
   @override
   double get contentWidth => AppDialogWidth.medium;
 
@@ -64,10 +61,10 @@ class SlotConfigDialog extends BaseDialog with UIMixin {
   State<SlotConfigDialog> createState() => _SlotConfigDialogState();
 }
 
-class _SlotConfigDialogState extends BaseDialogState<SlotConfigDialog>
-    with UIMixin {
+class _SlotConfigDialogState extends BaseDialogState<SlotConfigDialog> {
   final FormValidator validator = FormValidator();
 
+  final showKey = false.obs;
   late final RxBool showPassword;
   late final RxBool withEnter;
   late final Rx<PassSlotType> slotType;
@@ -140,34 +137,42 @@ class _SlotConfigDialogState extends BaseDialogState<SlotConfigDialog>
     super.dispose();
   }
 
-  static const _accent = Color(0xff009b83);
+  Color get _accent => Theme.of(context).colorScheme.primary;
 
   Widget _buildRadioOption(PassSlotType type) => RadioListTile<PassSlotType>(
     value: type,
     activeColor: _accent,
-    contentPadding: EdgeInsets.zero,
-    title: CustomizedText.bodyMedium(
+
+    title: Text(
       _slotTypeName(type),
-      fontSize: 15,
-      color: Theme.of(context).colorScheme.onSurface,
+      style: Theme.of(context).textTheme.bodyLarge,
     ),
-    dense: true,
   );
 
   @override
   Widget buildDialogContent() {
+    final s = S.of(context);
+    final gesture = widget.index == PassController.short
+        ? s.passSlotShort
+        : s.passSlotLong;
+    final occupied = widget.slot.type != PassSlotType.none;
+    final original = [
+      _slotTypeName(widget.slot.type),
+      if (widget.slot.type == PassSlotType.oath && widget.slot.name.isNotEmpty)
+        widget.slot.name,
+      if (widget.slot.withEnter) s.passSlotWithEnter,
+    ].join(' · ');
     final colors = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final border = dark ? const Color(0xff35414c) : const Color(0xffe5edf2);
+
     return Material(
-      color: dark ? const Color(0xff202b34) : Colors.white,
+      color: colors.surface,
       child: Obx(
         () => AppDialogColumn(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AppDialogHeader(title: S.of(context).passSlotConfigTitle),
-            Divider(height: 1, thickness: 1, color: border),
+            AppDialogHeader(title: s.slotTitle(gesture)),
+
             Padding(
               padding: const EdgeInsets.all(24),
               child: Form(
@@ -175,31 +180,13 @@ class _SlotConfigDialogState extends BaseDialogState<SlotConfigDialog>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: _accent.withValues(alpha: .08),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(
-                            LucideIcons.info,
-                            color: _accent,
-                            size: 24,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: CustomizedText.bodyMedium(
-                              S.of(context).passSlotConfigPrompt,
-                              color: colors.onSurface,
-                            ),
-                          ),
-                        ],
-                      ),
+                    Text(
+                      occupied
+                          ? '${s.slotWarning(original)}\n${s.passSlotConfigPrompt}'
+                          : s.passSlotConfigPrompt,
+                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 12),
                     LayoutBuilder(
                       builder: (context, constraints) {
                         final options = RadioGroup<PassSlotType>(
@@ -216,9 +203,10 @@ class _SlotConfigDialogState extends BaseDialogState<SlotConfigDialog>
                             ],
                           ),
                         );
-                        final label = CustomizedText.bodyLarge(
+                        final label = Text(
                           S.of(context).oathType,
-                          color: colors.onSurface,
+                          style: Theme.of(context).textTheme.bodyLarge!
+                              .copyWith(color: colors.onSurface),
                         );
                         if (constraints.maxWidth < 330 ||
                             MediaQuery.textScalerOf(context).scale(14) > 20) {
@@ -255,16 +243,10 @@ class _SlotConfigDialogState extends BaseDialogState<SlotConfigDialog>
                         validator: validator.getValidator('password'),
                         decoration: InputDecoration(
                           labelText: S.of(context).passSlotStatic,
-                          border: outlineInputBorder,
-                          floatingLabelBehavior: FloatingLabelBehavior.auto,
-                          suffixIcon: IconButton(
-                            onPressed: () =>
-                                showPassword.value = !showPassword.value,
-                            icon: Icon(
-                              showPassword.value
-                                  ? Icons.visibility_off_outlined
-                                  : Icons.visibility_outlined,
-                            ),
+                          floatingLabelBehavior: FloatingLabelBehavior.always,
+                          suffixIcon: SecretVisibilityButton(
+                            visible: showPassword.value,
+                            onPressed: () => showPassword.toggle(),
                           ),
                         ),
                       ),
@@ -273,12 +255,20 @@ class _SlotConfigDialogState extends BaseDialogState<SlotConfigDialog>
                       const SizedBox(height: 18),
                       TextFormField(
                         onTap: SmartCard.eject,
+                        obscureText: !showKey.value,
+                        autocorrect: false,
+                        enableSuggestions: false,
                         controller: validator.getController('hmacKey'),
                         validator: validator.getValidator('hmacKey'),
                         decoration: InputDecoration(
-                          labelText: S.of(context).passSlotHmacSha1Key,
-                          border: outlineInputBorder,
-                          floatingLabelBehavior: FloatingLabelBehavior.auto,
+                          labelText: s.passSlotHmacSha1,
+                          helperText: s.hmacKeyHint,
+                          helperMaxLines: 3,
+                          suffixIcon: SecretVisibilityButton(
+                            visible: showKey.value,
+                            onPressed: () => showKey.toggle(),
+                          ),
+                          floatingLabelBehavior: FloatingLabelBehavior.always,
                         ),
                       ),
                     ],
@@ -290,9 +280,10 @@ class _SlotConfigDialogState extends BaseDialogState<SlotConfigDialog>
                         onChanged: (value) {
                           if (value != null) withEnter.value = value;
                         },
-                        title: CustomizedText.bodyMedium(
+                        title: Text(
                           S.of(context).passSlotWithEnter,
-                          color: colors.onSurface,
+                          style: Theme.of(context).textTheme.bodyMedium!
+                              .copyWith(color: colors.onSurface),
                         ),
                       ),
                     ],
@@ -300,17 +291,6 @@ class _SlotConfigDialogState extends BaseDialogState<SlotConfigDialog>
                 ),
               ),
             ),
-            if (errorMessage.value.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(22, 0, 22, 18),
-                child: CustomizedText.bodyMedium(
-                  errorMessage.value,
-                  color: errorLevel.value == 'E'
-                      ? ContentThemeColor.danger.color
-                      : ContentThemeColor.warning.color,
-                ),
-              ),
-            Divider(height: 1, thickness: 1, color: border),
             AppDialogActions(
               children: [
                 AppDialogAction(
@@ -319,8 +299,17 @@ class _SlotConfigDialogState extends BaseDialogState<SlotConfigDialog>
                   onPressed: () => Navigator.pop(context),
                 ),
                 AppDialogAction(
-                  label: S.of(context).save,
-                  onPressed: _onSubmit,
+                  label: !occupied
+                      ? s.save
+                      : slotType.value == PassSlotType.none
+                      ? s.slotDisable(gesture)
+                      : s.slotReplace(gesture),
+                  destructive: occupied,
+                  onPressed:
+                      slotType.value == PassSlotType.oath ||
+                          slotType.value == PassSlotType.unknown
+                      ? null
+                      : _onSubmit,
                 ),
               ],
             ),

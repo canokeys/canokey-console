@@ -2,12 +2,10 @@ import 'dart:convert';
 
 import 'package:base32/base32.dart';
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
+import 'package:canokey_console/helper/theme/console_style.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
-import 'package:canokey_console/helper/utils/ui_mixins.dart';
+import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/widgets/base_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:canokey_console/helper/widgets/form_validator.dart';
 import 'package:canokey_console/helper/widgets/spacing.dart';
 import 'package:canokey_console/helper/widgets/validators.dart';
@@ -16,7 +14,7 @@ import 'package:convert/convert.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-class AddAccountDialog extends BaseDialog with UIMixin {
+class AddAccountDialog extends BaseDialog {
   final Function(
     String name,
     String secretHex,
@@ -87,10 +85,8 @@ class AddAccountDialog extends BaseDialog with UIMixin {
   State<AddAccountDialog> createState() => _AddAccountDialogState();
 }
 
-class _AddAccountDialogState extends BaseDialogState<AddAccountDialog>
-    with UIMixin {
+class _AddAccountDialogState extends BaseDialogState<AddAccountDialog> {
   static const _kPadding = 24.0;
-  static const _kValidDigits = [6, 7, 8];
   static const _kLabelWidth = 90.0;
 
   late final _OathFormData formData;
@@ -121,7 +117,7 @@ class _AddAccountDialogState extends BaseDialogState<AddAccountDialog>
     final initValue = int.parse(data['counter']);
     final name = '$issuer:$account';
 
-    if (utf8.encode(name).length > 63) {
+    if (utf8.encode(name).length > 64) {
       formData.validator.addError('account', S.of(context).oathTooLong);
       formData.validator.formKey.currentState!.validate();
       return;
@@ -166,9 +162,9 @@ class _AddAccountDialogState extends BaseDialogState<AddAccountDialog>
           fieldName: 'issuer',
           autofocus: true,
         ),
-        Spacing.height(_kPadding),
+        Spacing.height(18),
         _buildTextField(label: S.of(context).oathAccount, fieldName: 'account'),
-        Spacing.height(_kPadding),
+        Spacing.height(18),
         _buildTextField(label: S.of(context).oathSecret, fieldName: 'secret'),
       ],
     );
@@ -184,22 +180,21 @@ class _AddAccountDialogState extends BaseDialogState<AddAccountDialog>
       autofocus: autofocus,
       controller: formData.validator.getController(fieldName),
       validator: formData.validator.getValidator(fieldName),
-      decoration: InputDecoration(
-        labelText: label,
-        border: outlineInputBorder,
-        floatingLabelBehavior: FloatingLabelBehavior.auto,
-      ),
+      decoration: InputDecoration(errorMaxLines: 3, labelText: label),
     );
   }
 
   Widget _buildTouchRequirement() {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: _kPadding),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Obx(
         () => AppDialogCheckbox(
           value: formData.requireTouch.value,
           onChanged: (value) => formData.requireTouch.value = value!,
-          title: CustomizedText.bodyMedium(S.of(context).oathRequireTouch),
+          title: Text(
+            S.of(context).oathRequireTouch,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
         ),
       ),
     );
@@ -209,12 +204,15 @@ class _AddAccountDialogState extends BaseDialogState<AddAccountDialog>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        CustomizedText.bodyMedium(S.of(context).oathAdvancedSettings),
-        Spacing.height(12),
+        Text(
+          S.of(context).oathAdvancedSettings,
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        Spacing.height(8),
         _buildTypeSelector(),
-        Spacing.height(12),
+        Spacing.height(8),
         _buildAlgorithmSelector(),
-        Spacing.height(12),
+        Spacing.height(8),
         _buildDigitsSelector(),
       ],
     );
@@ -229,7 +227,7 @@ class _AddAccountDialogState extends BaseDialogState<AddAccountDialog>
           if (type != null) formData.oathType.value = type;
         },
         child: Wrap(
-          spacing: _kPadding,
+          spacing: 8,
           children: OathType.values
               .map(
                 (type) => _buildRadioOption(
@@ -252,7 +250,7 @@ class _AddAccountDialogState extends BaseDialogState<AddAccountDialog>
           if (algo != null) formData.oathAlgorithm.value = algo;
         },
         child: Wrap(
-          spacing: _kPadding,
+          spacing: 8,
           children: OathAlgorithm.values
               .map(
                 (algo) => _buildRadioOption(
@@ -275,8 +273,8 @@ class _AddAccountDialogState extends BaseDialogState<AddAccountDialog>
           if (digits != null) formData.oathDigits.value = digits;
         },
         child: Wrap(
-          spacing: _kPadding,
-          children: _kValidDigits
+          spacing: 8,
+          children: oathDigitsOptions
               .map(
                 (digits) =>
                     _buildRadioOption(value: digits, label: digits.toString()),
@@ -288,28 +286,51 @@ class _AddAccountDialogState extends BaseDialogState<AddAccountDialog>
   }
 
   Widget _buildOptionRow({required String label, required Widget child}) {
-    return Row(
-      children: [
-        SizedBox(width: _kLabelWidth, child: CustomizedText.labelLarge(label)),
-        Expanded(child: child),
-      ],
+    final heading = Text(label, style: Theme.of(context).textTheme.labelLarge);
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth < 300 ||
+            MediaQuery.textScalerOf(context).scale(14) > 18) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [heading, child],
+          );
+        }
+        return Row(
+          children: [
+            SizedBox(width: _kLabelWidth, child: heading),
+            Expanded(child: child),
+          ],
+        );
+      },
     );
   }
 
   Widget _buildRadioOption<T>({required T value, required String label}) {
-    return InkWell(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Radio<T>(
-            value: value,
-            activeColor: contentTheme.primary,
-            visualDensity: getCompactDensity,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          Spacing.width(8),
-          CustomizedText.labelMedium(label),
-        ],
+    return Builder(
+      builder: (context) => InkWell(
+        borderRadius: ConsoleStyle.control,
+        onTap: () => RadioGroup.maybeOf<T>(context)?.onChanged(value),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Radio<T>(
+              value: value,
+              activeColor: Theme.of(context).colorScheme.primary,
+
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+            ),
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -332,7 +353,6 @@ class _AddAccountDialogState extends BaseDialogState<AddAccountDialog>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AppDialogHeader(title: S.of(context).oathAddAccount),
-          const Divider(height: 0, thickness: 1),
           Padding(
             padding: const EdgeInsets.all(_kPadding),
             child: Form(
@@ -349,17 +369,6 @@ class _AddAccountDialogState extends BaseDialogState<AddAccountDialog>
               ),
             ),
           ),
-          if (errorMessage.value.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.all(_kPadding),
-              child: CustomizedText.bodyMedium(
-                errorMessage.value,
-                color: errorLevel.value == 'E'
-                    ? ContentThemeColor.danger.color
-                    : ContentThemeColor.warning.color,
-              ),
-            ),
-          const Divider(height: 0, thickness: 1),
           AppDialogActions(
             children: [
               AppDialogAction(

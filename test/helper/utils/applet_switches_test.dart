@@ -1,17 +1,17 @@
 @Tags(['native'])
 library;
 
-import 'package:canokey_console/src/rust/frb_generated.dart';
 import 'dart:convert';
 
 import 'package:canokey_console/helper/utils/admin_card.dart';
 import 'package:canokey_console/helper/utils/apdu_transport.dart';
 import 'package:canokey_console/helper/utils/applet_switches.dart';
-import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/helper/utils/card_session.dart';
 import 'package:canokey_console/helper/utils/protocol_operation.dart';
-import 'package:canokey_console/src/rust/api/protocol.dart';
+import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/models/canokey.dart';
+import 'package:canokey_console/src/rust/api/protocol.dart';
+import 'package:canokey_console/src/rust/frb_generated.dart';
 import 'package:convert/convert.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -54,7 +54,10 @@ void main() {
           expect(available.contains(Func.keyboardKeymap), mask != 0x34);
           expect(available.contains(Func.led), mask != 0x34);
           expect(available.contains(Func.nfcSwitch), mask == 0x3F);
-          expect(available.contains(Func.factoryReset), link == CardMedium.usb);
+          expect(
+            available.contains(Func.factoryReset),
+            link == CardMedium.usb || model == 'Air',
+          );
           expect(status.pivEnabled, isFalse);
           final allOn = AppletSwitchStatus.fromConfig(
             firmwareVersion: status.firmwareVersion,

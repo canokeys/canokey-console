@@ -229,10 +229,10 @@ class S {
     return Intl.message('Press', name: 'homePress', desc: '', args: []);
   }
 
-  /// `to select an applet`
+  /// `Choose an app`
   String get homeSelect {
     return Intl.message(
-      'to select an applet',
+      'Choose an app',
       name: 'homeSelect',
       desc: '',
       args: [],
@@ -294,20 +294,20 @@ class S {
     );
   }
 
-  /// `Pull down or tap refresh, then hold your iPhone near your CanoKey, or insert it into the USB port`
+  /// `Pull down or tap Read device, then hold your iPhone near your CanoKey, or insert it into the USB port`
   String get iosPollCanoKeyPrompt {
     return Intl.message(
-      'Pull down or tap refresh, then hold your iPhone near your CanoKey, or insert it into the USB port',
+      'Pull down or tap Read device, then hold your iPhone near your CanoKey, or insert it into the USB port',
       name: 'iosPollCanoKeyPrompt',
       desc: '',
       args: [],
     );
   }
 
-  /// `Insert your CanoKey into the USB port and click the refresh button`
+  /// `Insert your CanoKey and select “Read device”. If a list appears, choose CanoKey.`
   String get webPollCanoKeyPrompt {
     return Intl.message(
-      'Insert your CanoKey into the USB port and click the refresh button',
+      'Insert your CanoKey and select “Read device”. If a list appears, choose CanoKey.',
       name: 'webPollCanoKeyPrompt',
       desc: '',
       args: [],
@@ -544,10 +544,10 @@ class S {
     return Intl.message('Enabled', name: 'enabled', desc: '', args: []);
   }
 
-  /// `No credential`
+  /// `No credentials to display`
   String get noCredential {
     return Intl.message(
-      'No credential',
+      'No credentials to display',
       name: 'noCredential',
       desc: '',
       args: [],
@@ -574,6 +574,26 @@ class S {
     return Intl.message(
       'Hold your iPhone near the CanoKey',
       name: 'iosAlertMessage',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Reading card. Keep the card still.`
+  String get iosReadingAlertMessage {
+    return Intl.message(
+      'Reading card. Keep the card still.',
+      name: 'iosReadingAlertMessage',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `You can move the card away now.`
+  String get iosRemoveCardMessage {
+    return Intl.message(
+      'You can move the card away now.',
+      name: 'iosRemoveCardMessage',
       desc: '',
       args: [],
     );
@@ -619,10 +639,10 @@ class S {
     );
   }
 
-  /// `Your browser does not support WebUSB`
+  /// `This browser does not support WebUSB. Use a WebUSB-compatible browser or the desktop app.`
   String get browserNotSupported {
     return Intl.message(
-      'Your browser does not support WebUSB',
+      'This browser does not support WebUSB. Use a WebUSB-compatible browser or the desktop app.',
       name: 'browserNotSupported',
       desc: '',
       args: [],
@@ -839,10 +859,10 @@ class S {
     );
   }
 
-  /// `Other Settings`
+  /// `App preferences`
   String get settingsOtherSettings {
     return Intl.message(
-      'Other Settings',
+      'App preferences',
       name: 'settingsOtherSettings',
       desc: '',
       args: [],
@@ -1299,16 +1319,6 @@ class S {
     return Intl.message(
       'Refreshing will discard your unsaved changes if the tag is read successfully.',
       name: 'ndefDiscardDraftDescription',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Scan or reconnect the CanoKey you used to read this NFC tag.`
-  String get ndefUseOriginalCard {
-    return Intl.message(
-      'Scan or reconnect the CanoKey you used to read this NFC tag.',
-      name: 'ndefUseOriginalCard',
       desc: '',
       args: [],
     );
@@ -2019,10 +2029,20 @@ class S {
     );
   }
 
-  /// `All data will be erased. Once confirmed, the CanoKey will blink multiple times. Please touch it each time you see a blink until the success prompt appears.`
+  /// `This permanently erases all data on CanoKey Air. The Admin PIN must already be blocked. Remove the card completely from the NFC field. For an external reader, put it back before selecting Reset. On a phone, scan it when prompted after selecting Reset.`
+  String get settingsResetAirPrompt {
+    return Intl.message(
+      'This permanently erases all data on CanoKey Air. The Admin PIN must already be blocked. Remove the card completely from the NFC field. For an external reader, put it back before selecting Reset. On a phone, scan it when prompted after selecting Reset.',
+      name: 'settingsResetAirPrompt',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `All data on your CanoKey will be permanently deleted. After confirming, touch your CanoKey every time the indicator flashes until the app reports that the reset is complete.`
   String get settingsResetAllPrompt {
     return Intl.message(
-      'All data will be erased. Once confirmed, the CanoKey will blink multiple times. Please touch it each time you see a blink until the success prompt appears.',
+      'All data on your CanoKey will be permanently deleted. After confirming, touch your CanoKey every time the indicator flashes until the app reports that the reset is complete.',
       name: 'settingsResetAllPrompt',
       desc: '',
       args: [],
@@ -2044,6 +2064,16 @@ class S {
     return Intl.message(
       'Cannot reset while the PIN is not blocked.',
       name: 'settingsResetConditionNotSatisfying',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `NFC presence confirmation failed. Remove the card completely and present it again for a new reset attempt.`
+  String get settingsResetAirPresenceFailed {
+    return Intl.message(
+      'NFC presence confirmation failed. Remove the card completely and present it again for a new reset attempt.',
+      name: 'settingsResetAirPresenceFailed',
       desc: '',
       args: [],
     );
@@ -2289,9 +2319,14 @@ class S {
     );
   }
 
-  /// `Too long`
+  /// `Issuer and account, including the colon, must fit in 64 UTF-8 bytes.`
   String get oathTooLong {
-    return Intl.message('Too long', name: 'oathTooLong', desc: '', args: []);
+    return Intl.message(
+      'Issuer and account, including the colon, must fit in 64 UTF-8 bytes.',
+      name: 'oathTooLong',
+      desc: '',
+      args: [],
+    );
   }
 
   /// `Counter`
@@ -2584,13 +2619,23 @@ class S {
     );
   }
 
-  /// `Set a WebAuthn PIN to manage sign-in credentials. Use 4 to 63 characters.`
-  String get webauthnSetPinPrompt {
+  /// `Use at most 63 UTF-8 bytes and no NUL characters.`
+  String get webauthnPinEncodingError {
     return Intl.message(
-      'Set a WebAuthn PIN to manage sign-in credentials. Use 4 to 63 characters.',
-      name: 'webauthnSetPinPrompt',
+      'Use at most 63 UTF-8 bytes and no NUL characters.',
+      name: 'webauthnPinEncodingError',
       desc: '',
       args: [],
+    );
+  }
+
+  /// `Use at least {min} characters and at most 63 UTF-8 bytes.`
+  String webauthnSetPinPrompt(Object min) {
+    return Intl.message(
+      'Use at least $min characters and at most 63 UTF-8 bytes.',
+      name: 'webauthnSetPinPrompt',
+      desc: '',
+      args: [min],
     );
   }
 
@@ -3049,10 +3094,10 @@ class S {
     );
   }
 
-  /// `X25519 keys are only supported in the key management slot 9D.`
+  /// `X25519 and X448 keys are only supported in the key management slot 9D.`
   String get pivX25519OnlyIn9D {
     return Intl.message(
-      'X25519 keys are only supported in the key management slot 9D.',
+      'X25519 and X448 keys are only supported in the key management slot 9D.',
       name: 'pivX25519OnlyIn9D',
       desc: '',
       args: [],
@@ -3069,10 +3114,10 @@ class S {
     );
   }
 
-  /// `X25519 cannot be used with certificates. Import the key without a certificate.`
+  /// `X25519 and X448 cannot be used with certificates. Import the key without a certificate.`
   String get pivX25519CannotUseCertificate {
     return Intl.message(
-      'X25519 cannot be used with certificates. Import the key without a certificate.',
+      'X25519 and X448 cannot be used with certificates. Import the key without a certificate.',
       name: 'pivX25519CannotUseCertificate',
       desc: '',
       args: [],
@@ -3199,10 +3244,10 @@ class S {
     );
   }
 
-  /// `For decryption or key agreement. X25519 supports key agreement only.`
+  /// `For decryption or key agreement. X25519 and X448 support key agreement only.`
   String get pivSlotKeyManagementHint {
     return Intl.message(
-      'For decryption or key agreement. X25519 supports key agreement only.',
+      'For decryption or key agreement. X25519 and X448 support key agreement only.',
       name: 'pivSlotKeyManagementHint',
       desc: '',
       args: [],
@@ -3229,10 +3274,10 @@ class S {
     );
   }
 
-  /// `CSR and certificates are disabled for X25519.`
+  /// `CSR and certificates are disabled for X25519 and X448.`
   String get pivX25519CertificateDisabled {
     return Intl.message(
-      'CSR and certificates are disabled for X25519.',
+      'CSR and certificates are disabled for X25519 and X448.',
       name: 'pivX25519CertificateDisabled',
       desc: '',
       args: [],
@@ -3349,6 +3394,16 @@ class S {
     return Intl.message(
       'Enter the 24-byte management key for this operation.',
       name: 'pivManualManagementKeyDescription',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Reserved or duplicate ID`
+  String get pivInvalidAlgorithmId {
+    return Intl.message(
+      'Reserved or duplicate ID',
+      name: 'pivInvalidAlgorithmId',
       desc: '',
       args: [],
     );
@@ -4106,6 +4161,46 @@ class S {
       name: 'pivInvalidSeedLength',
       desc: '',
       args: [length],
+    );
+  }
+
+  /// `Derive Secret from Peer Public Key`
+  String get pivDeriveSecret {
+    return Intl.message(
+      'Derive Secret from Peer Public Key',
+      name: 'pivDeriveSecret',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Select a raw peer public key of {length} bytes.`
+  String pivInvalidPeerLength(Object length) {
+    return Intl.message(
+      'Select a raw peer public key of $length bytes.',
+      name: 'pivInvalidPeerLength',
+      desc: '',
+      args: [length],
+    );
+  }
+
+  /// `The certificate exceeds the slot capacity.`
+  String get pivCertificateTooLarge {
+    return Intl.message(
+      'The certificate exceeds the slot capacity.',
+      name: 'pivCertificateTooLarge',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The ML-DSA-87 self-signed certificate exceeds the slot capacity. Save it as PEM. Any existing certificate stays in the slot.`
+  String get pivCertificateExportOnly {
+    return Intl.message(
+      'The ML-DSA-87 self-signed certificate exceeds the slot capacity. Save it as PEM. Any existing certificate stays in the slot.',
+      name: 'pivCertificateExportOnly',
+      desc: '',
+      args: [],
     );
   }
 
@@ -5054,20 +5149,20 @@ class S {
     );
   }
 
-  /// `Clear Saved PINs`
+  /// `Clear PINs saved on this device`
   String get settingsClearPinCache {
     return Intl.message(
-      'Clear Saved PINs',
+      'Clear PINs saved on this device',
       name: 'settingsClearPinCache',
       desc: '',
       args: [],
     );
   }
 
-  /// `Are you sure you want to clear all saved PINs from this device?`
+  /// `Clear all PINs saved on this device?`
   String get settingsClearPinCachePrompt {
     return Intl.message(
-      'Are you sure you want to clear all saved PINs from this device?',
+      'Clear all PINs saved on this device?',
       name: 'settingsClearPinCachePrompt',
       desc: '',
       args: [],
@@ -5807,21 +5902,6 @@ class S {
   /// `Manage`
   String get pivManage {
     return Intl.message('Manage', name: 'pivManage', desc: '', args: []);
-  }
-
-  /// `macOS login`
-  String get pivMacLogin {
-    return Intl.message('macOS login', name: 'pivMacLogin', desc: '', args: []);
-  }
-
-  /// `Sign in to macOS using your PIV certificates.`
-  String get pivMacLoginDescription {
-    return Intl.message(
-      'Sign in to macOS using your PIV certificates.',
-      name: 'pivMacLoginDescription',
-      desc: '',
-      args: [],
-    );
   }
 
   /// `Certificate information`
@@ -6589,10 +6669,10 @@ class S {
     );
   }
 
-  /// `A different CanoKey was detected. Refresh PIV to load its slot information.`
+  /// `Operation stopped. A different CanoKey was detected. Retry with the original key or refresh PIV to use this one.`
   String get pivSlotCardChanged {
     return Intl.message(
-      'A different CanoKey was detected. Refresh PIV to load its slot information.',
+      'Operation stopped. A different CanoKey was detected. Retry with the original key or refresh PIV to use this one.',
       name: 'pivSlotCardChanged',
       desc: '',
       args: [],
@@ -6637,6 +6717,1231 @@ class S {
       desc: '',
       args: [],
     );
+  }
+
+  /// `Advanced PIV settings`
+  String get pivAdvanced {
+    return Intl.message(
+      'Advanced PIV settings',
+      name: 'pivAdvanced',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Reset PIN, PUK and retries`
+  String get pivRetryReset {
+    return Intl.message(
+      'Reset PIN, PUK and retries',
+      name: 'pivRetryReset',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `One PIN attempt left. Check your PIN before continuing.`
+  String get pivLastTry {
+    return Intl.message(
+      'One PIN attempt left. Check your PIN before continuing.',
+      name: 'pivLastTry',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `PIN locked. Use your PUK to unlock it.`
+  String get pivRecovery {
+    return Intl.message(
+      'PIN locked. Use your PUK to unlock it.',
+      name: 'pivRecovery',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `PIN locked. PUK recovery is unavailable.`
+  String get pivNoRecovery {
+    return Intl.message(
+      'PIN locked. PUK recovery is unavailable.',
+      name: 'pivNoRecovery',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Show management key`
+  String get pivShowKey {
+    return Intl.message(
+      'Show management key',
+      name: 'pivShowKey',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Hide management key`
+  String get pivHideKey {
+    return Intl.message(
+      'Hide management key',
+      name: 'pivHideKey',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Review changes`
+  String get pivReviewChanges {
+    return Intl.message(
+      'Review changes',
+      name: 'pivReviewChanges',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Keep`
+  String get pivKeep {
+    return Intl.message('Keep', name: 'pivKeep', desc: '', args: []);
+  }
+
+  /// `Replace`
+  String get pivReplace {
+    return Intl.message('Replace', name: 'pivReplace', desc: '', args: []);
+  }
+
+  /// `Create`
+  String get pivAdd {
+    return Intl.message('Create', name: 'pivAdd', desc: '', args: []);
+  }
+
+  /// `Use existing key`
+  String get pivReuse {
+    return Intl.message(
+      'Use existing key',
+      name: 'pivReuse',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The private key and its policies will stay unchanged.`
+  String get pivWillKeepKey {
+    return Intl.message(
+      'The private key and its policies will stay unchanged.',
+      name: 'pivWillKeepKey',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The existing certificate will stay in this slot and may no longer match the new key.`
+  String get pivKeepOldCert {
+    return Intl.message(
+      'The existing certificate will stay in this slot and may no longer match the new key.',
+      name: 'pivKeepOldCert',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This replaces the current certificate. Export it first if needed.`
+  String get pivWriteCertWarning {
+    return Intl.message(
+      'This replaces the current certificate. Export it first if needed.',
+      name: 'pivWriteCertWarning',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Replacing a private key is irreversible. You could lose access to accounts or encrypted files.`
+  String get pivWriteKeyWarning {
+    return Intl.message(
+      'Replacing a private key is irreversible. You could lose access to accounts or encrypted files.',
+      name: 'pivWriteKeyWarning',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Replace certificate`
+  String get pivReplaceCertificate {
+    return Intl.message(
+      'Replace certificate',
+      name: 'pivReplaceCertificate',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Create key and replace certificate`
+  String get pivCreateReplace {
+    return Intl.message(
+      'Create key and replace certificate',
+      name: 'pivCreateReplace',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Replace key and certificate`
+  String get pivReplaceBoth {
+    return Intl.message(
+      'Replace key and certificate',
+      name: 'pivReplaceBoth',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Replace private key`
+  String get pivReplaceKey {
+    return Intl.message(
+      'Replace private key',
+      name: 'pivReplaceKey',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This device cannot confirm whether a key exists. Continuing may replace a private key.`
+  String get pivUnknownKey {
+    return Intl.message(
+      'This device cannot confirm whether a key exists. Continuing may replace a private key.',
+      name: 'pivUnknownKey',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Check the original card`
+  String get pivCheckAgain {
+    return Intl.message(
+      'Check the original card',
+      name: 'pivCheckAgain',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No changes made. Check the card and credentials.`
+  String get pivNothingWritten {
+    return Intl.message(
+      'No changes made. Check the card and credentials.',
+      name: 'pivNothingWritten',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The card or slot no longer matches the preview, or could not be checked. Nothing was written.`
+  String get pivStateChanged {
+    return Intl.message(
+      'The card or slot no longer matches the preview, or could not be checked. Nothing was written.',
+      name: 'pivStateChanged',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The key was created. The remaining steps did not finish. Check the key and use it to continue.`
+  String get pivKeyPartial {
+    return Intl.message(
+      'The key was created. The remaining steps did not finish. Check the key and use it to continue.',
+      name: 'pivKeyPartial',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The private key is in place. Certificate storage is unconfirmed. Check the slot before continuing.`
+  String get pivCertPending {
+    return Intl.message(
+      'The private key is in place. Certificate storage is unconfirmed. Check the slot before continuing.',
+      name: 'pivCertPending',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Write outcome unknown. Check the slot on the same card before making any more changes.`
+  String get pivWriteUnknown {
+    return Intl.message(
+      'Write outcome unknown. Check the slot on the same card before making any more changes.',
+      name: 'pivWriteUnknown',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Write completed. Read the card again to update the list.`
+  String get pivDoneRefresh {
+    return Intl.message(
+      'Write completed. Read the card again to update the list.',
+      name: 'pivDoneRefresh',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Certificate expired`
+  String get pivExpired {
+    return Intl.message(
+      'Certificate expired',
+      name: 'pivExpired',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Certificate not yet valid`
+  String get pivNotYetValid {
+    return Intl.message(
+      'Certificate not yet valid',
+      name: 'pivNotYetValid',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Key match not checked`
+  String get pivNotChecked {
+    return Intl.message(
+      'Key match not checked',
+      name: 'pivNotChecked',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Key agreement`
+  String get pivAgreeGroup {
+    return Intl.message(
+      'Key agreement',
+      name: 'pivAgreeGroup',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Key encapsulation`
+  String get pivKemGroup {
+    return Intl.message(
+      'Key encapsulation',
+      name: 'pivKemGroup',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Signing`
+  String get pivSigningGroup {
+    return Intl.message('Signing', name: 'pivSigningGroup', desc: '', args: []);
+  }
+
+  /// `RSA and elliptic curves`
+  String get pivGeneralGroup {
+    return Intl.message(
+      'RSA and elliptic curves',
+      name: 'pivGeneralGroup',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Derive a shared secret with a peer. Cannot sign or create a CSR.`
+  String get pivAgreementHint {
+    return Intl.message(
+      'Derive a shared secret with a peer. Cannot sign or create a CSR.',
+      name: 'pivAgreementHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Decapsulate ciphertext to recover a shared secret. Cannot sign or create a CSR.`
+  String get pivKemHint {
+    return Intl.message(
+      'Decapsulate ciphertext to recover a shared secret. Cannot sign or create a CSR.',
+      name: 'pivKemHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Use for signatures. Check your software supports this algorithm.`
+  String get pivSignHint {
+    return Intl.message(
+      'Use for signatures. Check your software supports this algorithm.',
+      name: 'pivSignHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Extensions are disabled. Only standard PIV algorithms are available.`
+  String get pivNoExtensions {
+    return Intl.message(
+      'Extensions are disabled. Only standard PIV algorithms are available.',
+      name: 'pivNoExtensions',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Algorithm IDs are incomplete. Only standard algorithms are available.`
+  String get pivLimitedMap {
+    return Intl.message(
+      'Algorithm IDs are incomplete. Only standard algorithms are available.',
+      name: 'pivLimitedMap',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Create a certificate signing request to send to your certificate authority.`
+  String get pivCsrHint {
+    return Intl.message(
+      'Create a certificate signing request to send to your certificate authority.',
+      name: 'pivCsrHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `PIN and recovery`
+  String get pivCredentials {
+    return Intl.message(
+      'PIN and recovery',
+      name: 'pivCredentials',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `For signing documents and messages.`
+  String get pivSelectForSigning {
+    return Intl.message(
+      'For signing documents and messages.',
+      name: 'pivSelectForSigning',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Key and certificate slots`
+  String get pivSlotShortcut {
+    return Intl.message(
+      'Key and certificate slots',
+      name: 'pivSlotShortcut',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Compared with the previous read`
+  String get pivCompared {
+    return Intl.message(
+      'Compared with the previous read',
+      name: 'pivCompared',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Unchanged`
+  String get pivUnchanged {
+    return Intl.message('Unchanged', name: 'pivUnchanged', desc: '', args: []);
+  }
+
+  /// `Changed`
+  String get pivChanged {
+    return Intl.message('Changed', name: 'pivChanged', desc: '', args: []);
+  }
+
+  /// `Import key and replace certificate`
+  String get pivImportReplace {
+    return Intl.message(
+      'Import key and replace certificate',
+      name: 'pivImportReplace',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The current key cannot be reused. Continuing will generate a new key.`
+  String get pivKeyNotReadable {
+    return Intl.message(
+      'The current key cannot be reused. Continuing will generate a new key.',
+      name: 'pivKeyNotReadable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Supports signing. Self-signed certificates must be exported as PEM and cannot be stored in this slot.`
+  String get pivSigningLimit {
+    return Intl.message(
+      'Supports signing. Self-signed certificates must be exported as PEM and cannot be stored in this slot.',
+      name: 'pivSigningLimit',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `For signing or encryption, depending on the algorithm and your software.`
+  String get pivGeneralHint {
+    return Intl.message(
+      'For signing or encryption, depending on the algorithm and your software.',
+      name: 'pivGeneralHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Operation stopped. A different CanoKey was detected. Retry with the original CanoKey.`
+  String get useOriginalCard {
+    return Intl.message(
+      'Operation stopped. A different CanoKey was detected. Retry with the original CanoKey.',
+      name: 'useOriginalCard',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Default order`
+  String get orderCard {
+    return Intl.message('Default order', name: 'orderCard', desc: '', args: []);
+  }
+
+  /// `Sort by name`
+  String get orderName {
+    return Intl.message('Sort by name', name: 'orderName', desc: '', args: []);
+  }
+
+  /// `New code`
+  String get otpNext {
+    return Intl.message('New code', name: 'otpNext', desc: '', args: []);
+  }
+
+  /// `Touch for code`
+  String get otpTouch {
+    return Intl.message('Touch for code', name: 'otpTouch', desc: '', args: []);
+  }
+
+  /// `Read again for a code`
+  String get otpRead {
+    return Intl.message(
+      'Read again for a code',
+      name: 'otpRead',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Change device admin PIN`
+  String get deviceAdminPin {
+    return Intl.message(
+      'Change device admin PIN',
+      name: 'deviceAdminPin',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Device security`
+  String get deviceSecurity {
+    return Intl.message(
+      'Device security',
+      name: 'deviceSecurity',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Recovery and reset`
+  String get recoveryReset {
+    return Intl.message(
+      'Recovery and reset',
+      name: 'recoveryReset',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Access will be disabled for {items}.`
+  String disableInterfaces(Object items) {
+    return Intl.message(
+      'Access will be disabled for $items.',
+      name: 'disableInterfaces',
+      desc: '',
+      args: [items],
+    );
+  }
+
+  /// `Touch output · {gesture}`
+  String slotTitle(Object gesture) {
+    return Intl.message(
+      'Touch output · $gesture',
+      name: 'slotTitle',
+      desc: '',
+      args: [gesture],
+    );
+  }
+
+  /// `Replace {gesture} output`
+  String slotReplace(Object gesture) {
+    return Intl.message(
+      'Replace $gesture output',
+      name: 'slotReplace',
+      desc: '',
+      args: [gesture],
+    );
+  }
+
+  /// `Disable {gesture} output`
+  String slotDisable(Object gesture) {
+    return Intl.message(
+      'Disable $gesture output',
+      name: 'slotDisable',
+      desc: '',
+      args: [gesture],
+    );
+  }
+
+  /// `The current {mode} setting will be removed. This cannot be undone.`
+  String slotWarning(Object mode) {
+    return Intl.message(
+      'The current $mode setting will be removed. This cannot be undone.',
+      name: 'slotWarning',
+      desc: '',
+      args: [mode],
+    );
+  }
+
+  /// `Enter 40 hexadecimal characters (20 bytes).`
+  String get hmacKeyHint {
+    return Intl.message(
+      'Enter 40 hexadecimal characters (20 bytes).',
+      name: 'hmacKeyHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `User PIN locked`
+  String get pgpUserLocked {
+    return Intl.message(
+      'User PIN locked',
+      name: 'pgpUserLocked',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The admin PIN and reset code have no attempts left. The user PIN cannot be unblocked.`
+  String get pgpNoRecovery {
+    return Intl.message(
+      'The admin PIN and reset code have no attempts left. The user PIN cannot be unblocked.',
+      name: 'pgpNoRecovery',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `New limit (1–15)`
+  String get pgpNewLimit {
+    return Intl.message(
+      'New limit (1–15)',
+      name: 'pgpNewLimit',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Reset PINs and set limits`
+  String get pgpResetLimits {
+    return Intl.message(
+      'Reset PINs and set limits',
+      name: 'pgpResetLimits',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Leaving now will discard your changes. They have not been written to CanoKey.`
+  String get leaveDraft {
+    return Intl.message(
+      'Leaving now will discard your changes. They have not been written to CanoKey.',
+      name: 'leaveDraft',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Discard changes`
+  String get discardChanges {
+    return Intl.message(
+      'Discard changes',
+      name: 'discardChanges',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Keep editing`
+  String get keepEditing {
+    return Intl.message(
+      'Keep editing',
+      name: 'keepEditing',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Copy selection`
+  String get logsSelection {
+    return Intl.message(
+      'Copy selection',
+      name: 'logsSelection',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Copy redacted logs`
+  String get logsSafe {
+    return Intl.message(
+      'Copy redacted logs',
+      name: 'logsSafe',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Clear logs`
+  String get logsClear {
+    return Intl.message('Clear logs', name: 'logsClear', desc: '', args: []);
+  }
+
+  /// `Delete all logs from this session?`
+  String get logsClearPrompt {
+    return Intl.message(
+      'Delete all logs from this session?',
+      name: 'logsClearPrompt',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Copy all original logs`
+  String get logsFull {
+    return Intl.message(
+      'Copy all original logs',
+      name: 'logsFull',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Full logs can contain account names and device identifiers. Review before sharing.`
+  String get logsFullPrompt {
+    return Intl.message(
+      'Full logs can contain account names and device identifiers. Review before sharing.',
+      name: 'logsFullPrompt',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Credential ID`
+  String get webCredentialId {
+    return Intl.message(
+      'Credential ID',
+      name: 'webCredentialId',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Delete credential`
+  String get confirmDeleteCredential {
+    return Intl.message(
+      'Delete credential',
+      name: 'confirmDeleteCredential',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Hide secret`
+  String get hideSecret {
+    return Intl.message('Hide secret', name: 'hideSecret', desc: '', args: []);
+  }
+
+  /// `Show secret`
+  String get revealSecret {
+    return Intl.message(
+      'Show secret',
+      name: 'revealSecret',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Device details`
+  String get deviceDetails {
+    return Intl.message(
+      'Device details',
+      name: 'deviceDetails',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This cannot be undone. Make sure you have another way to sign in to this site.`
+  String get webDeleteWarning {
+    return Intl.message(
+      'This cannot be undone. Make sure you have another way to sign in to this site.',
+      name: 'webDeleteWarning',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Expand navigation`
+  String get expandNav {
+    return Intl.message(
+      'Expand navigation',
+      name: 'expandNav',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Collapse navigation`
+  String get collapseNav {
+    return Intl.message(
+      'Collapse navigation',
+      name: 'collapseNav',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Open an app, then follow the instructions to read your CanoKey.`
+  String get homeIntro {
+    return Intl.message(
+      'Open an app, then follow the instructions to read your CanoKey.',
+      name: 'homeIntro',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Manage passkeys and the authenticator PIN`
+  String get taskWebAuthn {
+    return Intl.message(
+      'Manage passkeys and the authenticator PIN',
+      name: 'taskWebAuthn',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `View and copy one-time passwords`
+  String get taskOtp {
+    return Intl.message(
+      'View and copy one-time passwords',
+      name: 'taskOtp',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Configure short and long touch output`
+  String get taskPass {
+    return Intl.message(
+      'Configure short and long touch output',
+      name: 'taskPass',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Manage certificates and key slots`
+  String get taskPiv {
+    return Intl.message(
+      'Manage certificates and key slots',
+      name: 'taskPiv',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Manage signing, decryption and authentication keys`
+  String get taskOpenPgp {
+    return Intl.message(
+      'Manage signing, decryption and authentication keys',
+      name: 'taskOpenPgp',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Read and write NFC tags`
+  String get taskNdef {
+    return Intl.message(
+      'Read and write NFC tags',
+      name: 'taskNdef',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Want to open your favorite app directly?`
+  String get homeShortcut {
+    return Intl.message(
+      'Want to open your favorite app directly?',
+      name: 'homeShortcut',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Change the start page in Settings.`
+  String get homePreference {
+    return Intl.message(
+      'Change the start page in Settings.',
+      name: 'homePreference',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Waiting to read`
+  String get waitingToRead {
+    return Intl.message(
+      'Waiting to read',
+      name: 'waitingToRead',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Read CanoKey`
+  String get readKey {
+    return Intl.message('Read CanoKey', name: 'readKey', desc: '', args: []);
+  }
+
+  /// `Read device`
+  String get readDevice {
+    return Intl.message('Read device', name: 'readDevice', desc: '', args: []);
+  }
+
+  /// `Can’t see your CanoKey?`
+  String get missingDevice {
+    return Intl.message(
+      'Can’t see your CanoKey?',
+      name: 'missingDevice',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Check the USB connection and read the device again.`
+  String get checkUsb {
+    return Intl.message(
+      'Check the USB connection and read the device again.',
+      name: 'checkUsb',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Delete OTP account`
+  String get deleteOtpAccount {
+    return Intl.message(
+      'Delete OTP account',
+      name: 'deleteOtpAccount',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `One-time passwords`
+  String get otpTitle {
+    return Intl.message(
+      'One-time passwords',
+      name: 'otpTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Code`
+  String get otpValue {
+    return Intl.message('Code', name: 'otpValue', desc: '', args: []);
+  }
+
+  /// `No OTP accounts yet`
+  String get otpEmpty {
+    return Intl.message(
+      'No OTP accounts yet',
+      name: 'otpEmpty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No matching accounts`
+  String get otpNoResults {
+    return Intl.message(
+      'No matching accounts',
+      name: 'otpNoResults',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Clear search`
+  String get clearSearch {
+    return Intl.message(
+      'Clear search',
+      name: 'clearSearch',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Site / RP ID`
+  String get credentialSite {
+    return Intl.message(
+      'Site / RP ID',
+      name: 'credentialSite',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `User`
+  String get credentialUser {
+    return Intl.message('User', name: 'credentialUser', desc: '', args: []);
+  }
+
+  /// `Insert and read your CanoKey to see firmware and available features.`
+  String get settingsRead {
+    return Intl.message(
+      'Insert and read your CanoKey to see firmware and available features.',
+      name: 'settingsRead',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Permanently delete all data on this device.`
+  String get settingsResetImpact {
+    return Intl.message(
+      'Permanently delete all data on this device.',
+      name: 'settingsResetImpact',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Reset the entire CanoKey?`
+  String get settingsResetTitle {
+    return Intl.message(
+      'Reset the entire CanoKey?',
+      name: 'settingsResetTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Reset entire device`
+  String get settingsResetConfirm {
+    return Intl.message(
+      'Reset entire device',
+      name: 'settingsResetConfirm',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Welcome to CanoKey`
+  String get homeWelcome {
+    return Intl.message(
+      'Welcome to CanoKey',
+      name: 'homeWelcome',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Connect your CanoKey via USB, then open an app to read it.`
+  String get homeUsb {
+    return Intl.message(
+      'Connect your CanoKey via USB, then open an app to read it.',
+      name: 'homeUsb',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Open an app, then follow the instructions to scan your CanoKey.`
+  String get homeNfc {
+    return Intl.message(
+      'Open an app, then follow the instructions to scan your CanoKey.',
+      name: 'homeNfc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Select an app to use your CanoKey over NFC or USB.`
+  String get homeAndroid {
+    return Intl.message(
+      'Select an app to use your CanoKey over NFC or USB.',
+      name: 'homeAndroid',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Configured`
+  String get passConfigured {
+    return Intl.message(
+      'Configured',
+      name: 'passConfigured',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Not configured`
+  String get passUnconfigured {
+    return Intl.message(
+      'Not configured',
+      name: 'passUnconfigured',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Writing to CanoKey…`
+  String get ndefWriting {
+    return Intl.message(
+      'Writing to CanoKey…',
+      name: 'ndefWriting',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Key and certificate actions`
+  String get pivOpenSlot {
+    return Intl.message(
+      'Key and certificate actions',
+      name: 'pivOpenSlot',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Open the slot to load certificate details.`
+  String get pivCertificatePending {
+    return Intl.message(
+      'Open the slot to load certificate details.',
+      name: 'pivCertificatePending',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `CanoKey disconnected`
+  String get deviceDisconnected {
+    return Intl.message(
+      'CanoKey disconnected',
+      name: 'deviceDisconnected',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Waiting for touch…`
+  String get otpTouchPending {
+    return Intl.message(
+      'Waiting for touch…',
+      name: 'otpTouchPending',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Matches the last device data`
+  String get ndefSynced {
+    return Intl.message(
+      'Matches the last device data',
+      name: 'ndefSynced',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Reset one app`
+  String get settingsResetSingle {
+    return Intl.message(
+      'Reset one app',
+      name: 'settingsResetSingle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Delete data from the selected app only. Other apps keep their data.`
+  String get settingsSingleImpact {
+    return Intl.message(
+      'Delete data from the selected app only. Other apps keep their data.',
+      name: 'settingsSingleImpact',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Show all retired slots`
+  String get pivAllRetired {
+    return Intl.message(
+      'Show all retired slots',
+      name: 'pivAllRetired',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No retired slots in use`
+  String get pivNoRetired {
+    return Intl.message(
+      'No retired slots in use',
+      name: 'pivNoRetired',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Import key or certificate`
+  String get pivImportMaterial {
+    return Intl.message(
+      'Import key or certificate',
+      name: 'pivImportMaterial',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `PIV management`
+  String get pivAdmin {
+    return Intl.message('PIV management', name: 'pivAdmin', desc: '', args: []);
   }
 }
 

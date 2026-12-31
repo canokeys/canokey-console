@@ -1,15 +1,12 @@
 import 'package:canokey_console/generated/l10n.dart';
+import 'package:canokey_console/helper/theme/console_style.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
-import 'package:canokey_console/helper/utils/ui_mixins.dart';
 import 'package:canokey_console/helper/widgets/base_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_container.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:canokey_console/helper/widgets/spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-class SetDefaultDialog extends BaseDialog with UIMixin {
+class SetDefaultDialog extends BaseDialog {
   final String name;
   final Function(int slot, bool withEnter) onSetDefault;
 
@@ -35,8 +32,7 @@ class SetDefaultDialog extends BaseDialog with UIMixin {
   State<SetDefaultDialog> createState() => _SetDefaultDialogState();
 }
 
-class _SetDefaultDialogState extends BaseDialogState<SetDefaultDialog>
-    with UIMixin {
+class _SetDefaultDialogState extends BaseDialogState<SetDefaultDialog> {
   static const double _contentPadding = 24;
   static const double _slotLabelWidth = 80;
   static const double _iconSize = 22;
@@ -49,9 +45,12 @@ class _SetDefaultDialogState extends BaseDialogState<SetDefaultDialog>
       children: [
         SizedBox(
           width: _slotLabelWidth,
-          child: CustomizedText.labelLarge(S.of(context).oathSlot),
+          child: Text(
+            S.of(context).oathSlot,
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
         ),
-        _buildSlotPopupMenu(),
+        Flexible(child: _buildSlotPopupMenu()),
       ],
     );
   }
@@ -62,22 +61,31 @@ class _SetDefaultDialogState extends BaseDialogState<SetDefaultDialog>
         _buildPopupMenuItem(S.of(context).passSlotShort, () => slot.value = 1),
         _buildPopupMenuItem(S.of(context).passSlotLong, () => slot.value = 2),
       ],
-      child: CustomizedContainer.bordered(
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        decoration: BoxDecoration(
+          borderRadius: ConsoleStyle.control,
+          border: Border.all(color: Theme.of(context).colorScheme.outline),
+        ),
         padding: Spacing.xy(12, 8),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            CustomizedText.labelMedium(
-              slot.value == 1
-                  ? S.of(context).passSlotShort
-                  : S.of(context).passSlotLong,
-              color: contentTheme.onBackground,
+            Flexible(
+              child: Text(
+                slot.value == 1
+                    ? S.of(context).passSlotShort
+                    : S.of(context).passSlotLong,
+                style: Theme.of(context).textTheme.labelMedium!
+                    .copyWith(color: Theme.of(context).colorScheme.onSurface),
+              ),
             ),
             Container(
               margin: const EdgeInsets.only(left: 4),
               child: Icon(
                 Icons.expand_more_outlined,
                 size: _iconSize,
-                color: contentTheme.onBackground,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
           ],
@@ -89,9 +97,9 @@ class _SetDefaultDialogState extends BaseDialogState<SetDefaultDialog>
   PopupMenuItem _buildPopupMenuItem(String text, VoidCallback onTap) {
     return PopupMenuItem(
       padding: Spacing.xy(_contentPadding, 8),
-      height: 10,
+      height: 48,
       onTap: onTap,
-      child: CustomizedText.bodySmall(text),
+      child: Text(text, style: Theme.of(context).textTheme.bodySmall),
     );
   }
 
@@ -99,7 +107,10 @@ class _SetDefaultDialogState extends BaseDialogState<SetDefaultDialog>
     return AppDialogCheckbox(
       value: withEnter.value,
       onChanged: (value) => withEnter.value = value!,
-      title: CustomizedText.bodyMedium(S.of(context).passSlotWithEnter),
+      title: Text(
+        S.of(context).passSlotWithEnter,
+        style: Theme.of(context).textTheme.bodyMedium,
+      ),
     );
   }
 
@@ -111,13 +122,13 @@ class _SetDefaultDialogState extends BaseDialogState<SetDefaultDialog>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AppDialogHeader(title: S.of(context).oathSetDefault),
-          const Divider(height: 0, thickness: 1),
           Padding(
             padding: const EdgeInsets.all(_contentPadding),
             child: Column(
               children: [
-                CustomizedText.labelLarge(
+                Text(
                   S.of(context).oathSetDefaultPrompt(widget.name),
+                  style: Theme.of(context).textTheme.labelLarge,
                 ),
                 Spacing.height(_contentPadding),
                 _buildSlotSelector(),
@@ -126,17 +137,6 @@ class _SetDefaultDialogState extends BaseDialogState<SetDefaultDialog>
               ],
             ),
           ),
-          if (errorMessage.value.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.all(_contentPadding),
-              child: CustomizedText.bodyMedium(
-                errorMessage.value,
-                color: errorLevel.value == 'E'
-                    ? ContentThemeColor.danger.color
-                    : ContentThemeColor.warning.color,
-              ),
-            ),
-          const Divider(height: 0, thickness: 1),
           AppDialogActions(
             children: [
               AppDialogAction(
@@ -146,11 +146,17 @@ class _SetDefaultDialogState extends BaseDialogState<SetDefaultDialog>
                 destructive: false,
               ),
               AppDialogAction(
-                label: S.of(context).save,
+                label: S
+                    .of(context)
+                    .slotReplace(
+                      slot.value == 1
+                          ? S.of(context).passSlotShort
+                          : S.of(context).passSlotLong,
+                    ),
                 onPressed: () =>
                     widget.onSetDefault(slot.value, withEnter.value),
                 secondary: false,
-                destructive: false,
+                destructive: true,
               ),
             ],
           ),

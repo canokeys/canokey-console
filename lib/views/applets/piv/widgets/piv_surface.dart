@@ -1,57 +1,37 @@
 import 'dart:async';
 
+import 'package:canokey_console/helper/theme/console_style.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:canokey_console/helper/widgets/customized_text_style.dart';
 
 abstract final class PivStyle {
-  static const primary = Color(0xff009b83);
-  static bool dark(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark;
-  static Color danger(BuildContext context) => dark(context)
-      ? Theme.of(context).colorScheme.error
-      : const Color(0xffe63652);
+  static Color danger(BuildContext context) =>
+      Theme.of(context).colorScheme.error;
   static Color ink(BuildContext context) =>
-      dark(context) ? const Color(0xffe6edf4) : const Color(0xff182536);
+      Theme.of(context).colorScheme.onSurface;
   static Color muted(BuildContext context) =>
-      dark(context) ? const Color(0xffa5b3c4) : const Color(0xff748196);
+      Theme.of(context).colorScheme.onSurfaceVariant;
   static Color border(BuildContext context) =>
-      dark(context) ? const Color(0xff35414c) : const Color(0xffe5edf2);
+      Theme.of(context).colorScheme.outlineVariant;
   static Color soft(BuildContext context) =>
-      dark(context) ? const Color(0xff26343d) : const Color(0xfff4f7f9);
+      Theme.of(context).colorScheme.surfaceContainer;
   static Color surface(BuildContext context) =>
-      dark(context) ? const Color(0xff202b34) : Colors.white;
-  // Resolve each font weight once; copying a style must not start a new
-  // Google Fonts loading future for every label on every rebuild.
-  static final TextStyle _regular = GoogleFonts.ibmPlexSans(
-    fontWeight: FontWeight.w400,
-  ).copyWith(fontFamilyFallback: CustomizedTextStyle.cjkFontFallback);
-  static final TextStyle _semibold = GoogleFonts.ibmPlexSans(
-    fontWeight: FontWeight.w600,
-  ).copyWith(fontFamilyFallback: CustomizedTextStyle.cjkFontFallback);
+      Theme.of(context).colorScheme.surface;
   static TextStyle text(
     BuildContext context,
     double size, {
     bool bold = false,
     bool secondary = false,
-  }) => (bold ? _semibold : _regular).copyWith(
-    fontSize: size,
+  }) => Theme.of(context).textTheme.bodyMedium!.copyWith(
+    fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
+    fontSize: size < 13 ? 13 : size,
     height: 1.4,
     color: secondary ? muted(context) : ink(context),
     letterSpacing: 0,
   );
 
-  static double buttonHeight(BuildContext context) =>
-      44 +
-      (MediaQuery.textScalerOf(context).scale(13) - 13).clamp(
-            0,
-            double.infinity,
-          ) *
-          2.8;
-
   static TextStyle monospace(BuildContext context, double size) =>
-      text(context, size).copyWith(fontFamily: 'CanoKey Mono');
+      text(context, size).copyWith(fontFamily: ConsoleStyle.mono);
 }
 
 class PivSurface extends StatelessWidget {
@@ -59,7 +39,7 @@ class PivSurface extends StatelessWidget {
     super.key,
     required this.child,
     this.danger = false,
-    this.padding = const EdgeInsets.all(18),
+    this.padding = EdgeInsets.zero,
     this.tinted = false,
   });
   final Widget child;
@@ -69,48 +49,12 @@ class PivSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: danger
-        ? (PivStyle.dark(context)
-              ? const Color(0xff39292f)
-              : const Color(0xfffff8f9))
+        ? Theme.of(context).colorScheme.errorContainer
         : tinted
-        ? (PivStyle.dark(context)
-              ? const Color(0xff24333d)
-              : const Color(0xfff9fcfd))
-        : PivStyle.surface(context),
-    shape: RoundedRectangleBorder(
-      side: BorderSide(
-        color: danger
-            ? const Color(0xffef5266).withValues(alpha: .2)
-            : PivStyle.border(context),
-      ),
-      borderRadius: BorderRadius.circular(9),
-    ),
+        ? PivStyle.soft(context)
+        : Colors.transparent,
+    borderRadius: ConsoleStyle.card,
     child: Padding(padding: padding, child: child),
-  );
-}
-
-class PivIcon extends StatelessWidget {
-  const PivIcon(this.icon, {super.key, this.size = 42, this.neutral = false});
-  final IconData icon;
-  final double size;
-  final bool neutral;
-  @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      color: neutral
-          ? PivStyle.soft(context)
-          : PivStyle.dark(context)
-          ? const Color(0xff163f3b)
-          : const Color(0xffdefaf3),
-      borderRadius: BorderRadius.circular(size > 48 ? 14 : 10),
-    ),
-    child: Icon(
-      icon,
-      size: size * .55,
-      color: neutral ? PivStyle.muted(context) : const Color(0xff008775),
-    ),
   );
 }
 
@@ -129,7 +73,7 @@ class PivStatus extends StatelessWidget {
     final color = danger
         ? PivStyle.danger(context)
         : active
-        ? PivStyle.primary
+        ? Theme.of(context).colorScheme.primary
         : PivStyle.muted(context);
     return Container(
       padding: pill
@@ -138,7 +82,7 @@ class PivStatus extends StatelessWidget {
       decoration: pill
           ? BoxDecoration(
               color: color.withValues(alpha: .10),
-              borderRadius: BorderRadius.circular(7),
+              borderRadius: ConsoleStyle.control,
             )
           : null,
       child: Row(
@@ -181,7 +125,7 @@ class PivSectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      PivIcon(icon, size: 40),
+      Icon(icon, size: 19, color: Theme.of(context).colorScheme.certificate),
       const SizedBox(width: 14),
       Expanded(
         child: Column(
@@ -212,22 +156,25 @@ class PivButton extends StatelessWidget {
     this.primary = false,
     this.danger = false,
     this.compact = false,
+    this.plain = false,
     this.width = 120,
   });
   final String label;
   final FutureOr<void> Function()? onPressed;
   final IconData? icon;
-  final bool primary, danger, compact;
+  final bool primary, danger, compact, plain;
   final double? width;
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final darkDanger = danger && colors.brightness == Brightness.dark;
-    final foreground = darkDanger
-        ? colors.onError
-        : primary || danger
-        ? Colors.white
-        : PivStyle.ink(context);
+    final compactMac =
+        compact && Theme.of(context).platform == TargetPlatform.macOS;
+    final foreground = danger
+        ? PivStyle.danger(context)
+        : primary
+        ? Theme.of(context).colorScheme.onPrimary
+        : plain
+        ? Theme.of(context).colorScheme.link
+        : Theme.of(context).colorScheme.onSecondaryContainer;
     return SizedBox(
       width: width,
       child: TextButton(
@@ -236,36 +183,35 @@ class PivButton extends StatelessWidget {
             : () => AppDialogSurface.run(context, onPressed!),
         style: TextButton.styleFrom(
           foregroundColor: foreground,
-          disabledForegroundColor: PivStyle.muted(
-            context,
-          ).withValues(alpha: .55),
-          backgroundColor: danger
-              ? (darkDanger ? colors.error : const Color(0xffe73550))
+          disabledForegroundColor: PivStyle.muted(context)
+              .withValues(alpha: .55),
+          backgroundColor: danger || plain
+              ? Colors.transparent
               : primary
-              ? PivStyle.primary
-              : PivStyle.soft(context),
-          minimumSize: Size(96, PivStyle.buttonHeight(context)),
-          maximumSize: Size(double.infinity, PivStyle.buttonHeight(context)),
-          fixedSize: Size.fromHeight(PivStyle.buttonHeight(context)),
+              ? Theme.of(context).colorScheme.primary
+              : Theme.of(context).colorScheme.secondaryContainer,
+          minimumSize: const Size(48, 40),
+
           visualDensity: VisualDensity.standard,
           padding: EdgeInsets.symmetric(
-            horizontal: compact ? 12 : 16,
-            vertical: 4,
+            horizontal: plain
+                ? 8
+                : compact
+                ? 12
+                : 16,
+            vertical: compactMac ? 0 : 4,
           ),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(6),
-            side: BorderSide(
-              color: primary || danger
-                  ? Colors.transparent
-                  : PivStyle.border(context),
-            ),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          shape: const RoundedRectangleBorder(
+            borderRadius: ConsoleStyle.control,
           ),
-          textStyle: PivStyle.text(context, compact ? 12 : 13, bold: primary),
+          textStyle: PivStyle.text(context, 14, bold: primary),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisAlignment: plain
+              ? MainAxisAlignment.start
+              : MainAxisAlignment.center,
           children: [
             if (icon != null) ...[
               Icon(icon, size: 16),
@@ -274,9 +220,7 @@ class PivButton extends StatelessWidget {
             Flexible(
               child: Text(
                 label,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+                textAlign: plain ? TextAlign.start : TextAlign.center,
               ),
             ),
           ],

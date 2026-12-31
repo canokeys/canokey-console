@@ -1,11 +1,9 @@
-import 'package:canokey_console/helper/utils/prompts.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/localization/language.dart';
 import 'package:canokey_console/helper/storage/local_storage.dart';
 import 'package:canokey_console/helper/theme/theme_customizer.dart';
-import 'package:canokey_console/helper/utils/ui_mixins.dart';
+import 'package:canokey_console/helper/utils/prompts.dart';
+import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -20,7 +18,7 @@ class LanguageDialog extends StatefulWidget {
   State<LanguageDialog> createState() => _LanguageDialogState();
 }
 
-class _LanguageDialogState extends State<LanguageDialog> with UIMixin {
+class _LanguageDialogState extends State<LanguageDialog> {
   late final newLanguageCode = ThemeCustomizer.instance.currentLanguage.locale
       .toString()
       .obs;
@@ -55,7 +53,6 @@ class _LanguageDialogState extends State<LanguageDialog> with UIMixin {
                 ),
               ),
             ),
-            Divider(height: 0, thickness: 1),
             AppDialogActions(
               children: [
                 AppDialogAction(
@@ -75,7 +72,7 @@ class _LanguageDialogState extends State<LanguageDialog> with UIMixin {
                     Get.updateLocale(language.locale);
                     Prompts.showPrompt(
                       S.current.successfullyChanged,
-                      ContentThemeColor.success,
+                      PromptType.success,
                     );
                     Navigator.pop(Get.context!);
                   },

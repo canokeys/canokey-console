@@ -1,85 +1,91 @@
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
-import 'package:canokey_console/helper/utils/ui_mixins.dart';
 import 'package:canokey_console/helper/widgets/base_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
-import 'package:canokey_console/helper/widgets/spacing.dart';
 import 'package:canokey_console/models/webauthn.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
-class WebAuthnDeleteDialog extends BaseDialog with UIMixin {
+class WebAuthnDeleteDialog extends BaseDialog {
   final WebAuthnItem item;
   final Function onDelete;
+  final bool showId;
 
   const WebAuthnDeleteDialog({
     super.key,
     required this.item,
     required this.onDelete,
+    this.showId = false,
   });
 
   @override
   bool get managesOwnScrolling => true;
 
-  static Future<void> show(WebAuthnItem item, Function onDelete) {
-    return AppDialog.show(WebAuthnDeleteDialog(item: item, onDelete: onDelete));
+  static Future<void> show(
+    WebAuthnItem item,
+    Function onDelete, {
+    bool showId = false,
+  }) {
+    return AppDialog.show(
+      WebAuthnDeleteDialog(item: item, onDelete: onDelete, showId: showId),
+    );
   }
 
   @override
   State<WebAuthnDeleteDialog> createState() => _WebAuthnDeleteDialogState();
 }
 
-class _WebAuthnDeleteDialogState extends BaseDialogState<WebAuthnDeleteDialog>
-    with UIMixin {
+class _WebAuthnDeleteDialogState extends BaseDialogState<WebAuthnDeleteDialog> {
   @override
   Widget buildDialogContent() {
-    return Obx(
-      () => AppDialogColumn(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AppDialogHeader(title: S.of(context).delete),
-          const Divider(height: 0, thickness: 1),
-          Padding(
-            padding: const EdgeInsets.all(24),
-            child: CustomizedText.bodyMedium(
-              S
-                  .of(context)
-                  .webauthnDelete(
-                    '${widget.item.userDisplayName} (${widget.item.userName})',
-                  ),
-            ),
-          ),
-          if (errorMessage.value.isNotEmpty)
-            Padding(
-              padding: Spacing.all(24),
-              child: CustomizedText.bodyMedium(
-                errorMessage.value,
-                color: errorLevel.value == 'E'
-                    ? ContentThemeColor.danger.color
-                    : ContentThemeColor.warning.color,
-              ),
-            ),
-          const Divider(height: 0, thickness: 1),
-          AppDialogActions(
+    return AppDialogColumn(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppDialogHeader(title: S.of(context).confirmDeleteCredential),
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AppDialogAction(
-                label: S.of(context).cancel,
-                onPressed: () => Navigator.pop(context),
-                secondary: true,
-                destructive: false,
+              SelectableText(
+                widget.item.rpId,
+                style: Theme.of(context).textTheme.titleLarge,
               ),
-              AppDialogAction(
-                label: S.of(context).delete,
-                onPressed: () => widget.onDelete(),
-                secondary: false,
-                destructive: true,
+              const SizedBox(height: 8),
+              if (widget.item.userDisplayName.isNotEmpty &&
+                  widget.item.userDisplayName != widget.item.userName)
+                SelectableText(widget.item.userDisplayName),
+              if (widget.item.userName.isNotEmpty)
+                SelectableText(widget.item.userName),
+              if (widget.showId)
+                SelectableText(
+                  '${S.of(context).webCredentialId} · ${widget.item.credentialLabel}',
+                ),
+              const SizedBox(height: 16),
+              Text(
+                S.of(context).webDeleteWarning,
+                style: Theme.of(context).textTheme.bodyMedium,
               ),
             ],
           ),
-        ],
-      ),
+        ),
+        AppDialogActions(
+          children: [
+            AppDialogAction(
+              autofocus: true,
+              label: S.of(context).cancel,
+              onPressed: () => Navigator.pop(context),
+              secondary: true,
+              destructive: false,
+            ),
+            AppDialogAction(
+              label: S.of(context).confirmDeleteCredential,
+              onPressed: () => widget.onDelete(),
+              secondary: false,
+              destructive: true,
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

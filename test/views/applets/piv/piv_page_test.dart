@@ -1,24 +1,26 @@
-import 'package:canokey_console/views/applets/piv/widgets/piv_pin_management_card.dart';
-import 'package:canokey_console/views/applets/piv/widgets/piv_surface.dart';
-import 'package:canokey_console/helper/theme/app_theme.dart';
-import 'package:canokey_console/models/piv_macos_setup.dart';
-import 'package:loader_overlay/loader_overlay.dart';
 import 'dart:typed_data';
 
 import 'package:canokey_console/controller/applets/piv/piv_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
+import 'package:canokey_console/helper/theme/app_theme.dart';
+import 'package:canokey_console/helper/utils/piv_csr.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
-import 'package:canokey_console/helper/widgets/customized_button.dart';
 import 'package:canokey_console/helper/widgets/poll_canokey_screen.dart';
 import 'package:canokey_console/models/canokey.dart';
 import 'package:canokey_console/models/piv.dart';
+import 'package:canokey_console/models/piv_macos_setup.dart';
+import 'package:canokey_console/models/piv_slot_review.dart';
+import 'package:canokey_console/src/rust/frb_generated.dart';
 import 'package:canokey_console/views/applets/piv.dart';
+import 'package:canokey_console/views/applets/piv/widgets/piv_pin_management_card.dart';
 import 'package:canokey_console/views/applets/piv/widgets/piv_slot_list_item.dart';
+import 'package:canokey_console/views/applets/piv/widgets/piv_surface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:canokey_console/src/rust/frb_generated.dart';
+import 'package:loader_overlay/loader_overlay.dart';
+
 import '../../../support/piv_certificate_api.dart';
 
 void main() {
@@ -58,10 +60,113 @@ void main() {
     expect(
       _inputField('PIN'),
       findsOneWidget,
-      reason:
-          'Controller always verifies PIN when an existing protected copy must be removed',
+      reason: 'Controller always verifies PIN when an existing protected copy must be removed',
     );
   });
+
+  testWidgets(
+    '9E with only a certificate requires consent and offers recovery after an interrupted write',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final api = PivCertificateApi(notAfter: 'Jun  1 00:00:00 2025 +00:00');
+      RustLib.initMock(api: api);
+      addTearDown(RustLib.dispose);
+      final controller = _TestPivController()
+        ..polled = true
+        ..certificates[0x9e] = api.certificate
+        ..certificateBytes[0x9e] = api.certificate.bytes
+        ..interrupted = true;
+      _setFirmware(controller, '4.0.0');
+      Get.put<PivController>(controller);
+      await tester.pumpWidget(
+        GlobalLoaderOverlay(child: _app(theme: AppTheme.lightTheme)),
+      );
+      await tester.pumpAndSettle();
+      final s = S.current;
+      Future<void> tap(String label) async {
+        final f = find.text(label).last;
+        await tester.ensureVisible(f);
+        await tester.pumpAndSettle();
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.tap(_slotItem('9E'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(s.pivExpired), findsOneWidget);
+      expect(find.text(s.pivExportCertificate).hitTestable(), findsOneWidget);
+      await tap(s.pivSelfSign);
+      expect(_inputField('PIN'), findsNothing);
+      await tap(s.next);
+      await tester.enterText(_inputField(s.pivCommonName), 'New identity');
+      await tap(s.next);
+      expect(find.text(s.pivWriteCertWarning), findsOneWidget);
+      expect(find.text(s.pivWriteKeyWarning), findsNothing);
+      await tester.enterText(_inputField('PIN'), '123456');
+      final secret = find.descendant(
+        of: _inputField(s.pivManagementKey),
+        matching: find.byType(TextField),
+      );
+      expect(tester.widget<TextField>(secret).obscureText, isTrue);
+      await tester.enterText(secret, '01' * 24);
+      await tap(s.pivCreateCertificate);
+      expect(controller.selfSignArguments, isNull);
+      expect(find.text(s.pivExportCertificate), findsOneWidget);
+      expect(find.text(s.pivCreateReplace), findsOneWidget);
+      await tap(s.cancel);
+      expect(controller.selfSignArguments, isNull);
+      await tap(s.pivCreateCertificate);
+      await tap(s.pivCreateReplace);
+      expect(controller.selfSignArguments?['slot'], '9E');
+      expect(find.text(s.pivCertPending), findsOneWidget);
+      expect(find.text(s.pivCreateCertificate), findsNothing);
+      await tap(s.pivCheckAgain);
+      expect(controller.checks, 1);
+      expect(find.text(s.pivExportCertificate).hitTestable(), findsOneWidget);
+      expect(controller.selfSignCalls, 1);
+    },
+  );
+
+  testWidgets(
+    'CSR defaults to the existing signing key and requests only PIN',
+    (tester) async {
+      final controller = _TestPivController()
+        ..polled = true
+        ..slots[0x9a] = SlotInfo(
+          0x9a,
+          AlgorithmType.eccp256,
+          PinPolicy.once,
+          TouchPolicy.never,
+          Origin.generated,
+          [1, 2],
+          false,
+          0,
+          0,
+        );
+      _setFirmware(controller, '4.0.0');
+      Get.put<PivController>(controller);
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      tester.widget<PivSlotListItem>(_slotItem('9A')).onTap();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(S.current.pivGenerateCsr));
+      await tester.tap(find.text(S.current.pivGenerateCsr));
+      await tester.pumpAndSettle();
+      expect(find.text(S.current.pivWillKeepKey), findsOneWidget);
+      expect(find.byType(DropdownButton<AlgorithmType>), findsNothing);
+      await tester.tap(find.text(S.current.next));
+      await tester.pumpAndSettle();
+      await tester.enterText(_inputField(S.current.pivCommonName), 'CSR');
+      await tester.tap(find.text(S.current.next));
+      await tester.pumpAndSettle();
+      expect(_inputField('PIN'), findsOneWidget);
+      expect(_inputField(S.current.pivManagementKey), findsNothing);
+      expect(find.text(S.current.pivWriteKeyWarning), findsNothing);
+    },
+  );
 
   testWidgets('stale empty slot must not silently overwrite a committed key', (
     tester,
@@ -84,6 +189,8 @@ void main() {
     await tester.ensureVisible(find.text(S.current.pivGenerateKey));
     await tester.tap(find.text(S.current.pivGenerateKey));
     await tester.pumpAndSettle();
+    await tester.tap(find.text(S.current.next));
+    await tester.pumpAndSettle();
     await tester.enterText(_inputField(S.current.pivManagementKey), '01' * 24);
     await tester.ensureVisible(find.text(S.current.pivGenerate));
     await tester.tap(find.text(S.current.pivGenerate));
@@ -91,16 +198,15 @@ void main() {
     expect(
       controller.keyGenerations,
       0,
-      reason:
-          'No fresh slot check and no overwrite consent before dispatching a destructive generation',
+      reason: 'No fresh slot check and no overwrite consent before dispatching a destructive generation',
     );
-    expect(find.text(S.current.pivOverwriteKey), findsOneWidget);
+    expect(find.text(S.current.pivWriteKeyWarning), findsWidgets);
     await tester.tap(find.text(S.current.cancel).last);
     await tester.pumpAndSettle();
     expect(controller.keyGenerations, 0);
     await tester.tap(find.text(S.current.pivGenerate));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(S.current.pivOverwrite));
+    await tester.tap(find.text(S.current.pivReplaceKey));
     await tester.pumpAndSettle();
     expect(controller.keyGenerations, 1);
   });
@@ -169,11 +275,24 @@ void main() {
           await tester.pumpWidget(_app());
           await tester.pumpAndSettle();
           expect(find.text(label), findsOneWidget);
-          expect(find.text('Certificate present'), findsOneWidget);
+          expect(
+            find.descendant(
+              of: _slotItem('9A'),
+              matching: find.text('Certificate present'),
+            ),
+            findsOneWidget,
+          );
           expect(find.text('Certificate only'), findsNothing);
           expect(controller.slots, isEmpty);
 
           tester.widget<PivSlotListItem>(_slotItem('9A')).onTap();
+          await tester.pumpAndSettle();
+          expect(
+            find.text(S.current.pivExportCertificate).hitTestable(),
+            findsOneWidget,
+          );
+          await tester.ensureVisible(find.text(S.current.pivCertificateInfo));
+          await tester.tap(find.text(S.current.pivCertificateInfo));
           await tester.pumpAndSettle();
           expect(
             find.text('6495562832581790663061892574634853316331521383'),
@@ -232,19 +351,24 @@ void main() {
             find.text(S.current.pivManagementKeyAuthentication),
             modern ? findsOneWidget : findsNothing,
           );
-          expect(
-            find.text(S.current.pivSetPinPukRetries),
-            modern ? findsOneWidget : findsNothing,
-          );
+          expect(find.text(S.current.pivSetPinPukRetries), findsNothing);
           if (modern) {
+            await tester.tap(find.byTooltip(S.current.pivAdvanced));
+            await tester.pumpAndSettle();
             expect(
-              _actionButton(tester, S.current.pivSetPinPukRetries).onPressed,
-              isNotNull,
+              find.text(S.current.pivSetPinPukRetries).hitTestable(),
+              findsOneWidget,
             );
+            await tester.tapAt(const Offset(10, 400));
+            await tester.pumpAndSettle();
           }
           await tester.ensureVisible(_slotItem('9A'));
           await tester.tap(_slotItem('9A'));
           await tester.pumpAndSettle();
+          if (width == 1440) {
+            await tester.tap(find.text(S.current.pivOpenSlot));
+            await tester.pumpAndSettle();
+          }
           expect(
             find.text(S.current.pivClearSlot),
             modern ? findsOneWidget : findsNothing,
@@ -257,15 +381,8 @@ void main() {
           await tester.tap(find.text(S.current.pivSelfSign));
           await tester.pumpAndSettle();
 
-          await tester.enterText(_inputField('PIN'), '123456');
-          await tester.enterText(
-            _inputField(S.current.pivManagementKey),
-            '010203040506070801020304050607080102030405060708',
-          );
-          await tester.ensureVisible(find.text(S.current.next));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text(S.current.next));
-          await tester.pumpAndSettle();
+          expect(_inputField('PIN'), findsNothing);
+          expect(_inputField(S.current.pivManagementKey), findsNothing);
           final dropdown = find.byWidgetPredicate(
             (widget) => widget is DropdownButton<AlgorithmType>,
           );
@@ -287,7 +404,7 @@ void main() {
                 .widget<DropdownButton<AlgorithmType>>(dropdown)
                 .items!
                 .map((item) => item.value),
-            expected,
+            unorderedEquals(expected),
           );
           await tester.ensureVisible(dropdown);
           await tester.pumpAndSettle();
@@ -328,13 +445,74 @@ void main() {
         reason: version,
       );
       expect(
-        find.text(S.current.pivSetPinPukRetries),
+        find.byTooltip(S.current.pivAdvanced),
         modern ? findsOneWidget : findsNothing,
         reason: version,
       );
       expect(tester.takeException(), isNull);
     }
   });
+
+  for (final platform in [
+    TargetPlatform.iOS,
+    TargetPlatform.android,
+    TargetPlatform.windows,
+    TargetPlatform.linux,
+    TargetPlatform.macOS,
+  ]) {
+    testWidgets('macOS login visibility on $platform', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final controller = _TestPivController()..polled = true;
+      _setFirmware(controller, '4.0.0');
+      Get.put<PivController>(controller);
+      for (final width in [390.0, 1280.0]) {
+        tester.view.physicalSize = Size(width, 844);
+        await tester.pumpWidget(_app(theme: AppTheme.lightTheme));
+        await tester.pumpAndSettle();
+        expect(find.byType(PivSlotListItem), findsNWidgets(4));
+        expect(
+          find.text(S.current.pivMacSetupTitle),
+          platform == TargetPlatform.macOS ? findsOneWidget : findsNothing,
+          reason: 'Window width: $width',
+        );
+      }
+    }, variant: TargetPlatformVariant.only(platform));
+  }
+
+  testWidgets('Mac login stays in the toolbar while editing credentials', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final controller = _TestPivController()..polled = true;
+    _setFirmware(controller, '4.0.0');
+    Get.put<PivController>(controller);
+    final login = find.text("Set up macOS login");
+    for (final width in [800.0, 1440.0]) {
+      tester.view.physicalSize = Size(width, 600);
+      await tester.pumpWidget(_app(theme: AppTheme.lightTheme));
+      await tester.pumpAndSettle();
+      expect(login.hitTestable(), findsOneWidget);
+      final toolbarPosition = tester.getCenter(login);
+      for (final label in [
+        S.current.changePin,
+        S.current.pivChangeManagementKey,
+      ]) {
+        final button = find.widgetWithText(PivButton, label);
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        expect(button.hitTestable(), findsOneWidget);
+        expect(tester.getSize(button).width, lessThan(300));
+        expect(tester.getCenter(login), toolbarPosition);
+      }
+    }
+    await tester.tap(login);
+    await tester.pumpAndSettle();
+    expect(find.text(S.current.pivMacSetupIntro), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('PIV surfaces fit desktop and mobile with the app theme', (
     tester,
@@ -346,6 +524,7 @@ void main() {
       ..polled = true
       ..functionSetVersion = FunctionSetVersion.v5
       ..extendedRetiredSlots = true
+      ..firmwareVersion = const FirmwareVersion(3, 1, 0)
       ..slots[0x9C] = _slot(0x9C, AlgorithmType.rsa3072);
     Get.put<PivController>(controller);
     for (final size in [const Size(1440, 1000), const Size(390, 844)]) {
@@ -356,9 +535,10 @@ void main() {
       tester.widget<PivSlotListItem>(_slotItem('9C')).onTap();
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      expect(find.text(S.current.pivSignFile).hitTestable(), findsOneWidget);
       await tester.ensureVisible(find.text('Sign Message'));
       expect(find.text('Sign Message').hitTestable(), findsOneWidget);
-      await tester.tap(find.text('Close'));
+      await tester.tap(find.byTooltip(S.current.close));
       await tester.pumpAndSettle();
     }
   });
@@ -581,7 +761,7 @@ void main() {
     Get.put<PivController>(controller);
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
-    expect(_actionButton(tester, S.current.pivUnblockPin).onPressed, isNotNull);
+    expect(find.text(S.current.pivUnblockPin).hitTestable(), findsOneWidget);
     expect(find.text(S.current.changePin), findsNothing);
     expect(find.text(S.current.pivChangePUK), findsNothing);
     expect(find.text(S.current.pivSetPinPukRetries), findsNothing);
@@ -619,23 +799,39 @@ void main() {
     expect(find.text('Export Public Key'), findsOneWidget);
   });
 
-  testWidgets('slot details provide an explicit close action', (tester) async {
-    final controller = _TestPivController()..polled = true;
-    Get.put<PivController>(controller);
+  testWidgets(
+    'empty desktop slot offers compact direct choices and a close action',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1538, 1078);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final controller = _TestPivController()..polled = true;
+      Get.put<PivController>(controller);
 
-    await tester.pumpWidget(_app());
-    await tester.pumpAndSettle();
-    tester.widget<PivSlotListItem>(_slotItem('9A')).onTap();
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(S.current.pivOpenSlot));
+      await tester.pumpAndSettle();
+      final choices = find.descendant(
+        of: find.byType(Dialog),
+        matching: find.byType(ListTile),
+      );
+      expect(choices, findsWidgets);
+      expect(tester.getSize(choices.first).width, lessThan(460));
+      expect(find.text(S.current.pivImport).hitTestable(), findsOneWidget);
+      expect(find.text(S.current.pivGenerateCsr).hitTestable(), findsOneWidget);
+      expect(find.text(S.current.pivSelfSign).hitTestable(), findsOneWidget);
 
-    expect(find.text('Close'), findsOneWidget);
-    expect(find.byType(Dialog), findsOneWidget);
+      expect(find.byTooltip(S.current.close), findsOneWidget);
+      expect(find.byType(Dialog), findsOneWidget);
 
-    await tester.tap(find.text('Close'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(S.current.close));
+      await tester.pumpAndSettle();
 
-    expect(find.byType(Dialog), findsNothing);
-  });
+      expect(find.byType(Dialog), findsNothing);
+    },
+  );
 
   testWidgets('slot actions expose a scrollable key operations section', (
     tester,
@@ -677,7 +873,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(scrollbar.controller!.position.pixels, greaterThan(0));
-    expect(find.text('Close'), findsOneWidget);
+    expect(find.byTooltip(S.current.close), findsOneWidget);
   });
 
   testWidgets('slot action groups flow into columns on wide layouts', (
@@ -796,6 +992,7 @@ void main() {
   });
 
   for (final scenario in [
+    (slot: '9A', algorithm: AlgorithmType.mldsa87, keyUsage: 1),
     (slot: '9A', algorithm: AlgorithmType.eccp256, keyUsage: 1),
     (slot: '9A', algorithm: AlgorithmType.rsa2048, keyUsage: 1),
     (slot: '9D', algorithm: AlgorithmType.eccp256, keyUsage: 16),
@@ -815,6 +1012,30 @@ void main() {
           ..polled = true
           ..selfSignResult = Uint8List.fromList([0x30, 0x00])
           ..slots[otherId] = existingOtherKey;
+        final exportOnly = scenario.algorithm == AlgorithmType.mldsa87;
+        if (exportOnly) {
+          _setFirmware(controller, '4.0.0');
+          controller.slots[0x9A] = _slot(0x9A, AlgorithmType.ed448);
+          controller.algorithmExtensionConfig =
+              PivAlgorithmExtensionConfig.decode([
+                1,
+                0xe0,
+                5,
+                0x16,
+                0xe1,
+                0x53,
+                0x15,
+                0x54,
+                0xe3,
+                0xe6,
+                0xe2,
+                0xe5,
+                0xe8,
+                0xe9,
+                0xe4,
+                0xe7,
+              ]);
+        }
         Get.put<PivController>(controller);
         await tester.pumpWidget(GlobalLoaderOverlay(child: _app()));
         await tester.pumpAndSettle();
@@ -826,13 +1047,15 @@ void main() {
           (widget) =>
               widget is TextField && widget.decoration?.labelText == label,
         );
-        await tester.enterText(credential('PIN'), '123456');
-        await tester.enterText(
-          credential(S.current.pivManagementKey),
-          '010203040506070801020304050607080102030405060708',
-        );
-        tester.widget<Stepper>(find.byType(Stepper)).onStepContinue!();
-        await tester.pumpAndSettle();
+        if (exportOnly) {
+          final dropdown = tester.widget<DropdownButton<AlgorithmType>>(
+            find.byType(DropdownButton<AlgorithmType>),
+          );
+          expect(
+            dropdown.items!.map((item) => item.value),
+            containsAll([AlgorithmType.ed448, AlgorithmType.mldsa87]),
+          );
+        }
         tester
             .widget<DropdownButtonFormField<AlgorithmType>>(
               find.byType(DropdownButtonFormField<AlgorithmType>),
@@ -849,7 +1072,15 @@ void main() {
             )
             .onChanged!(TouchPolicy.always);
         await tester.pumpAndSettle();
-        tester.widget<Stepper>(find.byType(Stepper)).onStepContinue!();
+        if (exportOnly) {
+          expect(find.text(S.current.pivSigningLimit), findsOneWidget);
+        }
+        await tester.tap(find.text(S.current.next));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.text(S.current.pivCertificateExtensions),
+        );
+        await tester.tap(find.text(S.current.pivCertificateExtensions));
         await tester.pumpAndSettle();
         expect(find.text(S.current.pivMacOsApply), findsNothing);
         expect(find.text(S.current.pivMacOsOtherSlot), findsNothing);
@@ -867,7 +1098,7 @@ void main() {
         await tester.ensureVisible(find.text(S.current.pivEndEntityConstraint));
         await tester.tap(find.text(S.current.pivEndEntityConstraint));
         await tester.pumpAndSettle();
-        tester.widget<Stepper>(find.byType(Stepper)).onStepCancel!();
+        await tester.tap(find.text(S.current.back));
         await tester.pumpAndSettle();
         expect(
           tester
@@ -893,7 +1124,7 @@ void main() {
               .value,
           TouchPolicy.always,
         );
-        tester.widget<Stepper>(find.byType(Stepper)).onStepContinue!();
+        await tester.tap(find.text(S.current.next));
         await tester.pumpAndSettle();
         for (final entry in {
           S.current.pivCommonName: 'My Mac',
@@ -906,11 +1137,18 @@ void main() {
           await tester.ensureVisible(field);
           await tester.enterText(field, entry.value);
         }
-        tester.widget<Stepper>(find.byType(Stepper)).onStepContinue!();
+        await tester.tap(find.text(S.current.next));
+        await tester.pumpAndSettle();
+        await tester.enterText(credential('PIN'), '123456');
+        await tester.enterText(
+          credential(S.current.pivManagementKey),
+          '010203040506070801020304050607080102030405060708',
+        );
+        await tester.tap(find.text(S.current.pivCreateCertificate).last);
         await tester.pumpAndSettle();
         expect(controller.selfSignArguments, isNull);
-        expect(find.text(S.current.pivOverwriteKey), findsOneWidget);
-        await tester.tap(find.text(S.current.pivOverwrite));
+        expect(find.text(S.current.pivWriteKeyWarning), findsWidgets);
+        await tester.tap(find.text(S.current.pivReplaceKey));
         await tester.pumpAndSettle();
         expect(controller.selfSignArguments, {
           'slot': scenario.slot,
@@ -930,11 +1168,21 @@ void main() {
         expect(find.text(S.current.pivCertificateCreated), findsOneWidget);
         expect(
           find.text(S.current.pivCertificateWritten(scenario.slot)),
-          findsOneWidget,
+          exportOnly ? findsNothing : findsOneWidget,
         );
-        expect(find.byType(OutlinedButton), findsNothing);
+        if (exportOnly) {
+          expect(find.text(S.current.pivCertificateExportOnly), findsOneWidget);
+          expect(find.text(S.current.pivSavePem), findsOneWidget);
+        }
+        expect(
+          find.descendant(
+            of: find.byType(Dialog),
+            matching: find.byType(OutlinedButton),
+          ),
+          findsNothing,
+        );
         expect(controller.slots[otherId], same(existingOtherKey));
-        expect(find.byType(Stepper), findsNothing);
+        expect(_inputField(S.current.pivCommonName), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );
@@ -1042,45 +1290,156 @@ void main() {
     expect(find.text('Download Attestation'), findsNothing);
   });
 
-  testWidgets('offers ML-KEM-512 decapsulation and 4.0 key generation', (
-    tester,
-  ) async {
-    final controller = _TestPivController()
-      ..polled = true
-      ..functionSetVersion = FunctionSetVersion.v5
-      ..firmwareVersion = const FirmwareVersion(4, 0, 0)
-      ..algorithmExtensionConfig = PivAlgorithmExtensionConfig.decode([
-        ...PivAlgorithmExtensionConfig.defaults.encode(),
-        0x67,
-        0x68,
-        0xe8, 0xe9, 0xe4, 0xe7,
-      ])
-      ..slots[0x9D] = _slot(0x9D, AlgorithmType.mlkem512);
-    Get.put<PivController>(controller);
+  testWidgets(
+    'disabled 4.0 extensions still show occupied slots and validate IDs',
+    (tester) async {
+      final controller = _TestPivController()
+        ..polled = true
+        ..pinOnlyMode = true
+        ..extendedRetiredSlots = true
+        ..functionSetVersion = FunctionSetVersion.v5
+        ..firmwareVersion = const FirmwareVersion(4, 0, 0)
+        ..algorithmExtensionConfig = PivAlgorithmExtensionConfig.decode([
+          0,
+          0xe0,
+          5,
+          0x16,
+          0xe1,
+          0x53,
+          0x15,
+          0x54,
+          0xe3,
+          0xe6,
+          0xe2,
+          0xe5,
+          0xe8,
+          0xe9,
+          0xe4,
+          0xe7,
+        ])
+        ..slots[0x9C] = _slot(0x9C, AlgorithmType.mldsa65);
+      Get.put<PivController>(controller);
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      tester.widget<PivSlotListItem>(_slotItem('9C')).onTap();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('ML-DSA-65'), findsWidgets);
+      expect(find.text(S.current.pivSignMessage), findsNothing);
+      await tester.tap(find.byTooltip(S.current.close));
+      await tester.pumpAndSettle();
 
-    await tester.pumpWidget(_app());
-    await tester.pumpAndSettle();
-    tester.widget<PivSlotListItem>(_slotItem('9D')).onTap();
-    await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(S.current.pivAdvanced));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(S.current.pivAlgorithmIds));
+      await tester.pumpAndSettle();
+      await tester.enterText(_inputField('PIN'), '123456');
+      await tester.enterText(_inputField('ED25519'), '232'); // Ed448
+      await tester.enterText(_inputField('RSA3072'), '3'); // reserved
+      await tester.tap(find.text(S.current.save));
+      await tester.pumpAndSettle();
+      expect(find.text(S.current.pivInvalidAlgorithmId), findsNWidgets(3));
+    },
+  );
 
-    expect(find.text(S.current.pivDecapsulateFile), findsOneWidget);
-    expect(find.text(S.current.pivSignMessage), findsNothing);
-    await tester.ensureVisible(find.text(S.current.pivGenerateKey));
-    await tester.tap(find.text(S.current.pivGenerateKey));
-    await tester.pumpAndSettle();
-
-    final dropdown = tester.widget<DropdownButton<AlgorithmType>>(
-      find.byWidgetPredicate(
-        (widget) => widget is DropdownButton<AlgorithmType>,
-      ),
-    );
-    expect(
-      dropdown.items!.map((item) => item.value),
-      containsAll([AlgorithmType.mldsa44, AlgorithmType.mlkem512]),
-    );
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pumpAndSettle();
-  });
+  for (final (slot, enabled) in [('9D', true), ('9A', true), ('9C', false)]) {
+    testWidgets('4.0 Generate Key in $slot with extensions enabled=$enabled', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final controller = _TestPivController()
+        ..polled = true
+        ..functionSetVersion = FunctionSetVersion.v5
+        ..firmwareVersion = const FirmwareVersion(4, 0, 0)
+        ..algorithmExtensionConfig = PivAlgorithmExtensionConfig.decode([
+          enabled ? 1 : 0,
+          0xe0,
+          5,
+          0x16,
+          0xe1,
+          0x53,
+          0x15,
+          0x54,
+          0xe3,
+          0xe6,
+          0xe2,
+          0xe5,
+          0xe8,
+          0xe9,
+          0xe4,
+          0xe7,
+        ])
+        ..slots[0x9D] = _slot(0x9D, AlgorithmType.mlkem512);
+      Get.put<PivController>(controller);
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      tester.widget<PivSlotListItem>(_slotItem(slot)).onTap();
+      await tester.pumpAndSettle();
+      if (slot == '9D') {
+        expect(find.text(S.current.pivDecapsulateFile), findsOneWidget);
+        expect(find.text(S.current.pivSignMessage), findsNothing);
+      }
+      await tester.ensureVisible(find.text(S.current.pivGenerateKey));
+      await tester.tap(find.text(S.current.pivGenerateKey));
+      await tester.pumpAndSettle();
+      final dropdown = tester.widget<DropdownButton<AlgorithmType>>(
+        find.byType(DropdownButton<AlgorithmType>),
+      );
+      expect(
+        dropdown.items!.map((item) => item.value),
+        unorderedEquals([
+          AlgorithmType.eccp256,
+          AlgorithmType.eccp384,
+          AlgorithmType.rsa2048,
+          if (enabled) ...[
+            AlgorithmType.rsa3072,
+            AlgorithmType.rsa4096,
+            AlgorithmType.eccp521,
+            AlgorithmType.secp256k1,
+            AlgorithmType.sm2,
+            AlgorithmType.ed25519,
+            AlgorithmType.ed448,
+            AlgorithmType.x25519,
+            AlgorithmType.x448,
+            AlgorithmType.mldsa44,
+            AlgorithmType.mldsa65,
+            AlgorithmType.mldsa87,
+            AlgorithmType.mlkem512,
+            AlgorithmType.mlkem768,
+            AlgorithmType.mlkem1024,
+          ],
+        ]),
+      );
+      expect(_inputField(S.current.pivManagementKey), findsNothing);
+      if (slot == '9D') {
+        expect(dropdown.value, AlgorithmType.x25519);
+        await tester.tap(find.byType(DropdownButton<AlgorithmType>));
+        await tester.pumpAndSettle();
+        await tester.drag(find.byType(ListView).last, const Offset(0, -480));
+        await tester.pumpAndSettle();
+        final choice = find.text(AlgorithmType.mlkem1024.label).last;
+        await tester.ensureVisible(choice);
+        await tester.pumpAndSettle();
+        await tester.tap(choice);
+        await tester.pumpAndSettle();
+        expect(find.text(S.current.pivKemHint), findsOneWidget);
+        await tester.tap(find.text(S.current.next));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining(AlgorithmType.mlkem1024.label),
+          findsOneWidget,
+        );
+        expect(_inputField(S.current.pivManagementKey), findsOneWidget);
+      }
+      if (!enabled) {
+        expect(find.text(S.current.pivNoExtensions), findsOneWidget);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+  }
 
   testWidgets(
     'offers ML-DSA self-signing and attestation but not standalone generation',
@@ -1130,12 +1489,9 @@ Finder _slotItem(String slotNumber) {
   );
 }
 
-CustomizedButton _actionButton(WidgetTester tester, String label) {
-  return tester.widget<CustomizedButton>(
-    find.ancestor(
-      of: find.text(label),
-      matching: find.byType(CustomizedButton),
-    ),
+FilledButton _actionButton(WidgetTester tester, String label) {
+  return tester.widget<FilledButton>(
+    find.ancestor(of: find.text(label), matching: find.byType(FilledButton)),
   );
 }
 
@@ -1152,7 +1508,27 @@ SlotInfo _slot(int number, AlgorithmType algorithm) => SlotInfo(
 );
 
 class _TestPivController extends PivController {
+  @override
+  Future<PivMacOsSetupPlan?> inspectMacOsSetup() async => null;
+
+  bool interrupted = false;
+  int checks = 0;
+  int selfSignCalls = 0;
+  @override
+  Future<bool> reconcileSlot(PivSlotReview review) async {
+    checks++;
+    return review.slot == '9E';
+  }
+
+  @override
+  PivPublicKey? publicKeyForSlot(SlotInfo slot) => slot.public.isEmpty
+      ? super.publicKeyForSlot(slot)
+      : PivPublicKey(
+          algorithm: slot.algorithm,
+          encodedSubjectPublicKeyInfo: Uint8List.fromList(slot.public),
+        );
   int keyGenerations = 0;
+
   @override
   Future<bool> generateKey(
     String slot,
@@ -1161,8 +1537,9 @@ class _TestPivController extends PivController {
     TouchPolicy touchPolicy,
     String pin,
     String managementKey,
-    bool usePinOnly,
-  ) async {
+    bool usePinOnly, {
+    PivSlotReview? review,
+  }) async {
     keyGenerations++;
     return true;
   }
@@ -1254,9 +1631,12 @@ class _TestPivController extends PivController {
     List<String> extendedKeyUsage = const [],
     bool includeBasicConstraints = false,
     bool reuseExistingKey = false,
+    PivSlotReview? review,
     PivMacOsSetupSlot? expectedState,
     String? expectedSerial,
   }) async {
+    selfSignCalls++;
+    if (interrupted) review!.stage = PivWriteStage.keyWrittenCertificatePending;
     selfSignArguments = {
       'slot': slot,
       'algorithm': algorithm,

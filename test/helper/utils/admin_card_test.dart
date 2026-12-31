@@ -3,9 +3,12 @@ library;
 
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:canokey_console/helper/utils/admin_card.dart';
 import 'package:canokey_console/helper/utils/apdu_transport.dart';
+import 'package:canokey_console/helper/utils/card_session.dart';
 import 'package:canokey_console/helper/utils/protocol_operation.dart';
+import 'package:canokey_console/src/rust/api/protocol.dart' show CardMedium;
 import 'package:canokey_console/src/rust/frb_generated.dart';
 import 'package:convert/convert.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,36 +30,30 @@ void main() {
     },
   );
 
-  test(
-    'probe skips the serial read when the bootstrap observed it',
-    () async {
-      final transport = _Transport([
-        '9000',
-        '${hex.encode(utf8.encode('3.1.0'))}9000',
-        '43616E6F4B65799000',
-      ]);
-      final client = AdminCardClient(transport: transport);
-      await client.withSession(() async {
-        client.lease.recordBootstrapSerial(Uint8List.fromList([1, 2, 3, 4]));
-        await client.prepare();
-        expect(await client.readSerial(), '01020304');
-      });
-    },
-  );
+  test('probe skips the serial read when the bootstrap observed it', () async {
+    final transport = _Transport([
+      '9000',
+      '${hex.encode(utf8.encode('3.1.0'))}9000',
+      '43616E6F4B65799000',
+    ]);
+    final client = AdminCardClient(transport: transport);
+    await client.withSession(() async {
+      client.lease.recordBootstrapSerial(Uint8List.fromList([1, 2, 3, 4]));
+      await client.prepare();
+      expect(await client.readSerial(), '01020304');
+    });
+  });
 
-  test(
-    'bootstrap serial evidence requires exactly four bytes',
-    () async {
-      final transport = _Transport([]);
-      final client = AdminCardClient(transport: transport);
-      await client.withSession(() async {
-        expect(
-          () => client.lease.recordBootstrapSerial(Uint8List(3)),
-          throwsArgumentError,
-        );
-      });
-    },
-  );
+  test('bootstrap serial evidence requires exactly four bytes', () async {
+    final transport = _Transport([]);
+    final client = AdminCardClient(transport: transport);
+    await client.withSession(() async {
+      expect(
+        () => client.lease.recordBootstrapSerial(Uint8List(3)),
+        throwsArgumentError,
+      );
+    });
+  });
 
   test(
     'configuration, flash and applet usage use upstream validated results',
@@ -77,8 +74,25 @@ void main() {
         expect((flash.usedKiB, flash.totalKiB), (2, 8));
         final entries = await client.readAppletStorageUsage();
         expect(entries, hasLength(8));
-        expect((entries.first.appletId, entries.first.flags, entries.first.logicalBytes), (7, 0x81, 42));
-        expect(entries.skip(1).every((entry) => entry.appletId == 0 && entry.flags == 0 && entry.logicalBytes == 0), isTrue);
+        expect(
+          (
+            entries.first.appletId,
+            entries.first.flags,
+            entries.first.logicalBytes,
+          ),
+          (7, 0x81, 42),
+        );
+        expect(
+          entries
+              .skip(1)
+              .every(
+                (entry) =>
+                    entry.appletId == 0 &&
+                    entry.flags == 0 &&
+                    entry.logicalBytes == 0,
+              ),
+          isTrue,
+        );
         expect(await client.readChipId(), 'AABB');
       });
     },
@@ -153,24 +167,21 @@ void main() {
     },
   );
 
-  test(
-    'no-op patches report no writes and leave the profile usable',
-    () async {
-      final transport = _Transport([
-        '9000',
-        '9000',
-        '01000001013F9000',
-        '9000',
-        '01000001013F9000',
-      ]);
-      await _prepared(transport, (client) async {
-        await client.configure(pin: '123456', ledOn: true);
-        expect(client.lastProgress!.confirmedWrites, 0);
-        expect(client.lastProgress!.reprobeRequired, isFalse);
-        expect(await client.readConfig(), hasLength(6));
-      });
-    },
-  );
+  test('no-op patches report no writes and leave the profile usable', () async {
+    final transport = _Transport([
+      '9000',
+      '9000',
+      '01000001013F9000',
+      '9000',
+      '01000001013F9000',
+    ]);
+    await _prepared(transport, (client) async {
+      await client.configure(pin: '123456', ledOn: true);
+      expect(client.lastProgress!.confirmedWrites, 0);
+      expect(client.lastProgress!.reprobeRequired, isFalse);
+      expect(await client.readConfig(), hasLength(6));
+    });
+  });
 
   test(
     'modern SM2 writes round-trip signed identifiers and require rediscovery',
@@ -193,6 +204,25 @@ void main() {
         );
         expect(client.lastProgress!.reprobeRequired, isTrue);
       });
+    },
+  );
+
+  test(
+    'SM2 editor derives the reserved COSE IDs from observed firmware',
+    () async {
+      for (final version in ['3.1.0', '4.0.0-beta1']) {
+        final transport = _Transport(['9000', '9000', '00000009FFFFFFCA9000']);
+        await _prepared(transport, (client) async {
+          final config = await client.readSm2Config(pin: '123456');
+          Uint8List encode() =>
+              config.encode(enabled: true, curveId: 9, algoId: -48);
+          if (version.startsWith('4.')) {
+            expect(encode, throwsArgumentError);
+          } else {
+            expect(encode(), hex.decode('00000009FFFFFFD0'));
+          }
+        }, firmware: version);
+      }
     },
   );
 
@@ -227,6 +257,32 @@ void main() {
       );
     });
   });
+
+  test(
+    'Air NFC reset uses a single presence attempt without PIN verification',
+    () async {
+      final transport = _Transport([
+        ...(_probe('4.0.0')
+          ..[2] = '${hex.encode(utf8.encode('CanoKey Air'))}9000'),
+        '6982',
+      ]);
+      await CardSessions().run((session) async {
+        session.bind(transport.transceive, medium: CardMedium.nfc);
+        final client = AdminCardClient(
+          transport: transport,
+          lease: session.lease,
+        );
+        await client.prepare();
+        transport.commands.clear();
+        await expectLater(
+          client.factoryReset(),
+          _kind('SecurityStatusNotSatisfied'),
+        );
+        expect(transport.commands.single, startsWith('00500000'));
+        expect(client.lastProgress!.reprobeRequired, isTrue);
+      });
+    },
+  );
 
   test(
     'NDEF reset and factory reset report progress and distinct failures',

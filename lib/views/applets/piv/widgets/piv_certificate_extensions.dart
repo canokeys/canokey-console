@@ -1,7 +1,8 @@
-import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/generated/l10n.dart';
+import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/models/piv_self_sign_options.dart';
 import 'package:flutter/material.dart';
+
 import 'piv_surface.dart';
 
 class PivCertificateExtensions extends StatelessWidget {
@@ -9,7 +10,9 @@ class PivCertificateExtensions extends StatelessWidget {
     super.key,
     required this.options,
     required this.onChanged,
+    this.showTitle = true,
   });
+  final bool showTitle;
   final PivSelfSignOptions options;
   final void Function(VoidCallback) onChanged;
 
@@ -49,20 +52,22 @@ class PivCertificateExtensions extends StatelessWidget {
   ) => FilterChip(
     label: Text(
       label,
-      style: PivStyle.text(
-        context,
-        11,
-      ).copyWith(color: selected ? PivStyle.primary : null),
+      style: PivStyle.text(context, 11).copyWith(
+        color: selected ? Theme.of(context).colorScheme.primary : null,
+      ),
     ),
     selected: selected,
     onSelected: onSelected,
     showCheckmark: false,
-    visualDensity: VisualDensity.compact,
     backgroundColor: PivStyle.soft(context),
-    selectedColor: PivStyle.primary.withValues(alpha: .10),
-    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: .10),
+    materialTapTargetSize: MaterialTapTargetSize.padded,
     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-    side: BorderSide(color: selected ? PivStyle.primary : Colors.transparent),
+    side: BorderSide(
+      color: selected
+          ? Theme.of(context).colorScheme.primary
+          : Colors.transparent,
+    ),
     shape: const StadiumBorder(),
   );
 
@@ -72,10 +77,14 @@ class PivCertificateExtensions extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PivSectionHeader(
-          icon: Icons.verified_user_outlined,
-          title: s.pivCertificateExtensions,
-          description: s.pivExtensionsDescription,
+        if (showTitle)
+          Text(
+            s.pivCertificateExtensions,
+            style: PivStyle.text(context, 15, bold: true),
+          ),
+        Text(
+          s.pivExtensionsDescription,
+          style: PivStyle.text(context, 13, secondary: true),
         ),
         const SizedBox(height: 8),
         _field(

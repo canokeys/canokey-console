@@ -1,5 +1,5 @@
-import 'package:canokey_console/helper/utils/piv_pin_retries.dart';
 import 'package:canokey_console/controller/applets/piv/piv_controller.dart';
+import 'package:canokey_console/helper/utils/piv_pin_retries.dart';
 import 'package:canokey_console/models/canokey.dart';
 import 'package:canokey_console/models/piv.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,8 +8,9 @@ void main() {
   PivController controllerFor(String version) {
     final controller = PivController();
     controller.firmwareVersion = FirmwareVersion.parse(version);
-    controller.functionSetVersion =
-        CanoKey.functionSetFromFirmwareVersion(version);
+    controller.functionSetVersion = CanoKey.functionSetFromFirmwareVersion(
+      version,
+    );
     controller.algorithmExtensionConfig = version.startsWith('2.')
         ? PivAlgorithmExtensionConfig.legacyV2
         : PivAlgorithmExtensionConfig.defaults;
@@ -43,33 +44,40 @@ void main() {
   });
 
   test('requires enabled, observed 4.0 IDs for the new PIV algorithms', () {
-    final short = [...PivAlgorithmExtensionConfig.defaults.encode(), 0x67, 0x68];
-    final raw = [...short, 0xe8, 0xe9, 0xe4, 0xe7];
+    final short = [
+      ...PivAlgorithmExtensionConfig.defaults.encode(),
+      0x67,
+      0x68,
+    ];
+    const ids = {
+      0x67: AlgorithmType.mldsa44,
+      0x68: AlgorithmType.mlkem512,
+      0x69: AlgorithmType.ed448,
+      0x6a: AlgorithmType.x448,
+      0x6b: AlgorithmType.mldsa87,
+      0x6c: AlgorithmType.mlkem1024,
+    };
+    final raw = [...short, ...ids.keys.skip(2)];
     final controller = controllerFor('4.0.0');
-    controller.algorithmExtensionConfig = PivAlgorithmExtensionConfig.decode(short);
+    controller.algorithmExtensionConfig = PivAlgorithmExtensionConfig.decode(
+      short,
+    );
     expect(controller.canConfigureAlgorithmIds, isFalse);
-    for (final algorithm in [AlgorithmType.mldsa44, AlgorithmType.mlkem512]) {
-      expect(controller.supportsAlgorithm(algorithm), isFalse);
-    }
-
+    expect(ids.values.where(controller.supportsAlgorithm), isEmpty);
     final config = PivAlgorithmExtensionConfig.decode(raw);
     controller.algorithmExtensionConfig = config;
-    expect(config.encode(), raw);
-    expect(config.toAlgorithmMap()[0x67], AlgorithmType.mldsa44);
-    expect(config.toAlgorithmMap()[0x68], AlgorithmType.mlkem512);
-    expect(controller.supportsAlgorithm(AlgorithmType.mldsa44), isTrue);
-    expect(controller.supportsAlgorithm(AlgorithmType.mlkem512), isTrue);
-
+    for (final entry in ids.entries) {
+      expect(config.toAlgorithmMap()[entry.key], entry.value);
+      expect(config.idFor(entry.value), entry.key);
+      expect(controller.supportsAlgorithm(entry.value), isTrue);
+    }
     controller.algorithmExtensionConfig = PivAlgorithmExtensionConfig.decode([
       0,
       ...raw.skip(1),
     ]);
-    expect(controller.supportsAlgorithm(AlgorithmType.mldsa44), isFalse);
-    expect(controller.supportsAlgorithm(AlgorithmType.mlkem512), isFalse);
-
+    expect(ids.values.where(controller.supportsAlgorithm), isEmpty);
     final legacy = controllerFor('3.1.2')..algorithmExtensionConfig = config;
-    expect(legacy.supportsAlgorithm(AlgorithmType.mldsa44), isFalse);
-    expect(legacy.supportsAlgorithm(AlgorithmType.mlkem512), isFalse);
+    expect(ids.values.where(legacy.supportsAlgorithm), isEmpty);
   });
 
   test('limits algorithms on firmware without metadata support', () {
@@ -100,27 +108,38 @@ void main() {
     () async {
       final controller = controllerFor('3.1.1');
       controller.pinOnlyMode = true;
-      expect(await controller.setPinRetries('', '', 3, 3, false), PivPinRetryResetResult.failed);
+      expect(
+        await controller.setPinRetries('', '', 3, 3, false),
+        PivPinRetryResetResult.failed,
+      );
       controller.pinOnlyMode = false;
-      expect(await controller.setPinRetries('', '', 3, 3, true), PivPinRetryResetResult.failed);
+      expect(
+        await controller.setPinRetries('', '', 3, 3, true),
+        PivPinRetryResetResult.failed,
+      );
     },
   );
 
-  test('rejects current development commands before contacting old firmware',
-      () async {
-    final controller = controllerFor('3.0.3');
+  test(
+    'rejects current development commands before contacting old firmware',
+    () async {
+      final controller = controllerFor('3.0.3');
 
-    expect(await controller.setPinRetries('', '', 3, 3, false), PivPinRetryResetResult.failed);
-    expect(await controller.enablePinOnlyMode('', ''), isFalse);
-    expect(
-      await controller.clearSlotAuthenticated(
-        slot: '9A',
-        pin: '',
-        managementKey: '',
-        usePinOnly: false,
-      ),
-      isFalse,
-    );
-    expect(await controller.attestKey('9A'), isNull);
-  });
+      expect(
+        await controller.setPinRetries('', '', 3, 3, false),
+        PivPinRetryResetResult.failed,
+      );
+      expect(await controller.enablePinOnlyMode('', ''), isFalse);
+      expect(
+        await controller.clearSlotAuthenticated(
+          slot: '9A',
+          pin: '',
+          managementKey: '',
+          usePinOnly: false,
+        ),
+        isFalse,
+      );
+      expect(await controller.attestKey('9A'), isNull);
+    },
+  );
 }

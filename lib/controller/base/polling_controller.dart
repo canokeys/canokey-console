@@ -1,15 +1,14 @@
 import 'dart:async';
 
 import 'package:canokey_console/controller/base/base_controller.dart';
-import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
+import 'package:canokey_console/helper/utils/app_platform.dart';
 import 'package:canokey_console/helper/utils/prompts.dart';
 import 'package:canokey_console/helper/utils/screenshot_mode.dart';
+import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:logger/logger.dart';
-import 'package:canokey_console/helper/utils/app_platform.dart';
 
 abstract class PollingController extends Controller {
   Timer? _pollTimer;
@@ -20,6 +19,53 @@ abstract class PollingController extends Controller {
   bool _closed = false;
   Future<void>? _refreshFuture;
   Future<void> Function()? _registeredRefreshHandler;
+
+  // The page snapshot outlives a single NFC session. Bind actions to that
+  // snapshot before queuing them; the new session authenticates only afterwards.
+  String? _sourceSerial;
+  String? get sourceSerial => _sourceSerial;
+
+  @protected
+  void discardCardData() {}
+
+  @protected
+  Future<void> readCard(Future<void> Function(String) read) =>
+      SmartCard.process((sn) async {
+        if (_closed) return;
+        if (_sourceSerial != sn) {
+          // Never retarget a form already open on the previous snapshot.
+          if (_sourceSerial != null && SmartCard.dialogInputActive) {
+            _ccidRefreshAttempted = false;
+            Prompts.showCardChanged();
+            return;
+          }
+          polled = false;
+          discardCardData();
+          _sourceSerial = sn;
+          update();
+        }
+        await read(sn);
+      });
+
+  @protected
+  Future<void> processForCard(
+    Future<void> Function(String) action, {
+    String? expectedSerial,
+  }) async {
+    final expected = expectedSerial ?? sourceSerial;
+    try {
+      await SmartCard.process((sn) async {
+        if (_closed) return;
+        if (expected == null || expected != sn || expected != sourceSerial) {
+          Prompts.showCardChanged();
+          return;
+        }
+        await action(sn);
+      });
+    } on CardChangedError {
+      Prompts.showCardChanged();
+    }
+  }
 
   Future<void> doRefreshData();
   Logger get log;
@@ -135,7 +181,7 @@ abstract class PollingController extends Controller {
       update();
       Prompts.showPrompt(
         S.current.operationSavedRefreshFailed,
-        ContentThemeColor.warning,
+        PromptType.warning,
       );
       return false;
     }
@@ -157,6 +203,10 @@ abstract class PollingController extends Controller {
             _wasNfcConnection = SmartCard.connectionType == ConnectionType.nfc;
           },
           onError: (Object error, StackTrace stack) {
+            if (error is CardChangedError) {
+              Prompts.showCardChanged();
+              return;
+            }
             log.e('refreshData: failed', error: error, stackTrace: stack);
             Error.throwWithStackTrace(error, stack);
           },
@@ -173,6 +223,7 @@ abstract class PollingController extends Controller {
 
   Future<void> _refreshCcidOnce({bool force = false}) async {
     if (_closed ||
+        (sourceSerial != null && SmartCard.dialogInputActive) ||
         _ccidRefreshInProgress ||
         (_ccidRefreshAttempted && !force)) {
       return;

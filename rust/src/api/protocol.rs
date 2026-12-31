@@ -11,11 +11,11 @@ use oath_ops::*;
 
 use std::sync::Mutex;
 
+use canokey::operation::{conversation, ResponseData};
 use canokey::{
     admin, ctap, ndef, oath, openpgp, piv, Error, ErrorKind, Operation, OperationOptions, Phase,
     SecretBytes, Step,
 };
-use canokey_protocol::operation::{conversation, ResponseData};
 
 /// Initial PIV operations; reads require an already selected PIV application.
 #[derive(Clone, Copy)]
@@ -319,12 +319,24 @@ impl ProtocolProfile {
             touch: supported(hw.touch),
             led: supported(hw.led) && available(C::AdminLed),
             feature_mask: profile.admin_feature_mask().unwrap_or(0) & hw.feature_mask(),
-            // Console has no NFC power-on presence ceremony yet.
-            factory_reset: supported(hw.usb)
-                && profile.medium() == canokey::ConnectionMedium::Usb
-                && profile.capability(C::AdminFactoryReset).support == Support::Supported
-                && (kind != DeviceKind::Unknown
-                    || profile.info().model() == Some("CanoKey Pigeon")),
+            factory_reset: profile.capability(C::AdminFactoryReset).support == Support::Supported
+                && match profile.medium() {
+                    canokey::ConnectionMedium::Usb => {
+                        supported(hw.usb)
+                            && (kind != DeviceKind::Unknown
+                                || profile.info().model() == Some("CanoKey Pigeon"))
+                    }
+                    // Only an explicit Air observation supports NFC power-on presence.
+                    // The historical Card alias is for display purposes only.
+                    canokey::ConnectionMedium::Nfc => {
+                        profile.kind() == DeviceKind::Air
+                            && profile
+                                .info()
+                                .firmware()
+                                .is_some_and(|v| v.major == 4 && v.minor == 0)
+                    }
+                    _ => false,
+                },
         })
     }
 
@@ -659,15 +671,13 @@ impl ProtocolOperation {
                 ..Default::default()
             }),
             Some(Inner::Bytes(op)) => drive(op, response, |data| bytes(data.as_bytes().to_vec())),
-            Some(Inner::PinStatus(op)) => drive(op, response, |status| {
-                let sw = if status.blocked {
-                    0x6983
-                } else if let Some(retries) = status.retries_remaining {
-                    0x63c0 | u16::from(retries)
-                } else {
-                    0x9000
-                };
-                bytes(sw.to_be_bytes().to_vec())
+            Some(Inner::PinStatus(op)) => drive(op, response, |_| {
+                // libcanokey 0.3 treats both 63C0 and 6983 as blocked. Preserve
+                // the exact status word after it validates the empty VERIFY.
+                match response {
+                    Some([sw1, sw2]) => bytes(vec![*sw1, *sw2]),
+                    _ => ProtocolStep::failure(Error::new(ErrorKind::InvalidResponse)),
+                }
             }),
             Some(Inner::Configuration(op, previous)) => drive(op, response, |config| {
                 let info = previous.info();

@@ -19,6 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _Client extends WebAuthnCardClient {
   bool failReadback = false, loseWriteReply = false;
   int reads = 0, sets = 0;
+  int minimum = 4;
   int? failReadAt;
   bool installed = true, force = false;
   final pins = <String>[];
@@ -34,7 +35,7 @@ class _Client extends WebAuthnCardClient {
       clientPin: installed,
       credMgmt: true,
       forcePinChange: force,
-      minPinLength: 4,
+      minPinLength: minimum,
       alwaysUv: false,
       pinUvAuthProtocols: [2],
     );
@@ -85,8 +86,14 @@ class _Session extends Fake implements WebAuthnPinSession {
   void close() => closed = true;
 }
 
-class _ConfigController extends WebAuthnController {
-  _ConfigController(_Client client) : super(client: client);
+class _ReviewedController extends WebAuthnController {
+  _ReviewedController(_Client client) : super(client: client);
+  @override
+  String get sourceSerial => ''; // Synthetic CCID session.
+}
+
+class _ConfigController extends _ReviewedController {
+  _ConfigController(super.client);
   @override
   bool get supportsConfig => true;
 }
@@ -174,7 +181,7 @@ void main() {
       unawaited(Get.dialog(const Dialog(child: Text('change PIN'))));
       await tester.pumpAndSettle();
       final client = _Client()..failReadback = true;
-      final c = WebAuthnController(client: client)..polled = true;
+      final c = _ReviewedController(client)..polled = true;
       await tester.runAsync(() => c.changePin('5678', save));
       await tester.pumpAndSettle();
       expect(client.pins, ['1234']);
@@ -192,12 +199,26 @@ void main() {
       c.onClose();
     });
   }
+  testWidgets('change PIN rechecks the live minimum before opening a session', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app());
+    final client = _Client()..minimum = 6;
+    final controller = _ReviewedController(client);
+    await tester.runAsync(() => controller.changePin('5678', false));
+    await tester.pumpAndSettle();
+    expect(client.sessions, isEmpty);
+    expect(find.text(S.current.validationAtLeastCharacters(6)), findsOneWidget);
+    expect(LocalStorage.getPinCache('', 'webauthn'), '1234');
+    controller.onClose();
+  });
+
   testWidgets('lost write reply invalidates the old PIN without replay', (
     tester,
   ) async {
     await tester.pumpWidget(_app());
     final client = _Client()..loseWriteReply = true;
-    final c = WebAuthnController(client: client);
+    final c = _ReviewedController(client);
     await tester.runAsync(
       () => expectLater(c.changePin('5678', false), throwsStateError),
     );

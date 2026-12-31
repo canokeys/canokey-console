@@ -1,18 +1,15 @@
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
+import 'package:canokey_console/helper/theme/console_style.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
-import 'package:canokey_console/helper/utils/ui_mixins.dart';
+import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/widgets/base_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:canokey_console/helper/widgets/form_validator.dart';
 import 'package:canokey_console/helper/widgets/spacing.dart';
 import 'package:canokey_console/helper/widgets/validators.dart';
 import 'package:canokey_console/models/webauthn.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
-class Sm2ConfigDialog extends BaseDialog with UIMixin {
+class Sm2ConfigDialog extends BaseDialog {
   final WebAuthnSm2Config config;
   final bool canChangeEnabled;
   final Function(bool enabled, int curveId, int algoId) onConfirm;
@@ -45,16 +42,15 @@ class Sm2ConfigDialog extends BaseDialog with UIMixin {
   State<Sm2ConfigDialog> createState() => _Sm2ConfigDialogState();
 }
 
-class _Sm2ConfigDialogState extends BaseDialogState<Sm2ConfigDialog>
-    with UIMixin {
+class _Sm2ConfigDialogState extends BaseDialogState<Sm2ConfigDialog> {
   final FormValidator validator = FormValidator();
 
-  late final RxBool enabled;
+  late bool enabled;
 
   @override
   void initState() {
     super.initState();
-    enabled = (widget.canChangeEnabled ? widget.config.enabled : true).obs;
+    enabled = !widget.canChangeEnabled || widget.config.enabled;
     validator.addField(
       'curveId',
       required: true,
@@ -68,7 +64,11 @@ class _Sm2ConfigDialogState extends BaseDialogState<Sm2ConfigDialog>
       required: true,
       controller: TextEditingController(),
       validators: [
-        Sm2IdentifierValidator(curve: false, legacy: widget.canChangeEnabled),
+        Sm2IdentifierValidator(
+          curve: false,
+          legacy: widget.canChangeEnabled,
+          firmware40: widget.config.firmware40,
+        ),
       ],
     );
     validator.getController('curveId')!.text = widget.config.curveId.toString();
@@ -78,7 +78,7 @@ class _Sm2ConfigDialogState extends BaseDialogState<Sm2ConfigDialog>
   Future<void> _onSubmit() async {
     if (validator.formKey.currentState!.validate()) {
       await widget.onConfirm(
-        enabled.value,
+        enabled,
         int.parse(validator.getController('curveId')!.text),
         int.parse(validator.getController('algoId')!.text),
       );
@@ -87,113 +87,93 @@ class _Sm2ConfigDialogState extends BaseDialogState<Sm2ConfigDialog>
 
   @override
   Widget buildDialogContent() {
-    return Obx(
-      () => AppDialogColumn(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AppDialogHeader(title: S.of(context).settingsWebAuthnSm2Support),
-          Divider(height: 0, thickness: 1),
-          Padding(
-            padding: Spacing.all(24),
-            child: Form(
-              key: validator.formKey,
-              child: Column(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: ContentThemeColor.warning.color.withValues(
-                        alpha: .1,
+    return AppDialogColumn(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppDialogHeader(title: S.of(context).settingsWebAuthnSm2Support),
+        Padding(
+          padding: Spacing.all(24),
+          child: Form(
+            key: validator.formKey,
+            child: Column(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.attentionSoft,
+                    borderRadius: ConsoleStyle.control,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        size: 22,
+                        color: Theme.of(context).colorScheme.attention,
                       ),
-                      border: Border.all(
-                        color: ContentThemeColor.warning.color.withValues(
-                          alpha: .25,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          S.of(context).sm2ConfigWarning,
+                          style: Theme.of(context).textTheme.bodyMedium,
                         ),
                       ),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.warning_amber_rounded,
-                          size: 22,
-                          color: ContentThemeColor.warning.color,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: CustomizedText.bodyMedium(
-                            S.of(context).sm2ConfigWarning,
-                          ),
-                        ),
-                      ],
+                    ],
+                  ),
+                ),
+                Spacing.height(16),
+                if (widget.canChangeEnabled) ...[
+                  AppDialogCheckbox(
+                    value: enabled,
+                    onChanged: (value) =>
+                        setState(() => enabled = value ?? false),
+                    title: Text(
+                      S.of(context).enabled,
+                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
                   ),
                   Spacing.height(16),
-                  if (widget.canChangeEnabled) ...[
-                    AppDialogCheckbox(
-                      value: enabled.value,
-                      onChanged: (value) => enabled.value = value!,
-                      title: CustomizedText.bodyMedium(S.of(context).enabled),
-                    ),
-                    Spacing.height(16),
-                  ],
-                  TextFormField(
-                    autofocus: true,
-                    onTap: SmartCard.eject,
-                    controller: validator.getController('curveId'),
-                    validator: validator.getValidator('curveId'),
-                    decoration: InputDecoration(
-                      labelText: S.of(context).sm2CurveId,
-                      border: outlineInputBorder,
-                      floatingLabelBehavior: FloatingLabelBehavior.auto,
-                    ),
-                  ),
-                  Spacing.height(16),
-                  TextFormField(
-                    onTap: SmartCard.eject,
-                    controller: validator.getController('algoId'),
-                    validator: validator.getValidator('algoId'),
-                    decoration: InputDecoration(
-                      labelText: S.of(context).sm2AlgorithmId,
-                      border: outlineInputBorder,
-                      floatingLabelBehavior: FloatingLabelBehavior.auto,
-                    ),
-                  ),
                 ],
-              ),
+                TextFormField(
+                  autofocus: true,
+                  onTap: SmartCard.eject,
+                  controller: validator.getController('curveId'),
+                  validator: validator.getValidator('curveId'),
+                  decoration: InputDecoration(
+                    labelText: S.of(context).sm2CurveId,
+                  ),
+                ),
+                Spacing.height(16),
+                TextFormField(
+                  onTap: SmartCard.eject,
+                  controller: validator.getController('algoId'),
+                  validator: validator.getValidator('algoId'),
+                  decoration: InputDecoration(
+                    labelText: S.of(context).sm2AlgorithmId,
+                  ),
+                ),
+              ],
             ),
           ),
-          if (errorMessage.value.isNotEmpty)
-            Padding(
-              padding: Spacing.all(24),
-              child: CustomizedText.bodyMedium(
-                errorMessage.value,
-                color: errorLevel.value == 'E'
-                    ? ContentThemeColor.danger.color
-                    : ContentThemeColor.warning.color,
-              ),
+        ),
+        AppDialogActions(
+          children: [
+            AppDialogAction(
+              label: S.of(context).cancel,
+              onPressed: () => Navigator.pop(context),
+              secondary: true,
+              destructive: false,
             ),
-          Divider(height: 0, thickness: 1),
-          AppDialogActions(
-            children: [
-              AppDialogAction(
-                label: S.of(context).cancel,
-                onPressed: () => Navigator.pop(context),
-                secondary: true,
-                destructive: false,
-              ),
-              AppDialogAction(
-                label: S.of(context).save,
-                onPressed: _onSubmit,
-                secondary: false,
-                destructive: false,
-              ),
-            ],
-          ),
-        ],
-      ),
+            AppDialogAction(
+              label: S.of(context).save,
+              onPressed: _onSubmit,
+              secondary: false,
+              destructive: false,
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -201,9 +181,13 @@ class _Sm2ConfigDialogState extends BaseDialogState<Sm2ConfigDialog>
 class Sm2IdentifierValidator extends IntValidator {
   final bool curve;
   final bool legacy;
+  final bool firmware40;
 
-  Sm2IdentifierValidator({required this.curve, required this.legacy})
-    : super(min: -2147483648, max: 2147483647);
+  Sm2IdentifierValidator({
+    required this.curve,
+    required this.legacy,
+    this.firmware40 = false,
+  }) : super(min: -2147483648, max: 2147483647);
 
   @override
   String? validate(String? value, bool required, Map<String, dynamic> data) {
@@ -212,7 +196,7 @@ class Sm2IdentifierValidator extends IntValidator {
     final id = int.parse(value!);
     final valid = curve
         ? WebAuthnSm2Config.isValidCurveId(id)
-        : WebAuthnSm2Config.isValidAlgorithmId(id);
+        : WebAuthnSm2Config.isValidAlgorithmId(id, firmware40: firmware40);
     return valid ? null : S.current.sm2ReservedId;
   }
 }

@@ -1,8 +1,8 @@
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/widgets/lucide_icons.dart';
-import 'package:canokey_console/models/openpgp.dart';
 import 'package:canokey_console/helper/widgets/applet_section_card.dart';
+import 'package:canokey_console/models/openpgp.dart';
 import 'package:canokey_console/views/applets/settings/widgets/info_item.dart';
+import 'package:canokey_console/views/applets/settings/widgets/settings_surface.dart';
 import 'package:flutter/material.dart';
 
 class OpenPgpCardInfoCard extends StatelessWidget {
@@ -12,45 +12,34 @@ class OpenPgpCardInfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppletSectionCard(
-      clipBehavior: Clip.none,
-      titleColor: Theme.of(context).colorScheme.onSurface,
-      icon: LucideIcons.info,
       title: S.of(context).openpgpCardInfo,
-      child: Column(
+      child: SettingsRows(
         children: [
-          InfoItem(
-            iconData: LucideIcons.info,
-            title: S.of(context).openpgpVersion,
-            value: _value(info.version),
-          ),
-          Divider(height: 1, color: AppletStyle.border(context)),
-          InfoItem(
-            iconData: LucideIcons.cpu,
-            title: S.of(context).openpgpManufacturer,
-            value: _value(info.manufacturer),
-          ),
-          Divider(height: 1, color: AppletStyle.border(context)),
-          InfoItem(
-            iconData: LucideIcons.hash,
-            title: S.of(context).openpgpSN,
-            value: _value(info.serialNumber),
-          ),
-          Divider(height: 1, color: AppletStyle.border(context)),
-          InfoItem(
-            iconData: LucideIcons.user,
-            title: S.of(context).openpgpCardHolder,
-            value: _value(info.cardHolder),
-          ),
-          Divider(height: 1, color: AppletStyle.border(context)),
-          InfoItem(
-            iconData: LucideIcons.globe,
-            title: S.of(context).openpgpPubkeyUrl,
-            value: _value(info.publicKeyUrl),
-          ),
+          if (info.version.isNotEmpty)
+            InfoItem(title: S.of(context).openpgpVersion, value: info.version),
+          if (info.manufacturer.isNotEmpty)
+            InfoItem(
+              title: S.of(context).openpgpManufacturer,
+              value: info.manufacturer,
+            ),
+          if (info.serialNumber.isNotEmpty)
+            InfoItem(
+              monospace: true,
+              title: S.of(context).openpgpSN,
+              value: info.serialNumber,
+            ),
+          if (info.cardHolder.isNotEmpty)
+            InfoItem(
+              title: S.of(context).openpgpCardHolder,
+              value: info.cardHolder,
+            ),
+          if (info.publicKeyUrl.isNotEmpty)
+            InfoItem(
+              title: S.of(context).openpgpPubkeyUrl,
+              value: info.publicKeyUrl,
+            ),
         ],
       ),
     );
   }
-
-  String _value(String value) => value.isEmpty ? '-' : value;
 }

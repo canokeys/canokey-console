@@ -55,6 +55,7 @@ void main() {
 
       final polls = <Completer<String>>[];
       final commands = <String>[];
+      var readingPrompts = 0;
       var finishes = 0;
       messenger.setMockMethodCallHandler(audio, (_) async => null);
       messenger.setMockMethodCallHandler(channel, (call) async {
@@ -63,6 +64,9 @@ void main() {
             final tag = Completer<String>();
             polls.add(tag);
             return tag.future;
+          case 'setIosAlertMessage':
+            readingPrompts++;
+            return null;
           case 'transceive':
             final command = (call.arguments as Map)['data'] as String;
             commands.add(command);
@@ -123,6 +127,7 @@ void main() {
       expect(leases.first.check, throwsStateError);
       expect(commands.where((c) => c.startsWith('0032')), hasLength(1));
       expect(commands.where((c) => c.startsWith('00CA')), hasLength(3));
+      expect(readingPrompts, platform == TargetPlatform.iOS ? 1 : 0);
       expect(finishes, platform == TargetPlatform.iOS ? 1 : 0);
       // Let Android resume its one background poll, then leave it pending.
       await tester.pump(const Duration(milliseconds: 100));

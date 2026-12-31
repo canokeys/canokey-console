@@ -1,15 +1,12 @@
-import 'dart:math' as math;
-
 import 'package:canokey_console/generated/l10n.dart';
+import 'package:canokey_console/helper/theme/console_style.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/utils/ui_mixins.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:canokey_console/helper/widgets/spacing.dart';
 import 'package:canokey_console/models/canokey.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-class StorageUsageDialog extends StatelessWidget with UIMixin {
+class StorageUsageDialog extends StatelessWidget {
   final StorageUsage storageUsage;
 
   const StorageUsageDialog({super.key, required this.storageUsage});
@@ -36,7 +33,6 @@ class StorageUsageDialog extends StatelessWidget with UIMixin {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AppDialogHeader(title: S.of(context).settingsStorageUsage),
-              Divider(height: 0, thickness: 1),
               Flexible(
                 child: SingleChildScrollView(
                   child: Padding(
@@ -44,32 +40,27 @@ class StorageUsageDialog extends StatelessWidget with UIMixin {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Center(
-                          child: SizedBox(
-                            width: 200,
-                            height: 200,
-                            child: CustomPaint(
-                              painter: _StorageUsagePiePainter(
-                                slices: slices,
-                                backgroundColor: contentTheme.light,
-                              ),
-                            ),
+                        if (totalBytes > 0)
+                          LinearProgressIndicator(
+                            value: (usedBytes / totalBytes).clamp(0.0, 1.0),
+                            minHeight: 6,
+                            borderRadius: ConsoleStyle.control,
+                            backgroundColor: Theme.of(context).colorScheme.edge,
                           ),
-                        ),
                         Spacing.height(16),
                         Center(
-                          child: CustomizedText.bodyMedium(
+                          child: Text(
                             '${storageUsage.usedKiB} / ${storageUsage.totalKiB} KiB',
-                            fontWeight: 600,
+                            style: Theme.of(context).textTheme.bodyMedium!
+                                .copyWith(fontWeight: FontWeight.w600),
                           ),
                         ),
                         if (slices.isNotEmpty) ...[
                           Spacing.height(16),
                           ...slices.map(
-                            (slice) => _LegendRow(
+                            (slice) => _StorageRow(
                               label: slice.label,
                               value: _formatBytes(slice.bytes),
-                              color: slice.color,
                               approximate: slice.approximate,
                             ),
                           ),
@@ -79,7 +70,6 @@ class StorageUsageDialog extends StatelessWidget with UIMixin {
                   ),
                 ),
               ),
-              Divider(height: 0, thickness: 1),
               AppDialogActions(
                 children: [
                   AppDialogAction(
@@ -98,18 +88,7 @@ class StorageUsageDialog extends StatelessWidget with UIMixin {
   }
 
   List<_StorageUsageSlice> _buildSlices(int usedBytes, int totalBytes) {
-    final colors = [
-      contentTheme.primary,
-      contentTheme.info,
-      contentTheme.warning,
-      contentTheme.success,
-      contentTheme.pink,
-      contentTheme.blue,
-      contentTheme.danger,
-      contentTheme.dark,
-    ];
     final slices = <_StorageUsageSlice>[];
-    var colorIndex = 0;
     var attributedBytes = 0;
 
     for (final usage in storageUsage.applets) {
@@ -121,11 +100,9 @@ class StorageUsageDialog extends StatelessWidget with UIMixin {
         _StorageUsageSlice(
           label: usage.name,
           bytes: usage.logicalBytes,
-          color: colors[colorIndex % colors.length],
           approximate: usage.hasMissingSources,
         ),
       );
-      colorIndex++;
     }
 
     final unattributedUsedBytes = usedBytes - attributedBytes;
@@ -134,7 +111,6 @@ class StorageUsageDialog extends StatelessWidget with UIMixin {
         _StorageUsageSlice(
           label: S.of(Get.context!).other,
           bytes: unattributedUsedBytes,
-          color: contentTheme.cardTextMuted,
         ),
       );
     }
@@ -145,7 +121,6 @@ class StorageUsageDialog extends StatelessWidget with UIMixin {
         _StorageUsageSlice(
           label: S.of(Get.context!).settingsStorageFree,
           bytes: freeBytes,
-          color: contentTheme.light,
         ),
       );
     }
@@ -162,16 +137,14 @@ class StorageUsageDialog extends StatelessWidget with UIMixin {
   }
 }
 
-class _LegendRow extends StatelessWidget {
+class _StorageRow extends StatelessWidget {
   final String label;
   final String value;
-  final Color color;
   final bool approximate;
 
-  const _LegendRow({
+  const _StorageRow({
     required this.label,
     required this.value,
-    required this.color,
     this.approximate = false,
   });
 
@@ -181,14 +154,15 @@ class _LegendRow extends StatelessWidget {
       padding: Spacing.bottom(8),
       child: Row(
         children: [
-          Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          Expanded(child: Text(label)),
+          Flexible(
+            child: Text(
+              '${approximate ? '~ ' : ''}$value',
+              textAlign: TextAlign.end,
+              style: Theme.of(context).textTheme.bodyMedium!
+                  .copyWith(fontFamily: ConsoleStyle.mono),
+            ),
           ),
-          Spacing.width(10),
-          Expanded(child: CustomizedText.bodySmall(label)),
-          CustomizedText.bodySmall('${approximate ? '~ ' : ''}$value'),
         ],
       ),
     );
@@ -198,56 +172,11 @@ class _LegendRow extends StatelessWidget {
 class _StorageUsageSlice {
   final String label;
   final int bytes;
-  final Color color;
   final bool approximate;
 
   const _StorageUsageSlice({
     required this.label,
     required this.bytes,
-    required this.color,
     this.approximate = false,
   });
-}
-
-class _StorageUsagePiePainter extends CustomPainter {
-  final List<_StorageUsageSlice> slices;
-  final Color backgroundColor;
-
-  _StorageUsagePiePainter({
-    required this.slices,
-    required this.backgroundColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final total = slices.fold<int>(0, (sum, slice) => sum + slice.bytes);
-    final paint = Paint()..style = PaintingStyle.fill;
-
-    if (total <= 0) {
-      paint.color = backgroundColor;
-      canvas.drawOval(rect, paint);
-      return;
-    }
-
-    var startAngle = -math.pi / 2;
-    for (final slice in slices) {
-      final sweepAngle = slice.bytes / total * math.pi * 2;
-      paint.color = slice.color;
-      canvas.drawArc(rect, startAngle, sweepAngle, true, paint);
-      startAngle += sweepAngle;
-    }
-
-    paint
-      ..color = Colors.white.withValues(alpha: 0.9)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    canvas.drawOval(rect.deflate(1), paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _StorageUsagePiePainter oldDelegate) {
-    return slices != oldDelegate.slices ||
-        backgroundColor != oldDelegate.backgroundColor;
-  }
 }

@@ -23,17 +23,13 @@ class PivMetadataDirectoryEntry {
   bool get hasKey => flags & keyFlag != 0;
   bool get hasCertificate => flags & certificateFlag != 0;
 
-  SlotInfo toSlotInfo(PivAlgorithmExtensionConfig config) {
+  SlotInfo toSlotInfo(AlgorithmType Function(int) resolveAlgorithm) {
     if (!hasKey || origin == null || pinPolicy == null || touchPolicy == null) {
       throw StateError('PIV directory entry does not contain a key');
     }
-    final algorithm = config.enabled
-        ? (config.toAlgorithmMap()[algorithmId] ??
-            AlgorithmType.fromValue(algorithmId))
-        : AlgorithmType.fromValue(algorithmId);
     return SlotInfo(
       slot,
-      algorithm,
+      resolveAlgorithm(algorithmId),
       pinPolicy!,
       touchPolicy!,
       origin!,
@@ -41,6 +37,7 @@ class PivMetadataDirectoryEntry {
       false,
       0,
       0,
+      wireAlgorithm: algorithmId,
     );
   }
 }
@@ -53,10 +50,7 @@ class PivMetadataDirectory {
   final int version;
   final List<PivMetadataDirectoryEntry> entries;
 
-  const PivMetadataDirectory({
-    required this.version,
-    required this.entries,
-  });
+  const PivMetadataDirectory({required this.version, required this.entries});
 
   factory PivMetadataDirectory.parse(List<int> data) {
     if (data.length < _headerLength ||
@@ -69,7 +63,8 @@ class PivMetadataDirectory {
     final version = data[2];
     if (version != supportedVersion) {
       throw UnsupportedError(
-          'Unsupported PIV metadata directory version: $version');
+        'Unsupported PIV metadata directory version: $version',
+      );
     }
 
     final payloadLength = data[4];
@@ -80,9 +75,11 @@ class PivMetadataDirectory {
 
     final entries = <PivMetadataDirectoryEntry>[];
     final slots = <int>{};
-    for (var offset = _headerLength;
-        offset < data.length;
-        offset += _entryLength) {
+    for (
+      var offset = _headerLength;
+      offset < data.length;
+      offset += _entryLength
+    ) {
       final slot = data[offset];
       final flags = data[offset + 1];
       if (!_isKeySlot(slot) ||
@@ -106,17 +103,20 @@ class PivMetadataDirectory {
               pinPolicy != 0 ||
               touchPolicy != 0)) {
         throw const FormatException(
-            'Certificate-only PIV directory entry contains key metadata');
+          'Certificate-only PIV directory entry contains key metadata',
+        );
       }
 
-      entries.add(PivMetadataDirectoryEntry(
-        slot: slot,
-        flags: flags,
-        algorithmId: algorithmId,
-        origin: hasKey ? Origin.fromValue(origin) : null,
-        pinPolicy: hasKey ? PinPolicy.fromValue(pinPolicy) : null,
-        touchPolicy: hasKey ? TouchPolicy.fromValue(touchPolicy) : null,
-      ));
+      entries.add(
+        PivMetadataDirectoryEntry(
+          slot: slot,
+          flags: flags,
+          algorithmId: algorithmId,
+          origin: hasKey ? Origin.fromValue(origin) : null,
+          pinPolicy: hasKey ? PinPolicy.fromValue(pinPolicy) : null,
+          touchPolicy: hasKey ? TouchPolicy.fromValue(touchPolicy) : null,
+        ),
+      );
     }
 
     return PivMetadataDirectory(version: version, entries: entries);

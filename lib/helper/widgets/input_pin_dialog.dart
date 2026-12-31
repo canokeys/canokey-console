@@ -1,17 +1,13 @@
 import 'dart:async';
 
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
-import 'package:canokey_console/helper/theme/app_theme.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/widgets/base_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:canokey_console/helper/widgets/field_validator.dart';
 import 'package:canokey_console/helper/widgets/form_validator.dart';
 import 'package:canokey_console/helper/widgets/spacing.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
 class InputPinDialog extends BaseDialog {
   final String title;
@@ -81,8 +77,8 @@ class InputPinDialog extends BaseDialog {
 
 class _InputPinDialogState extends BaseDialogState<InputPinDialog> {
   final FormValidator _validator = FormValidator();
-  final RxBool _showPin = false.obs;
-  final RxBool _savePin = false.obs;
+  bool _showPin = false;
+  bool _savePin = false;
   final _confirmPinController = TextEditingController();
   final _confirmPinFocus = FocusNode();
 
@@ -105,10 +101,7 @@ class _InputPinDialogState extends BaseDialogState<InputPinDialog> {
       setState(() => _submitting = true);
       try {
         FocusManager.instance.primaryFocus?.unfocus();
-        await widget.onSubmit(
-          _validator.getController('pin')!.text,
-          _savePin.value,
-        );
+        await widget.onSubmit(_validator.getController('pin')!.text, _savePin);
       } finally {
         if (mounted) setState(() => _submitting = false);
       }
@@ -117,7 +110,7 @@ class _InputPinDialogState extends BaseDialogState<InputPinDialog> {
 
   @override
   void dispose() {
-    _validator.getController('pin')?.dispose();
+    _validator.dispose();
     _confirmPinController.dispose();
     _confirmPinFocus.dispose();
     super.dispose();
@@ -134,137 +127,111 @@ class _InputPinDialogState extends BaseDialogState<InputPinDialog> {
 
   @override
   Widget buildDialogContent() {
-    return Obx(
-      () => AppDialogColumn(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AppDialogHeader(title: widget.title, closeEnabled: !_submitting),
-          Divider(height: 0, thickness: 1),
-          Padding(
-            padding: Spacing.all(24),
-            child: CustomizedText.bodyMedium(widget.prompt),
+    return AppDialogColumn(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppDialogHeader(title: widget.title, closeEnabled: !_submitting),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 10, 24, 10),
+          child: Text(
+            widget.prompt,
+            style: Theme.of(context).textTheme.bodyMedium,
           ),
-          Divider(height: 0, thickness: 1),
-          Padding(
-            padding: Spacing.all(24),
-            child: Column(
-              children: [
-                Form(
-                  key: _validator.formKey,
-                  child: Column(
-                    children: [
-                      Builder(
-                        builder: (fieldContext) => Obx(
-                          () => TextFormField(
-                            enabled: !_submitting,
-                            autofocus: true,
-                            onTapOutside: (_) =>
-                                FocusManager.instance.primaryFocus?.unfocus(),
-                            onTap: widget.onFocus,
-                            obscureText: !_showPin.value,
-                            controller: _validator.getController('pin'),
-                            validator: _validator.getValidator('pin'),
-                            textInputAction: widget.confirmPin
-                                ? TextInputAction.next
-                                : TextInputAction.done,
-                            onFieldSubmitted: widget.confirmPin
-                                ? (_) => _confirmPinFocus.requestFocus()
-                                : (_) => AppDialogSurface.run(
-                                    fieldContext,
-                                    _onSubmit,
-                                  ),
-                            decoration: InputDecoration(
-                              labelText: widget.label,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.all(
-                                  Radius.circular(4),
-                                ),
-                                borderSide: BorderSide(
-                                  width: 1,
-                                  strokeAlign: 0,
-                                  color: AppTheme.theme.colorScheme.onSurface
-                                      .withAlpha(80),
-                                ),
-                              ),
-                              floatingLabelBehavior: FloatingLabelBehavior.auto,
-                              suffixIcon: IconButton(
-                                icon: Icon(
-                                  _showPin.value
-                                      ? Icons.visibility
-                                      : Icons.visibility_off,
-                                ),
-                                onPressed: () => _showPin.toggle(),
-                              ),
-                            ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 10, 24, 10),
+          child: Column(
+            children: [
+              Form(
+                key: _validator.formKey,
+                child: Column(
+                  children: [
+                    Builder(
+                      builder: (fieldContext) => TextFormField(
+                        enabled: !_submitting,
+                        autofocus: true,
+                        onTapOutside: (_) =>
+                            FocusManager.instance.primaryFocus?.unfocus(),
+                        onTap: widget.onFocus,
+                        obscureText: !_showPin,
+                        controller: _validator.getController('pin'),
+                        validator: _validator.getValidator('pin'),
+                        textInputAction: widget.confirmPin
+                            ? TextInputAction.next
+                            : TextInputAction.done,
+                        onFieldSubmitted: widget.confirmPin
+                            ? (_) => _confirmPinFocus.requestFocus()
+                            : (_) =>
+                                  AppDialogSurface.run(fieldContext, _onSubmit),
+                        decoration: InputDecoration(
+                          errorMaxLines: 3,
+                          labelText: widget.label,
+                          suffixIcon: SecretVisibilityButton(
+                            visible: _showPin,
+                            onPressed: () =>
+                                setState(() => _showPin = !_showPin),
                           ),
                         ),
                       ),
-                      if (widget.confirmPin) ...[
-                        Spacing.height(12),
-                        Builder(
-                          builder: (fieldContext) => TextFormField(
-                            controller: _confirmPinController,
-                            focusNode: _confirmPinFocus,
-                            enabled: !_submitting,
-                            obscureText: !_showPin.value,
-                            onTap: widget.onFocus,
-                            onTapOutside: (_) =>
-                                FocusManager.instance.primaryFocus?.unfocus(),
-                            textInputAction: TextInputAction.done,
-                            validator: (value) =>
-                                value == _validator.getController('pin')!.text
-                                ? null
-                                : S.of(context).pinConfirmationMismatch,
-                            onFieldSubmitted: (_) =>
-                                AppDialogSurface.run(fieldContext, _onSubmit),
-                            decoration: InputDecoration(
-                              labelText: S.of(context).confirmNewPin,
-                              border: const OutlineInputBorder(),
-                            ),
+                    ),
+                    if (widget.confirmPin) ...[
+                      Spacing.height(20),
+                      Builder(
+                        builder: (fieldContext) => TextFormField(
+                          controller: _confirmPinController,
+                          focusNode: _confirmPinFocus,
+                          enabled: !_submitting,
+                          obscureText: !_showPin,
+                          onTap: widget.onFocus,
+                          onTapOutside: (_) =>
+                              FocusManager.instance.primaryFocus?.unfocus(),
+                          textInputAction: TextInputAction.done,
+                          validator: (value) =>
+                              value == _validator.getController('pin')!.text
+                              ? null
+                              : S.of(context).pinConfirmationMismatch,
+                          onFieldSubmitted: (_) =>
+                              AppDialogSurface.run(fieldContext, _onSubmit),
+                          decoration: InputDecoration(
+                            labelText: S.of(context).confirmNewPin,
                           ),
                         ),
-                      ],
+                      ),
                     ],
+                  ],
+                ),
+              ),
+              if (widget.showSaveOption)
+                AppDialogCheckbox(
+                  value: _savePin,
+                  onChanged: (value) =>
+                      setState(() => _savePin = value ?? false),
+                  title: Text(
+                    S.of(context).savePinOnDevice,
+                    style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),
-                if (widget.showSaveOption)
-                  AppDialogCheckbox(
-                    value: _savePin.value,
-                    onChanged: (value) => _savePin.value = value!,
-                    title: CustomizedText.bodyMedium(
-                      S.of(context).savePinOnDevice,
-                    ),
-                  ),
-                if (errorMessage.value.isNotEmpty)
-                  CustomizedText.bodyMedium(
-                    errorMessage.value,
-                    color: errorLevel.value == 'E'
-                        ? ContentThemeColor.danger.color
-                        : ContentThemeColor.warning.color,
-                  ),
-              ],
-            ),
-          ),
-          Divider(height: 0, thickness: 1),
-          AppDialogActions(
-            children: [
-              AppDialogAction(
-                label: S.of(Get.context!).cancel,
-                onPressed: _submitting ? null : () => Navigator.pop(context),
-                secondary: true,
-                destructive: false,
-              ),
-              AppDialogAction(
-                label: S.of(Get.context!).confirm,
-                onPressed: _submitting ? null : _onSubmit,
-                secondary: false,
-                destructive: false,
-              ),
             ],
           ),
-        ],
-      ),
+        ),
+        AppDialogActions(
+          children: [
+            AppDialogAction(
+              label: S.of(context).cancel,
+              onPressed: _submitting ? null : () => Navigator.pop(context),
+              secondary: true,
+              destructive: false,
+            ),
+            AppDialogAction(
+              label: S.of(context).confirm,
+              onPressed: _submitting ? null : _onSubmit,
+              secondary: false,
+              destructive: false,
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -21,7 +21,8 @@ void main() {
       final controller = OathController();
 
       controller.parseUri(
-          'otpauth://totp/Steam:alice?secret=JBSWY3DPEHPK3PXP&issuer=Steam&digits=5');
+        'otpauth://totp/Steam:alice?secret=JBSWY3DPEHPK3PXP&issuer=Steam&digits=5',
+      );
 
       final result = controller.qrScanResult.value;
       expect(result, isNotNull);
@@ -31,14 +32,20 @@ void main() {
       expect(result.algo, OathAlgorithm.sha1);
       expect(result.digits, 6);
     });
+  });
 
-    test('keeps non-Steam 5 digit otpauth URI rejected', () {
+  test('imports only supported decimal OTP lengths', () {
+    for (final value in ['3', '4', '5', '8', '9', '12', 'invalid']) {
       final controller = OathController();
-
+      addTearDown(controller.timerController.dispose);
       controller.parseUri(
-          'otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP&issuer=Example&digits=5');
-
-      expect(controller.qrScanResult.value, isNull);
-    });
+        'otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP&issuer=Example&digits=$value',
+      );
+      expect(
+        controller.qrScanResult.value?.digits,
+        {'4': 4, '5': 5, '8': 8}[value],
+        reason: value,
+      );
+    }
   });
 }

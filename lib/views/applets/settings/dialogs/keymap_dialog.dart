@@ -1,15 +1,13 @@
 import 'package:canokey_console/generated/l10n.dart';
+import 'package:canokey_console/helper/theme/console_style.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
-import 'package:canokey_console/helper/utils/ui_mixins.dart';
 import 'package:canokey_console/helper/widgets/base_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:canokey_console/helper/widgets/spacing.dart';
 import 'package:canokey_console/models/keyboard_keymap.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-class KeymapDialog extends BaseDialog with UIMixin {
+class KeymapDialog extends BaseDialog {
   final KeyboardKeymapState? currentState;
   final Function(KeyboardKeymapPreset) onConfirm;
 
@@ -35,7 +33,7 @@ class KeymapDialog extends BaseDialog with UIMixin {
   State<KeymapDialog> createState() => _KeymapDialogState();
 }
 
-class _KeymapDialogState extends BaseDialogState<KeymapDialog> with UIMixin {
+class _KeymapDialogState extends BaseDialogState<KeymapDialog> {
   static const int _defaultSelection = -1;
 
   late final Rxn<int> selectedId;
@@ -61,14 +59,13 @@ class _KeymapDialogState extends BaseDialogState<KeymapDialog> with UIMixin {
             title: S.of(context).settingsKeyboardLayout,
             icon: Icons.keyboard_outlined,
           ),
-          Divider(height: 0, thickness: 1),
           Flexible(
             child: SingleChildScrollView(
               padding: Spacing.all(24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  CustomizedText.bodySmall(
+                  Text(
                     S
                         .of(context)
                         .settingsKeyboardLayoutCurrent(
@@ -78,7 +75,10 @@ class _KeymapDialogState extends BaseDialogState<KeymapDialog> with UIMixin {
                               ) ??
                               S.of(context).settingsKeyboardLayoutUnknown,
                         ),
-                    color: contentTheme.onBackground.withValues(alpha: 0.75),
+                    style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface
+                          .withValues(alpha: 0.75),
+                    ),
                   ),
                   Spacing.height(16),
                   ...KeyboardKeymapPresets.presets.map(_buildPresetTile),
@@ -90,31 +90,22 @@ class _KeymapDialogState extends BaseDialogState<KeymapDialog> with UIMixin {
                       width: double.infinity,
                       padding: Spacing.all(12),
                       decoration: BoxDecoration(
-                        color: ContentThemeColor.warning.color.withValues(
-                          alpha: 0.12,
-                        ),
-                        borderRadius: BorderRadius.circular(8),
+                        color: Theme.of(context).colorScheme.attention
+                            .withValues(alpha: 0.12),
+                        borderRadius: ConsoleStyle.control,
                       ),
-                      child: CustomizedText.bodySmall(
+                      child: Text(
                         S.of(context).settingsKeyboardLayoutUnknownPrompt,
-                        color: ContentThemeColor.warning.color,
+                        style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                          color: Theme.of(context).colorScheme.attention,
+                        ),
                       ),
-                    ),
-                  ],
-                  if (errorMessage.value.isNotEmpty) ...[
-                    Spacing.height(12),
-                    CustomizedText.bodyMedium(
-                      errorMessage.value,
-                      color: errorLevel.value == 'E'
-                          ? ContentThemeColor.danger.color
-                          : ContentThemeColor.warning.color,
                     ),
                   ],
                 ],
               ),
             ),
           ),
-          Divider(height: 0, thickness: 1),
           AppDialogActions(
             children: [
               AppDialogAction(

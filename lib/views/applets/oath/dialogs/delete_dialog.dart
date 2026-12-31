@@ -2,14 +2,10 @@ import 'dart:async';
 
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
-import 'package:canokey_console/helper/utils/ui_mixins.dart';
 import 'package:canokey_console/helper/widgets/base_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
-import 'package:canokey_console/helper/widgets/spacing.dart';
 import 'package:flutter/material.dart';
 
-class DeleteDialog extends BaseDialog with UIMixin {
+class DeleteDialog extends BaseDialog {
   final String name;
   final FutureOr<void> Function() onDelete;
 
@@ -29,42 +25,32 @@ class DeleteDialog extends BaseDialog with UIMixin {
   State<DeleteDialog> createState() => _DeleteDialogState();
 }
 
-class _DeleteDialogState extends BaseDialogState<DeleteDialog> with UIMixin {
+class _DeleteDialogState extends BaseDialogState<DeleteDialog> {
   @override
   Widget buildDialogContent() {
     return AppDialogColumn(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AppDialogHeader(title: S.of(context).delete),
-        Divider(height: 0, thickness: 1),
+        AppDialogHeader(title: S.of(context).deleteOtpAccount),
         Padding(
           padding: const EdgeInsets.all(24),
-          child: CustomizedText.bodyMedium(
+          child: Text(
             S.of(context).oathDelete(widget.name),
+            style: Theme.of(context).textTheme.bodyMedium,
           ),
         ),
-        if (errorMessage.value.isNotEmpty)
-          Padding(
-            padding: Spacing.all(24),
-            child: CustomizedText.bodyMedium(
-              errorMessage.value,
-              color: errorLevel.value == 'E'
-                  ? ContentThemeColor.danger.color
-                  : ContentThemeColor.warning.color,
-            ),
-          ),
-        Divider(height: 0, thickness: 1),
         AppDialogActions(
           children: [
             AppDialogAction(
+              autofocus: true,
               label: S.of(context).cancel,
               onPressed: () => Navigator.pop(context),
               secondary: true,
               destructive: false,
             ),
             AppDialogAction(
-              label: S.of(context).delete,
+              label: S.of(context).deleteOtpAccount,
               onPressed: widget.onDelete,
               secondary: false,
               destructive: true,

@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:canokey_console/controller/applets/piv/piv_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/utils/applet_switches.dart';
@@ -11,6 +12,7 @@ import 'package:canokey_console/helper/utils/prompts.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/models/canokey.dart';
 import 'package:canokey_console/models/piv.dart';
+import 'package:canokey_console/models/piv_slot_review.dart';
 import 'package:canokey_console/src/rust/frb_generated.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -18,6 +20,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 class _Client extends PivCardClient {
+  @override
+  AlgorithmType resolveKeyAlgorithm(int wireId) =>
+      AlgorithmType.fromValue(wireId);
+
   int slot = 0x9A;
   @override
   Future<PivAlgorithmExtensionConfig?> readAlgorithmExtensions({
@@ -74,17 +80,23 @@ class _Client extends PivCardClient {
   }
 
   @override
-  Future<SlotInfo?> readMetadata(int reference) async => SlotInfo(
-    reference,
-    AlgorithmType.aes192,
-    PinPolicy.once,
-    TouchPolicy.never,
-    Origin.generated,
-    [],
-    false,
-    3,
-    3,
-  );
+  Future<Uint8List?> readCertificate(int objectId) async =>
+      Uint8List.fromList([1, 2, 3]);
+
+  @override
+  Future<SlotInfo?> readMetadata(int reference) async => reference == 0x9E
+      ? null
+      : SlotInfo(
+          reference,
+          AlgorithmType.aes192,
+          PinPolicy.once,
+          TouchPolicy.never,
+          Origin.generated,
+          [],
+          false,
+          3,
+          3,
+        );
 }
 
 void main() {
@@ -131,6 +143,7 @@ void main() {
           case 'transceive':
             final command = (call.arguments as Map)['data'] as String;
             return command.startsWith('0032') ? '${serial}9000' : '9000';
+          case 'setIosAlertMessage':
           case 'finish':
             return null;
         }
@@ -168,9 +181,37 @@ void main() {
       await scan(controller.refreshData());
       expect(controller.slots.keys, [0x9A]);
 
+      // A certificate appeared after the directory reported 9E empty.
+      // Both the changed object and a card swap must stop before authentication.
+      final reviewed = controller.reviewSlot('9E');
+      Future<bool> submit() => controller.importAuthenticated(
+        slot: '9E',
+        pin: '',
+        managementKey: '01' * 24,
+        usePinOnly: false,
+        cert: Uint8List.fromList([4]),
+        pinPolicy: PinPolicy.never,
+        touchPolicy: TouchPolicy.never,
+        review: reviewed,
+      );
+      expect(await scan(submit()), isFalse);
+      expect(reviewed.stage, PivWriteStage.changed);
+      expect((client.authentications, client.objectWrites), (0, 0));
       final originalSlot = controller.slots[0x9A];
       final originalPreparations = client.preparations;
       serial = '05060708';
+      expect(await scan(submit()), isFalse);
+      expect(reviewed.stage, PivWriteStage.cardChanged);
+      await scan(
+        expectLater(
+          controller.changePin('123456', '654321'),
+          throwsA(isA<CardChangedError>()),
+        ),
+      );
+      expect(
+        (client.preparations, client.authentications, client.objectWrites),
+        (originalPreparations, 0, 0),
+      );
       expect(await scan(controller.loadSlotDetails(0x9A)), isFalse);
       expect(controller.slots[0x9A], same(originalSlot));
       expect(controller.certificateBytes, isEmpty);
@@ -222,8 +263,7 @@ void main() {
       expect(
         controller.slots.keys,
         [0x9A],
-        reason:
-            'Continuation returned to original card, but page must not show the other card snapshot',
+        reason: 'Continuation returned to original card, but page must not show the other card snapshot',
       );
       expect(controller.polled, isTrue);
       expect(controller.dataRefreshFailed, isFalse);

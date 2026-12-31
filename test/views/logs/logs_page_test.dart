@@ -1,4 +1,5 @@
 import 'package:canokey_console/generated/l10n.dart';
+import 'package:canokey_console/helper/theme/app_theme.dart';
 import 'package:canokey_console/helper/utils/apdu_log.dart';
 import 'package:canokey_console/helper/utils/logging.dart';
 import 'package:canokey_console/views/logs/logs_page.dart';
@@ -6,10 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:logger/logger.dart';
 import 'package:get/get.dart';
-import 'package:canokey_console/helper/theme/app_theme.dart';
-import 'package:canokey_console/helper/theme/app_style.dart';
+import 'package:logger/logger.dart';
 
 Widget _app(
   LogStore store, {
@@ -35,66 +34,102 @@ Widget _app(
 void main() {
   setUp(() {
     Get.testMode = true;
-    AppStyle.init();
   });
   tearDown(Get.reset);
 
-  testWidgets('plain text displays and copies full logs and supports pausing', (
-    tester,
-  ) async {
-    final store = LogStore();
-    addTearDown(store.dispose);
-    final trace = ApduLog(DiagnosticLogger('USB', store: store).d);
-    await trace.exchange('0020000006313233343536', () async => '63C2');
-    final payload = '0123456789ABCDEF' * 450;
-    store.record('USB', LogEvent(Level.trace, payload));
-    await tester.pumpWidget(_app(store));
-    await tester.pumpAndSettle();
-    final field = tester.widget<TextField>(find.byType(TextField));
-    expect(field.readOnly, isTrue);
-    expect(field.maxLines, isNull);
-    expect(field.controller!.text, contains(payload));
-    expect(find.byType(ExpansionTile), findsNothing);
-    expect(find.byType(Switch), findsOneWidget);
+  testWidgets(
+    'copy respects the selection and redacts identifiers by default',
+    (tester) async {
+      final store = LogStore();
+      addTearDown(store.dispose);
+      final trace = ApduLog(DiagnosticLogger('USB', store: store).d);
+      await trace.exchange('0020000006313233343536', () async => '63C2');
+      final payload = '0123456789ABCDEF' * 450;
+      store.record('USB', LogEvent(Level.trace, payload));
+      store.record(
+        'USB',
+        LogEvent(Level.info, 'SN: 12345678. Connected to 01020304'),
+      );
+      store.record(
+        'OATH:Controller',
+        LogEvent(Level.info, 'Successfully added Google:alex@example.org'),
+      );
+      await tester.pumpWidget(_app(store));
+      await tester.pumpAndSettle();
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.readOnly, isTrue);
+      expect(field.maxLines, isNull);
+      expect(field.controller!.text, contains(payload));
+      final styled = field.controller!.buildTextSpan(
+        context: tester.element(find.byType(TextField)),
+        withComposing: false,
+      );
+      // Syntax highlighting must not shift the offsets used by copy-selection.
+      expect(styled.toPlainText(), store.text);
+      expect(find.byType(ExpansionTile), findsNothing);
+      expect(find.byType(Switch), findsOneWidget);
 
-    await tester.tap(find.byType(Switch));
-    await tester.pumpAndSettle();
-    expect(store.enabled, isFalse);
-    store.record('USB', LogEvent(Level.trace, 'Paused event'));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(field.controller!.text, isNot(contains('Paused event')));
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(store.enabled, isFalse);
+      store.record('USB', LogEvent(Level.trace, 'Paused event'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(field.controller!.text, isNot(contains('Paused event')));
 
-    String? copied;
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'Clipboard.setData') {
-          copied = (call.arguments as Map)['text'] as String;
-        }
-        return null;
-      },
-    );
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
-        null,
-      ),
-    );
-    await tester.tap(find.byTooltip('Copy'));
-    await tester.pumpAndSettle();
-    expect(copied, store.text);
-    expect(copied, contains(payload));
-    expect(copied, contains('0020000006<redacted>'));
-    expect(copied, contains('SW=63C2'));
-    expect(copied, isNot(contains('313233343536')));
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      final index = store.text.indexOf('SW=63C2');
+      field.controller!.selection = TextSelection(
+        baseOffset: index,
+        extentOffset: index + 7,
+      );
+      await tester.pump();
+      await tester.tap(find.byTooltip(S.current.logsSelection));
+      await tester.pumpAndSettle();
+      expect(copied, 'SW=63C2');
+      field.controller!.selection = const TextSelection.collapsed(offset: 0);
+      await tester.pump();
+      await tester.tap(find.byTooltip(S.current.logsSafe));
+      await tester.pumpAndSettle();
+      expect(copied, isNot(contains('alex@example.org')));
+      expect(copied, isNot(contains('SN: 12345678')));
+      expect(copied, isNot(contains('01020304')));
+      expect(copied, contains(payload));
+      expect(copied, contains('0020000006<redacted>'));
+      expect(copied, contains('SW=63C2'));
+      expect(copied, isNot(contains('313233343536')));
 
-    await tester.tap(find.byType(Switch));
-    await tester.pumpAndSettle();
-    store.record('USB', LogEvent(Level.trace, 'Resumed event'));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(field.controller!.text, contains('Resumed event'));
-    expect(tester.takeException(), isNull);
-  });
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      store.record('USB', LogEvent(Level.trace, 'Resumed event'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(field.controller!.text, contains('Resumed event'));
+      await tester.tap(find.byType(PopupMenuButton<bool>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(S.current.logsClear));
+      await tester.pumpAndSettle();
+      expect(store.entries, isNotEmpty);
+      await tester.tap(find.text(S.current.logsClear).last);
+      await tester.pumpAndSettle();
+      expect(field.controller!.text, isEmpty);
+      expect(store.entries, isEmpty);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('viewer follows store updates', (tester) async {
     final store = LogStore();

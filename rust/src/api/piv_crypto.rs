@@ -41,6 +41,10 @@ const PIV_MLDSA65: u8 = 0xE2;
 const PIV_MLKEM768: u8 = 0xE3;
 const PIV_MLDSA44: u8 = 0xE4;
 const PIV_MLKEM512: u8 = 0xE5;
+const PIV_MLDSA87: u8 = 0xE6;
+const PIV_MLKEM1024: u8 = 0xE7;
+const PIV_ED448: u8 = 0xE8;
+const PIV_X448: u8 = 0xE9;
 
 const OID_RSA_ENCRYPTION: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.2.840.113549.1.1.1");
 const OID_EC_PUBLIC_KEY: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.2.840.10045.2.1");
@@ -49,6 +53,10 @@ const OID_P384: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.3.132.0.34");
 const OID_P521: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.3.132.0.35");
 const OID_SECP256K1: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.3.132.0.10");
 const OID_SM2: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.2.156.10197.1.301");
+const OID_ED448: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.3.101.113");
+const OID_X448: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.3.101.111");
+const OID_MLDSA87: ObjectIdentifier = ObjectIdentifier::new_unwrap("2.16.840.1.101.3.4.3.19");
+const OID_MLKEM1024: ObjectIdentifier = ObjectIdentifier::new_unwrap("2.16.840.1.101.3.4.4.3");
 const OID_ED25519: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.3.101.112");
 const OID_X25519: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.3.101.110");
 const OID_MLDSA65: ObjectIdentifier = ObjectIdentifier::new_unwrap("2.16.840.1.101.3.4.3.18");
@@ -104,6 +112,12 @@ impl PivPrivateKeyData {
             ),
             [scalar] if algorithm == piv::Algorithm::Ed25519 => {
                 piv::PrivateKeyMaterial::ed25519_seed(scalar.as_bytes())
+            }
+            [scalar] if algorithm == piv::Algorithm::Ed448 => {
+                piv::PrivateKeyMaterial::ed448_seed(scalar.as_bytes())
+            }
+            [scalar] if algorithm == piv::Algorithm::X448 => {
+                piv::PrivateKeyMaterial::x448_key(scalar.as_bytes())
             }
             [scalar] => piv::PrivateKeyMaterial::ec_scalar(algorithm, scalar.as_bytes()),
             _ => Err(Error::new(ErrorKind::OperationStateError)),
@@ -189,11 +203,11 @@ pub fn build_piv_public_key(algorithm: u8, card_data: Vec<u8>) -> Result<PivPubl
             });
         }
         PIV_ECC_P256 | PIV_ECC_P384 | PIV_ECC_P521 | PIV_SECP256K1 | PIV_SM2 | PIV_ED25519
-        | PIV_X25519 => &[0x86],
+        | PIV_X25519 | PIV_ED448 | PIV_X448 => &[0x86],
         // Firmware 4.0 separates signature and KEM public keys. The two
         // algorithms also available in 3.1 used the shared 0x86 tag there.
-        PIV_MLDSA44 => &[0x87],
-        PIV_MLKEM512 => &[0x88],
+        PIV_MLDSA44 | PIV_MLDSA87 => &[0x87],
+        PIV_MLKEM512 | PIV_MLKEM1024 => &[0x88],
         PIV_MLDSA65 => &[0x87, 0x86],
         PIV_MLKEM768 => &[0x88, 0x86],
         _ => return Err("unsupported PIV public key algorithm".into()),
@@ -477,7 +491,7 @@ pub fn prepare_piv_signing_input(
             data,
             public_key.ok_or_else(|| "SM2 public key is required".to_string())?,
         ),
-        PIV_ED25519 | PIV_MLDSA65 | PIV_MLDSA44 => Ok(data),
+        PIV_ED25519 | PIV_ED448 | PIV_MLDSA65 | PIV_MLDSA44 | PIV_MLDSA87 => Ok(data),
         _ => Err("unsupported PIV signing algorithm".into()),
     }
 }
@@ -538,6 +552,11 @@ fn parse_private_key_pem(pem: &str) -> Option<PivPrivateKeyData> {
     if let Ok(key) = RsaPrivateKey::from_pkcs1_pem(pem) {
         return rsa_private_key_data(key).ok();
     }
+    if let Ok(("PRIVATE KEY", doc)) = der::SecretDocument::from_pem(pem) {
+        if let Some(key) = parse_448_private_key(doc.as_bytes()) {
+            return Some(key);
+        }
+    }
     parse_ec_private_key_pem(pem).or_else(|| {
         Ed25519SigningKey::from_pkcs8_pem(pem)
             .ok()
@@ -551,11 +570,46 @@ fn parse_private_key_der(der: &[u8]) -> Option<PivPrivateKeyData> {
         .ok()
         .and_then(|key| rsa_private_key_data(key).ok())
         .or_else(|| parse_ec_private_key_der(der))
+        .or_else(|| parse_448_private_key(der))
         .or_else(|| {
             Ed25519SigningKey::from_pkcs8_der(der)
                 .ok()
                 .and_then(|key| ed25519_private_key_data(key).ok())
         })
+}
+
+// RFC 8410 wraps the seed/scalar in an inner OCTET STRING. Derive the
+// public key here so certificate matching never needs private bytes in Dart.
+fn parse_448_private_key(der: &[u8]) -> Option<PivPrivateKeyData> {
+    use ed448_goldilocks_plus::{x448, SigningKey};
+    let info = pkcs8::PrivateKeyInfoRef::from_der(der).ok()?;
+    if info.algorithm.parameters.is_some() {
+        return None;
+    }
+    let raw = <&der::asn1::OctetStringRef>::from_der(info.private_key.as_bytes())
+        .ok()?
+        .as_bytes();
+    let (algorithm, public) = match info.algorithm.oid {
+        OID_ED448 => (
+            PIV_ED448,
+            SigningKey::try_from(raw)
+                .ok()?
+                .verifying_key()
+                .to_bytes()
+                .to_vec(),
+        ),
+        OID_X448 => {
+            let secret = x448::StaticSecret::from(<[u8; 56]>::try_from(raw).ok()?);
+            (PIV_X448, x448::PublicKey::from(&secret).to_bytes().to_vec())
+        }
+        _ => return None,
+    };
+    if let Some(expected) = info.public_key {
+        if expected.as_bytes()? != public {
+            return None;
+        }
+    }
+    ec_private_key_data(algorithm, raw.to_vec(), public).ok()
 }
 
 macro_rules! try_ec_key {
@@ -688,6 +742,10 @@ fn public_key_data(algorithm: u8, raw: Vec<u8>) -> Result<PivPublicKeyData, Stri
             Some(Any::encode_from(&OID_SM2).map_err(der_error)?),
         ),
         PIV_ED25519 => (OID_ED25519, None),
+        PIV_ED448 => (OID_ED448, None),
+        PIV_X448 => (OID_X448, None),
+        PIV_MLDSA87 => (OID_MLDSA87, None),
+        PIV_MLKEM1024 => (OID_MLKEM1024, None),
         PIV_X25519 => (OID_X25519, None),
         PIV_MLDSA65 => (OID_MLDSA65, None),
         PIV_MLKEM768 => (OID_MLKEM768, None),
@@ -725,11 +783,16 @@ fn validate_raw_public_key(algorithm: u8, raw: &[u8]) -> Result<(), String> {
             .map(|_| ())
             .map_err(|_| "invalid SM2 public key".into()),
         PIV_ED25519 | PIV_X25519 if raw.len() == 32 => Ok(()),
+        PIV_ED448 if raw.len() == 57 => Ok(()),
+        PIV_X448 if raw.len() == 56 => Ok(()),
+        PIV_MLDSA87 if raw.len() == 2592 => Ok(()),
+        PIV_MLKEM1024 if raw.len() == 1568 => Ok(()),
         PIV_MLDSA65 if raw.len() == 1952 => Ok(()),
         PIV_MLKEM768 if raw.len() == 1184 => Ok(()),
         PIV_MLDSA44 if raw.len() == 1312 => Ok(()),
         PIV_MLKEM512 if raw.len() == 800 => Ok(()),
-        PIV_ED25519 | PIV_X25519 | PIV_MLDSA65 | PIV_MLKEM768 | PIV_MLDSA44 | PIV_MLKEM512 => {
+        PIV_ED25519 | PIV_X25519 | PIV_MLDSA65 | PIV_MLKEM768 | PIV_MLDSA44 | PIV_MLKEM512
+        | PIV_MLDSA87 | PIV_MLKEM1024 | PIV_ED448 | PIV_X448 => {
             Err("invalid public key length".into())
         }
         _ => Err("unsupported PIV public key algorithm".into()),
@@ -801,6 +864,8 @@ fn signature_algorithm(algorithm: u8) -> Result<AlgorithmIdentifier, String> {
         PIV_ECC_P521 => ObjectIdentifier::new_unwrap("1.2.840.10045.4.3.4"),
         PIV_SM2 => ObjectIdentifier::new_unwrap("1.2.156.10197.1.501"),
         PIV_ED25519 => OID_ED25519,
+        PIV_ED448 => OID_ED448,
+        PIV_MLDSA87 => OID_MLDSA87,
         PIV_MLDSA65 => OID_MLDSA65,
         PIV_MLDSA44 => OID_MLDSA44,
         _ => return Err("unsupported certificate signature algorithm".into()),
@@ -829,6 +894,10 @@ fn algorithm_from_spki(spki: &SubjectPublicKeyInfo) -> Result<u8, String> {
             }
         }
         OID_ED25519 => Ok(PIV_ED25519),
+        OID_ED448 => Ok(PIV_ED448),
+        OID_X448 => Ok(PIV_X448),
+        OID_MLDSA87 => Ok(PIV_MLDSA87),
+        OID_MLKEM1024 => Ok(PIV_MLKEM1024),
         OID_X25519 => Ok(PIV_X25519),
         OID_MLDSA65 => Ok(PIV_MLDSA65),
         OID_MLKEM768 => Ok(PIV_MLKEM768),
@@ -1447,6 +1516,10 @@ mod tests {
     #[test]
     fn roundtrips_piv_pqc_slot_metadata_with_the_standard_oids() {
         for (algorithm, tag, oid, length) in [
+            (PIV_ED448, 0x86, OID_ED448, 57),
+            (PIV_X448, 0x86, OID_X448, 56),
+            (PIV_MLDSA87, 0x87, OID_MLDSA87, 2592),
+            (PIV_MLKEM1024, 0x88, OID_MLKEM1024, 1568),
             (PIV_MLDSA44, 0x87, OID_MLDSA44, 1312),
             (PIV_MLKEM512, 0x88, OID_MLKEM512, 800),
             (PIV_MLDSA65, 0x87, OID_MLDSA65, 1952),

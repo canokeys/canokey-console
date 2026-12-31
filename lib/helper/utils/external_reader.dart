@@ -86,9 +86,6 @@ class ReaderSelection extends ChangeNotifier {
       _builtInGate?.complete();
       _builtInGate = null;
     }
-    if (LocalStorage.externalReader != name) {
-      await LocalStorage.setExternalReader(name);
-    }
   }
 
   void _lifecycle(bool paused) {

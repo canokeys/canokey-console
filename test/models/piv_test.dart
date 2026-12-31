@@ -48,6 +48,40 @@ void main() {
     );
   });
 
+  test(
+    'PIV editor includes preserved IDs and applies versioned reservations',
+    () {
+      for (final enabled in [0, 1]) {
+        final raw = [
+          enabled,
+          0xe0,
+          5,
+          0x16,
+          0xe1,
+          0x53,
+          0x15,
+          0x54,
+          0xe3,
+          0xe6,
+          0xe2,
+          0xe5,
+          0xe8,
+          0xe9,
+          0xe4,
+          0xe7,
+        ];
+        for (final id in [0, 3, 7, 10, 17, 20, 255, 5, 0xe8]) {
+          raw[1] = id;
+          expect(PivAlgorithmExtensionConfig.decode(raw).invalidIds, {id});
+        }
+        raw[1] = 6;
+        expect(PivAlgorithmExtensionConfig.decode(raw).invalidIds, isEmpty);
+        final legacy = PivAlgorithmExtensionConfig.decode(raw.sublist(0, 10));
+        expect(legacy.invalidIds, enabled == 1 ? {6} : isEmpty);
+      }
+    },
+  );
+
   test('round-trips post-quantum algorithm extension IDs', () {
     const config = PivAlgorithmExtensionConfig(
       enabled: true,
@@ -64,8 +98,18 @@ void main() {
 
     final decoded = PivAlgorithmExtensionConfig.decode(config.encode());
 
-    expect(config.encode(),
-        [0x01, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x56, 0x57]);
+    expect(config.encode(), [
+      0x01,
+      0x40,
+      0x41,
+      0x42,
+      0x43,
+      0x44,
+      0x45,
+      0x46,
+      0x56,
+      0x57,
+    ]);
     expect(decoded.idFor(AlgorithmType.mldsa65), 0x56);
     expect(decoded.idFor(AlgorithmType.mlkem768), 0x57);
     expect(decoded.toAlgorithmMap()[0x56], AlgorithmType.mldsa65);
@@ -73,8 +117,16 @@ void main() {
   });
 
   test('decodes old extension configs with default post-quantum IDs', () {
-    final config = PivAlgorithmExtensionConfig.decode(
-        [0x01, 0xE0, 0x05, 0x16, 0xE1, 0x53, 0x15, 0x54]);
+    final config = PivAlgorithmExtensionConfig.decode([
+      0x01,
+      0xE0,
+      0x05,
+      0x16,
+      0xE1,
+      0x53,
+      0x15,
+      0x54,
+    ]);
 
     expect(config.mldsa65, 0xE2);
     expect(config.mlkem768, 0xE3);

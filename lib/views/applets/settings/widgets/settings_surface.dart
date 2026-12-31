@@ -11,7 +11,13 @@ class SettingsRows extends StatelessWidget {
     children: [
       for (var i = 0; i < children.length; i++) ...[
         if (i > 0)
-          Divider(height: 1, thickness: 1, color: AppletStyle.border(context)),
+          Divider(
+            height: 7,
+            indent: 12,
+            endIndent: 12,
+            thickness: 1,
+            color: AppletStyle.border(context),
+          ),
         children[i],
       ],
     ],

@@ -1,5 +1,4 @@
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/theme/app_theme.dart';
 import 'package:canokey_console/models/piv.dart';
 import 'package:canokey_console/views/applets/piv/widgets/piv_slot_list_item.dart';
 import 'package:flutter/material.dart';
@@ -8,8 +7,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  setUpAll(AppTheme.init);
-
   Widget buildItem({
     required double width,
     SlotInfo? slot,

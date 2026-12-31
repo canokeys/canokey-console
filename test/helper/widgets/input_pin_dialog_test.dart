@@ -114,17 +114,17 @@ void main() {
             tester.widget<EditableText>(find.byType(EditableText));
         expect(field().obscureText, isTrue);
 
-        await tester.tap(find.byIcon(Icons.visibility_off));
+        await tester.tap(find.byTooltip(S.current.revealSecret));
         await tester.pumpAndSettle();
         expect(field().obscureText, isFalse);
         expect(field().controller.text, '123456');
-        expect(find.byIcon(Icons.visibility), findsOneWidget);
+        expect(find.byTooltip(S.current.hideSecret), findsOneWidget);
 
-        await tester.tap(find.byIcon(Icons.visibility));
+        await tester.tap(find.byTooltip(S.current.hideSecret));
         await tester.pumpAndSettle();
         expect(field().obscureText, isTrue);
         expect(field().controller.text, '123456');
-        expect(find.byIcon(Icons.visibility_off), findsOneWidget);
+        expect(find.byTooltip(S.current.revealSecret), findsOneWidget);
       },
     );
   }

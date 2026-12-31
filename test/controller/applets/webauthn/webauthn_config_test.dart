@@ -14,6 +14,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _Controller extends WebAuthnController {
   _Controller(WebAuthnCardClient client) : super(client: client);
   @override
+  String get sourceSerial => ''; // Synthetic CCID session.
+  @override
   bool get supportsConfig => true;
   @override
   Future<bool> canEnableLongTouch() async => true;

@@ -1,15 +1,14 @@
-import 'package:canokey_console/helper/widgets/applet_section_card.dart';
-import 'package:canokey_console/views/applets/settings/widgets/settings_surface.dart';
 import 'package:canokey_console/controller/applets/settings/settings_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
+import 'package:canokey_console/helper/widgets/applet_section_card.dart';
 import 'package:canokey_console/models/canokey.dart';
 import 'package:canokey_console/views/applets/settings/dialogs/applet_switches_dialog.dart';
 import 'package:canokey_console/views/applets/settings/dialogs/keymap_dialog.dart';
 import 'package:canokey_console/views/applets/settings/dialogs/sm2_config_dialog.dart';
 import 'package:canokey_console/views/applets/settings/dialogs/switch_dialog.dart';
 import 'package:canokey_console/views/applets/settings/widgets/info_item.dart';
+import 'package:canokey_console/views/applets/settings/widgets/settings_surface.dart';
 import 'package:flutter/material.dart';
-import 'package:canokey_console/helper/widgets/lucide_icons.dart';
 
 class SettingsCard extends StatelessWidget {
   final SettingsController controller;
@@ -55,13 +54,11 @@ class SettingsCard extends StatelessWidget {
     final functionSet = controller.key.getFunctionSet();
 
     return AppletSectionCard(
-      icon: LucideIcons.settings,
       title: S.of(context).settingsDeviceSettings,
       child: SettingsRows(
         children: [
           if (functionSet.contains(Func.led)) ...{
             InfoItem(
-              iconData: LucideIcons.lightbulb,
               title: 'LED',
               value: controller.key.ledOn
                   ? S.of(context).on
@@ -75,7 +72,6 @@ class SettingsCard extends StatelessWidget {
           },
           if (functionSet.contains(Func.hotp)) ...{
             InfoItem(
-              iconData: LucideIcons.keyboard,
               title: S.of(context).settingsHotp,
               value: controller.key.hotpOn
                   ? S.of(context).on
@@ -89,7 +85,6 @@ class SettingsCard extends StatelessWidget {
           },
           if (functionSet.contains(Func.keyboardWithReturn)) ...{
             InfoItem(
-              iconData: LucideIcons.cornerDownLeft,
               title: S.of(context).settingsKeyboardWithReturn,
               value: controller.key.keyboardWithReturn
                   ? S.of(context).on
@@ -103,7 +98,6 @@ class SettingsCard extends StatelessWidget {
           },
           if (functionSet.contains(Func.keyboardKeymap)) ...{
             InfoItem(
-              iconData: LucideIcons.keyboard,
               title: S.of(context).settingsKeyboardLayout,
               value:
                   controller.key.keyboardKeymap?.displayName(
@@ -116,7 +110,6 @@ class SettingsCard extends StatelessWidget {
           },
           if (functionSet.contains(Func.webusbLandingPage)) ...{
             InfoItem(
-              iconData: LucideIcons.globe,
               title: S.of(context).settingsWebUSB,
               value: controller.key.webusbLandingEnabled
                   ? S.of(context).on
@@ -131,7 +124,6 @@ class SettingsCard extends StatelessWidget {
           if (functionSet.contains(Func.ndefEnabled) ||
               functionSet.any(CanoKey.featureBits.containsKey)) ...{
             InfoItem(
-              iconData: LucideIcons.settings2,
               title: S.of(context).settingsAppletSwitches,
               value: '',
               onTap: _showAppletSwitchesDialog,
@@ -139,7 +131,6 @@ class SettingsCard extends StatelessWidget {
           },
           if (functionSet.contains(Func.webAuthnSm2Support)) ...{
             InfoItem(
-              iconData: LucideIcons.key,
               title: S.of(context).settingsWebAuthnSm2Support,
               value: '',
               onTap: _showSm2ConfigDialog,
@@ -147,7 +138,6 @@ class SettingsCard extends StatelessWidget {
           },
           if (functionSet.contains(Func.ndefReadonly)) ...{
             InfoItem(
-              iconData: LucideIcons.shieldAlert,
               title: S.of(context).settingsNDEFReadonly,
               value: controller.key.ndefReadonly
                   ? S.of(context).on
@@ -161,7 +151,6 @@ class SettingsCard extends StatelessWidget {
           },
           if (functionSet.contains(Func.nfcSwitch)) ...{
             InfoItem(
-              iconData: LucideIcons.nfc,
               title: 'NFC',
               value: controller.key.nfcEnabled
                   ? S.of(context).on

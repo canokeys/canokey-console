@@ -1,19 +1,14 @@
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
-import 'package:canokey_console/helper/theme/app_theme.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
+import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/widgets/base_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:canokey_console/helper/widgets/form_validator.dart';
 import 'package:canokey_console/helper/widgets/spacing.dart';
 import 'package:canokey_console/helper/widgets/validators.dart';
-import 'package:canokey_console/models/openpgp.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 class OpenPgpPinRetriesDialog extends BaseDialog {
-  final OpenPgpPinState pinState;
   final Future<void> Function(
     String adminPin,
     int userRetries,
@@ -22,14 +17,9 @@ class OpenPgpPinRetriesDialog extends BaseDialog {
   )
   onSubmit;
 
-  const OpenPgpPinRetriesDialog({
-    super.key,
-    required this.pinState,
-    required this.onSubmit,
-  });
+  const OpenPgpPinRetriesDialog({super.key, required this.onSubmit});
 
   static Future<void> show({
-    required OpenPgpPinState pinState,
     required Future<void> Function(
       String adminPin,
       int userRetries,
@@ -38,9 +28,7 @@ class OpenPgpPinRetriesDialog extends BaseDialog {
     )
     onSubmit,
   }) {
-    return AppDialog.show(
-      OpenPgpPinRetriesDialog(pinState: pinState, onSubmit: onSubmit),
-    );
+    return AppDialog.show(OpenPgpPinRetriesDialog(onSubmit: onSubmit));
   }
 
   @override
@@ -68,36 +56,36 @@ class _OpenPgpPinRetriesDialogState
     _validator.addField(
       'user',
       required: true,
-      controller: TextEditingController(
-        text: '${widget.pinState.userRetries ?? 3}',
-      ),
+      controller: TextEditingController(),
       validators: [IntValidator(min: 1, max: 15)],
     );
     _validator.addField(
       'reset',
       required: true,
-      controller: TextEditingController(
-        text: '${widget.pinState.resetRetries ?? 3}',
-      ),
+      controller: TextEditingController(),
       validators: [IntValidator(min: 1, max: 15)],
     );
     _validator.addField(
       'adminRetries',
       required: true,
-      controller: TextEditingController(
-        text: '${widget.pinState.adminRetries ?? 3}',
-      ),
+      controller: TextEditingController(),
       validators: [IntValidator(min: 1, max: 15)],
     );
+  }
+
+  @override
+  void dispose() {
+    _validator.dispose();
+    super.dispose();
   }
 
   @override
   Widget buildDialogContent() => Obx(
     () => buildFormContent(
       title: S.of(context).openpgpSetPinRetriesTitle,
-      description: CustomizedText.bodySmall(
+      description: Text(
         S.of(context).openpgpSetPinRetriesPrompt,
-        color: ContentThemeColor.danger.color,
+        style: TextStyle(color: Theme.of(context).colorScheme.error),
       ),
       form: Form(
         key: _validator.formKey,
@@ -114,6 +102,8 @@ class _OpenPgpPinRetriesDialogState
         ),
       ),
       onSubmit: _submit,
+      submitLabel: S.of(context).pgpResetLimits,
+      destructive: true,
     ),
   );
 
@@ -126,11 +116,8 @@ class _OpenPgpPinRetriesDialogState
       validator: _validator.getValidator('admin'),
       decoration: InputDecoration(
         labelText: S.of(context).openpgpAdminPin,
-        border: _outlineInputBorder,
-        suffixIcon: IconButton(
-          icon: Icon(
-            _showAdminPin.value ? Icons.visibility : Icons.visibility_off,
-          ),
+        suffixIcon: SecretVisibilityButton(
+          visible: _showAdminPin.value,
           onPressed: () => _showAdminPin.toggle(),
         ),
       ),
@@ -144,7 +131,7 @@ class _OpenPgpPinRetriesDialogState
       validator: _validator.getValidator(name),
       decoration: InputDecoration(
         labelText: label,
-        border: _outlineInputBorder,
+        helperText: S.of(context).pgpNewLimit,
       ),
     );
   }
@@ -160,13 +147,4 @@ class _OpenPgpPinRetriesDialogState
       int.parse(_validator.getController('adminRetries')!.text),
     );
   }
-
-  final _outlineInputBorder = OutlineInputBorder(
-    borderRadius: BorderRadius.all(Radius.circular(4)),
-    borderSide: BorderSide(
-      width: 1,
-      strokeAlign: 0,
-      color: AppTheme.theme.colorScheme.onSurface.withAlpha(80),
-    ),
-  );
 }

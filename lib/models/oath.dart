@@ -1,3 +1,5 @@
+const oathDigitsOptions = [4, 5, 6, 7, 8];
+
 enum OathVersion {
   legacy, // incompatible with YubiKey, no support code
   v1, // compatible with YubiKey, support code
@@ -32,9 +34,9 @@ enum OathAlgorithm {
   const OathAlgorithm(this.value);
 
   static OathAlgorithm fromName(String name) => values.firstWhere(
-        (entry) => entry.name.toUpperCase() == name.toUpperCase(),
-        orElse: () => throw ArgumentError('Invalid algorithm name: $name'),
-      );
+    (entry) => entry.name.toUpperCase() == name.toUpperCase(),
+    orElse: () => throw ArgumentError('Invalid algorithm name: $name'),
+  );
 
   final int value;
 }
@@ -58,11 +60,14 @@ class OathItem {
   String code = '';
   int length = 0; // item size in bytes
 
-  OathItem(this.issuer, this.account,
-      {this.type = OathType.totp,
-      OathCodeFormat? format,
-      this.requireTouch = false,
-      this.code = ''}) {
+  OathItem(
+    this.issuer,
+    this.account, {
+    this.type = OathType.totp,
+    OathCodeFormat? format,
+    this.requireTouch = false,
+    this.code = '',
+  }) {
     this.format = format ?? OathCodeFormat.fromIssuer(issuer);
   }
 
@@ -111,5 +116,5 @@ final List<int> _digitsPower = [
   1000000000,
   10000000000,
   100000000000,
-  1000000000000
+  1000000000000,
 ];

@@ -1,8 +1,8 @@
 import 'package:canokey_console/generated/l10n.dart';
+import 'package:canokey_console/helper/utils/app_platform.dart';
 import 'package:canokey_console/helper/utils/apple_device.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:get/get.dart';
-import 'package:canokey_console/helper/utils/app_platform.dart';
 
 class Hints {
   static String readerStatus(S s) => switch (SmartCard.readers.state) {
@@ -15,6 +15,8 @@ class Hints {
     ReaderState.denied => s.readerDenied,
     ReaderState.failed => s.readerFailed,
   };
+
+  static bool get canRead => isWeb() || isIOSApp();
 
   static String get pollCanoKeyPrompt {
     if (SmartCard.readers.external) return readerStatus(S.of(Get.context!));

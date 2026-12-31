@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
 import 'package:canokey_console/helper/utils/prompts.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/widgets/input_pin_dialog.dart';
@@ -123,7 +122,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetViewInsets);
     await tester.pumpWidget(_app(const SizedBox.shrink()));
-    Prompts.showPrompt('Long error message. ' * 80, ContentThemeColor.danger);
+    Prompts.showPrompt('Long error message. ' * 80, PromptType.danger);
     await tester.pump();
     expect(find.byTooltip('Close').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -145,7 +144,7 @@ void main() {
       );
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
-      Prompts.showPrompt('Saved', ContentThemeColor.success);
+      Prompts.showPrompt('Saved', PromptType.success);
       await tester.pump();
       expect(find.text('Saved').hitTestable(), findsOneWidget);
       expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
@@ -153,9 +152,9 @@ void main() {
       await tester.pump();
       expect(find.text('Saved'), findsNothing);
       expect(find.text('Confirm'), findsOneWidget);
-      Prompts.showPrompt('First', ContentThemeColor.danger);
+      Prompts.showPrompt('First', PromptType.danger);
       await tester.pump(const Duration(seconds: 2));
-      Prompts.showPrompt('Second', ContentThemeColor.danger);
+      Prompts.showPrompt('Second', PromptType.danger);
       await tester.pump(const Duration(seconds: 4));
       expect(find.text('Second'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
