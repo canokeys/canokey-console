@@ -48,7 +48,7 @@ cd "$source_dir"
 export CARGOKIT_LOCKFILE="$packaging_dir/cargokit-runner.pubspec.lock"
 sed -i '/^# Run pub get if needed\./i sed -e "s@path: \\"../build_tool\\"@path: \\"$BUILD_TOOL_PKG_DIR\\"@" -e "s@relative: true@relative: false@" "$CARGOKIT_LOCKFILE" > pubspec.lock' \
   rust_builder/cargokit/run_build_tool.sh
-sed -i 's/pub get --no-precompile/pub get --offline --enforce-lockfile --no-precompile/g' rust_builder/cargokit/run_build_tool.sh
+sed -i 's/"$DART" pub get$/"$DART" pub get --offline --enforce-lockfile/' rust_builder/cargokit/run_build_tool.sh
 
 cargo metadata --manifest-path rust/Cargo.toml --locked --offline --format-version 1 > /dev/null
 flutter pub get --offline --enforce-lockfile

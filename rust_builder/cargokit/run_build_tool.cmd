@@ -1,6 +1,13 @@
 @echo off
 setlocal
 
+REM Forward rustc linker arguments before the Dart bootstrap or directory change.
+if defined _CARGOKIT_NDK_LINK_TARGET (
+    if not defined _CARGOKIT_NDK_LINK_CLANG exit /b 1
+    "%_CARGOKIT_NDK_LINK_CLANG%" "%_CARGOKIT_NDK_LINK_TARGET%" %*
+    exit /b
+)
+
 setlocal ENABLEDELAYEDEXPANSION
 
 SET BASEDIR=%~dp0
@@ -77,7 +84,7 @@ REM There is no CUR_PACKAGE_INFO it was renamed in previous step to %PREV_PACKAG
 REM which means  we need to do pub get and precompile
 if not exist "%PRECOMPILED%" (
     echo Running pub get in "%cd%"
-    "%DART%" pub get --no-precompile
+    "%DART%" pub get
     "%DART%" compile kernel bin/build_tool_runner.dart
 )
 
@@ -85,7 +92,7 @@ if not exist "%PRECOMPILED%" (
 
 REM 253 means invalid snapshot version.
 If %ERRORLEVEL% equ 253 (
-    "%DART%" pub get --no-precompile
+    "%DART%" pub get
     "%DART%" compile kernel bin/build_tool_runner.dart
     "%DART%" "%PRECOMPILED%" %*
 )
