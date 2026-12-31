@@ -151,18 +151,10 @@ class LeftBar extends StatelessWidget {
                           ? toggle
                           : Row(
                               children: [
-                                const SizedBox(width: 12),
-                                Image.asset(
-                                  'assets/images/logo/logo_icon_dark.png',
-                                  height: 32,
-                                  width: 32,
-                                  excludeFromSemantics: true,
-                                ),
-                                const SizedBox(width: 10),
+                                const SizedBox(width: 16),
                                 Expanded(
                                   child: Text(
                                     'CanoKey',
-                                    // Keep the wordmark together beside the fixed logo.
                                     textScaler: MediaQuery.textScalerOf(context)
                                         .clamp(maxScaleFactor: 1.15),
                                     style: theme.textTheme.titleLarge!.copyWith(
