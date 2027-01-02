@@ -77,27 +77,31 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m27(applet) => "重置后，${applet} 中的所有数据都将被删除，无法恢复。";
 
-  static String m28(gesture) => "关闭${gesture}输出";
+  static String m28(value) => "可用 ${value}";
 
-  static String m29(gesture) => "替换${gesture}输出";
+  static String m29(value) => "已用 ${value}";
 
-  static String m30(gesture) => "触摸输出 · ${gesture}";
+  static String m30(gesture) => "关闭${gesture}输出";
 
-  static String m31(mode) => "将移除原来的${mode}配置，无法撤销。";
+  static String m31(gesture) => "替换${gesture}输出";
 
-  static String m32(min) => "至少 ${min} 个字符";
+  static String m32(gesture) => "触摸输出 · ${gesture}";
 
-  static String m33(max) => "最多 ${max} 个字符";
+  static String m33(mode) => "将移除原来的${mode}配置，无法撤销。";
 
-  static String m34(length) => "需要 ${length} 个字符";
+  static String m34(min) => "至少 ${min} 个字符";
 
-  static String m35(max) => "请输入不大于 ${max} 的整数。";
+  static String m35(max) => "最多 ${max} 个字符";
 
-  static String m36(min) => "请输入不小于 ${min} 的整数。";
+  static String m36(length) => "需要 ${length} 个字符";
 
-  static String m37(min) => "当前最小长度为 ${min} 个字符，只能调高。";
+  static String m37(max) => "请输入不大于 ${max} 的整数。";
 
-  static String m38(min) => "PIN 至少需要 ${min} 个字符，UTF-8 编码后最多 63 字节。";
+  static String m38(min) => "请输入不小于 ${min} 的整数。";
+
+  static String m39(min) => "当前最小长度为 ${min} 个字符，只能调高。";
+
+  static String m40(min) => "PIN 至少需要 ${min} 个字符，UTF-8 编码后最多 63 字节。";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -485,7 +489,6 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "orderCard": MessageLookupByLibrary.simpleMessage("默认顺序"),
     "orderName": MessageLookupByLibrary.simpleMessage("按名称排序"),
-    "other": MessageLookupByLibrary.simpleMessage("其他"),
     "otpEmpty": MessageLookupByLibrary.simpleMessage("尚未添加 OTP 账户"),
     "otpNext": MessageLookupByLibrary.simpleMessage("生成新码"),
     "otpNoResults": MessageLookupByLibrary.simpleMessage("没有匹配的账户"),
@@ -1189,8 +1192,14 @@ class MessageLookup extends MessageLookupByLibrary {
       "删除所选应用中的数据，保留其他应用的数据。",
     ),
     "settingsStartPage": MessageLookupByLibrary.simpleMessage("起始页"),
-    "settingsStorageFree": MessageLookupByLibrary.simpleMessage("可用"),
+    "settingsStorageAdmin": MessageLookupByLibrary.simpleMessage("设备管理"),
+    "settingsStorageApps": MessageLookupByLibrary.simpleMessage("应用用量"),
+    "settingsStorageFree": m28,
+    "settingsStorageFull": MessageLookupByLibrary.simpleMessage("存储空间已满。"),
+    "settingsStorageLow": MessageLookupByLibrary.simpleMessage("存储空间即将用尽。"),
+    "settingsStorageSystem": MessageLookupByLibrary.simpleMessage("系统"),
     "settingsStorageUsage": MessageLookupByLibrary.simpleMessage("存储用量"),
+    "settingsStorageUsed": m29,
     "settingsThemeDark": MessageLookupByLibrary.simpleMessage("深色"),
     "settingsThemeLight": MessageLookupByLibrary.simpleMessage("浅色"),
     "settingsThemeSystem": MessageLookupByLibrary.simpleMessage("跟随系统"),
@@ -1198,10 +1207,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "WebAuthn SM2",
     ),
     "settingsWebUSB": MessageLookupByLibrary.simpleMessage("插入时显示 WebUSB 提示"),
-    "slotDisable": m28,
-    "slotReplace": m29,
-    "slotTitle": m30,
-    "slotWarning": m31,
+    "slotDisable": m30,
+    "slotReplace": m31,
+    "slotTitle": m32,
+    "slotWarning": m33,
     "sm2AlgorithmId": MessageLookupByLibrary.simpleMessage("算法 ID"),
     "sm2ConfigWarning": MessageLookupByLibrary.simpleMessage(
       "请谨慎修改 SM2 配置，不正确的设置可能影响 WebAuthn 认证。",
@@ -1224,13 +1233,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "useOriginalCard": MessageLookupByLibrary.simpleMessage(
       "检测到另一把 CanoKey，操作已中止。请换回原来的 CanoKey 后重试。",
     ),
-    "validationAtLeastCharacters": m32,
-    "validationAtMostCharacters": m33,
-    "validationExactLength": m34,
+    "validationAtLeastCharacters": m34,
+    "validationAtMostCharacters": m35,
+    "validationExactLength": m36,
     "validationHexString": MessageLookupByLibrary.simpleMessage("请输入十六进制字符串"),
     "validationNumber": MessageLookupByLibrary.simpleMessage("请输入整数。"),
-    "validationNumberMax": m35,
-    "validationNumberMin": m36,
+    "validationNumberMax": m37,
+    "validationNumberMin": m38,
     "viewUserId": MessageLookupByLibrary.simpleMessage("查看用户 ID"),
     "waitingToRead": MessageLookupByLibrary.simpleMessage("等待读取"),
     "warning": MessageLookupByLibrary.simpleMessage("警告"),
@@ -1282,7 +1291,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "重置 WebAuthn 时须长按 CanoKey 30 秒。此设置一旦启用，只有重置 WebAuthn 才能清除。",
     ),
     "webauthnMinPinLength": MessageLookupByLibrary.simpleMessage("最小 PIN 长度"),
-    "webauthnMinPinLengthHint": m37,
+    "webauthnMinPinLengthHint": m39,
     "webauthnPinAuthBlocked": MessageLookupByLibrary.simpleMessage(
       "WebAuthn PIN 已暂时锁定。请重新插拔 CanoKey 后重试。",
     ),
@@ -1299,7 +1308,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "请先刷新页面并输入 WebAuthn PIN，再重试此操作。",
     ),
     "webauthnSavePinPolicy": MessageLookupByLibrary.simpleMessage("保存 PIN 策略"),
-    "webauthnSetPinPrompt": m38,
+    "webauthnSetPinPrompt": m40,
     "webauthnSetPinTitle": MessageLookupByLibrary.simpleMessage(
       "设置 WebAuthn PIN",
     ),

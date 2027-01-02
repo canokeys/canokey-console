@@ -170,10 +170,7 @@ void main() {
             reason: 'No implicit APDU replay',
           );
         }
-        expect(
-          feedbackDuringCommands,
-          everyElement(platform == TargetPlatform.iOS),
-        );
+        expect(feedbackDuringCommands, everyElement(isTrue));
         expect(vibrating, isFalse, reason: 'Feedback ends with the scan');
         expect(
           finishes,

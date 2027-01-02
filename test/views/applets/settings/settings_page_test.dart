@@ -3,6 +3,7 @@ import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/storage/local_storage.dart';
 import 'package:canokey_console/helper/theme/app_notifier.dart';
 import 'package:canokey_console/helper/theme/app_theme.dart';
+import 'package:canokey_console/helper/theme/console_style.dart';
 import 'package:canokey_console/helper/theme/theme_customizer.dart';
 import 'package:canokey_console/helper/utils/screenshot_mode.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
@@ -17,6 +18,7 @@ import 'package:canokey_console/views/applets/settings/settings_page.dart';
 import 'package:canokey_console/views/applets/settings/widgets/action_card.dart';
 import 'package:canokey_console/views/applets/settings/widgets/info_card.dart';
 import 'package:canokey_console/views/applets/settings/widgets/settings_card.dart';
+import 'package:canokey_console/views/applets/settings/widgets/storage_usage_section.dart';
 import 'package:canokey_console/views/layout/left_bar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -352,6 +354,14 @@ void main() {
         ),
       );
       expect(usage.value, closeTo(14 / 124, 0.001));
+      expect(find.text('110 KiB free'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(StorageUsageSection),
+          matching: find.byType(InkWell),
+        ),
+        findsNothing,
+      );
       final pin = find.text(S.current.deviceAdminPin);
       await tester.ensureVisible(pin);
       await tester.pumpAndSettle();
@@ -379,6 +389,133 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
+
+  testWidgets(
+    'storage expands in place, compares app sizes and preserves the flash total',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1280, 800);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final storage = StorageUsage(
+        usedKiB: 14,
+        totalKiB: 124,
+        applets: [
+          AppletStorageUsage(
+            id: 4,
+            name: 'OTP',
+            logicalBytes: 860,
+            hasMissingSources: true,
+          ),
+          AppletStorageUsage(
+            id: 3,
+            name: 'PIV',
+            logicalBytes: 6144,
+            hasMissingSources: false,
+          ),
+          AppletStorageUsage(
+            id: 5,
+            name: 'WebAuthn',
+            logicalBytes: 3072,
+            hasMissingSources: false,
+          ),
+        ],
+      );
+      Get.put<SettingsController>(
+        _SettingsController()
+          ..polled = true
+          ..key = _legacyKey('4.0.0', storage: storage),
+      );
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      final section = find.byType(StorageUsageSection);
+      Finder inside(String label) =>
+          find.descendant(of: section, matching: find.text(label));
+      final title = inside(S.current.settingsStorageUsage);
+      expect(inside('PIV'), findsNothing);
+      await tester.tap(title);
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+      expect(inside('14 / 124 KiB'), findsOneWidget);
+      expect(inside('110 KiB free'), findsOneWidget);
+      expect(inside('Other'), findsNothing);
+      expect(
+        tester.getTopLeft(inside('PIV')).dy,
+        lessThan(tester.getTopLeft(inside('WebAuthn')).dy),
+      );
+      expect(
+        tester.getTopLeft(inside('WebAuthn')).dy,
+        lessThan(tester.getTopLeft(inside('OTP')).dy),
+      );
+      expect(inside('860 B'), findsOneWidget);
+      expect(
+        tester.getTopRight(inside('6.0 KiB')).dx,
+        closeTo(tester.getTopRight(inside('860 B')).dx, .5),
+      );
+      final bars = tester.widgetList<FractionallySizedBox>(
+        find.descendant(
+          of: section,
+          matching: find.byType(FractionallySizedBox),
+        ),
+      );
+      expect(bars.map((bar) => bar.widthFactor), [1.0, 0.5, 860 / 6144]);
+
+      await tester.tap(inside('110 KiB free'));
+      await tester.pumpAndSettle();
+      expect(inside('PIV'), findsNothing);
+
+      tester.view.physicalSize = const Size(320, 720);
+      await tester.pumpWidget(_app(dark: true, scale: 2));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(title);
+      await tester.pumpAndSettle();
+      await tester.tap(title);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(inside('860 B'));
+      await tester.pumpAndSettle();
+      expect(inside('860 B').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'storage warnings follow the current reading and handle missing capacity',
+    (tester) async {
+      final controller = _SettingsController()..polled = true;
+      Get.put<SettingsController>(controller);
+      Future<void> read(int used, {int total = 100}) async {
+        controller.key = _legacyKey(
+          '4.0.0',
+          storage: StorageUsage(usedKiB: used, totalKiB: total),
+        );
+        controller.update();
+        await tester.pumpWidget(_app());
+        await tester.pumpAndSettle();
+      }
+
+      final bar = find.descendant(
+        of: find.byType(InfoCard),
+        matching: find.byType(LinearProgressIndicator),
+      );
+      await read(80);
+      final colors = Theme.of(tester.element(bar)).colorScheme;
+      expect(
+        tester.widget<LinearProgressIndicator>(bar).color,
+        colors.attention,
+      );
+      expect(find.text(S.current.settingsStorageLow), findsNothing);
+      await read(95);
+      expect(find.text(S.current.settingsStorageLow), findsOneWidget);
+      await read(100);
+      expect(find.text(S.current.settingsStorageFull), findsOneWidget);
+      expect(find.text('0 KiB free'), findsOneWidget);
+      await read(1, total: 0);
+      expect(bar, findsNothing);
+      expect(find.text('1 KiB used'), findsOneWidget);
+      expect(find.text(S.current.settingsStorageFull), findsNothing);
+    },
+  );
 
   testWidgets(
     'only supported reset targets are offered and selection alone never resets the key',
@@ -508,8 +645,10 @@ void main() {
 CanoKey _legacyKey(
   String firmware, {
   bool ndefEnabled = true,
+  StorageUsage? storage,
   DeviceFeatures? features,
 }) => CanoKey(
+  storageUsage: storage,
   model: features?.kind == ProductKind.air ? 'CanoKey Air' : 'CanoKey',
   features: features,
   featureSwitchesSupported: features != null,

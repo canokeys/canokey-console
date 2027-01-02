@@ -255,14 +255,17 @@ class PivController extends PollingController {
 
   // PIN and key operations without a slot review still belong to the page
   // that opened the form. Capture its identity before queuing a new session.
-  Future<void> _processPageCard(Future<void> Function() action) {
+  Future<void> _processPageCard(
+    Future<void> Function() action, {
+    bool Function()? dialogSucceeded,
+  }) {
     final expected = _dataSerial;
     return SmartCard.process((sn) async {
       if (expected != null && (sn != expected || _dataSerial != expected)) {
         throw CardChangedError();
       }
       await action();
-    });
+    }, dialogSucceeded: dialogSucceeded);
   }
 
   /// A transport disconnect or incomplete read does not erase the last snapshot.
@@ -1617,7 +1620,7 @@ class PivController extends PollingController {
           // Never forward raw bridge errors or input data to the UI or log.
           result = _signingFailure(error);
         }
-      });
+      }, dialogSucceeded: () => result is PivSigned);
     } on CardChangedError {
       rethrow;
     } on UserCanceledError {

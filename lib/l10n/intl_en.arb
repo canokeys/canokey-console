@@ -16,7 +16,6 @@
   "applets": "Applets",
   "adminPin": "Admin PIN",
   "settings": "Settings",
-  "other": "Other",
   "about": "About",
   "buildCommit": "Commit",
   "buildTime": "Built",
@@ -101,7 +100,23 @@
   "settingsSN": "Serial Number",
   "settingsChipId": "Chip ID",
   "settingsStorageUsage": "Storage Usage",
-  "settingsStorageFree": "Free",
+  "settingsStorageUsed": "{value} used",
+  "@settingsStorageUsed": {
+    "placeholders": {
+      "value": {}
+    }
+  },
+  "settingsStorageFree": "{value} free",
+  "@settingsStorageFree": {
+    "placeholders": {
+      "value": {}
+    }
+  },
+  "settingsStorageApps": "App usage",
+  "settingsStorageLow": "Storage is almost full.",
+  "settingsStorageFull": "Storage is full.",
+  "settingsStorageSystem": "System",
+  "settingsStorageAdmin": "Admin",
   "settingsInputPin": "Admin PIN Verification",
   "settingsInputPinPrompt": "Enter the admin PIN. The default is 123456. It is separate from the PINs for WebAuthn, OpenPGP, PIV and other applets.",
   "settingsHotp": "Type HOTP on touch",

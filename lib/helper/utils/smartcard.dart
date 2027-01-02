@@ -68,13 +68,11 @@ class SmartCard {
   static CcidCard? _ccidCard;
   static bool _connectionQuarantined = false;
 
-  static const _iosNfcHaptics = MethodChannel(
-    'org.canokeys.console/nfcHaptics',
-  );
+  static const _nfcHaptics = MethodChannel('org.canokeys.console/nfcHaptics');
 
   static Future<void> _setScanHaptics(bool active) async {
     try {
-      await _iosNfcHaptics.invokeMethod<void>(active ? 'start' : 'stop');
+      await _nfcHaptics.invokeMethod<void>(active ? 'start' : 'stop');
     } catch (error) {
       log.w('Failed to update NFC haptics', error: error);
     }
@@ -85,6 +83,7 @@ class SmartCard {
   static Completer<void>? _androidNfcPollReset;
   static Future<void>? _androidNfcRecovery;
   static Completer<void>? _androidNfcRead;
+  static int? _androidHapticOperation;
   static bool _androidNfcRefreshInProgress = false;
   static bool _androidNfcNeedsFreshTag = false;
 
@@ -320,9 +319,19 @@ class SmartCard {
   static void _pauseAndroidNfcPolling() {
     // Re-enabling reader mode while a tag is in use can disturb its connection.
     _androidNfcRead ??= Completer<void>();
+    // Only accepted tags reach this point, never background polls or timeouts.
+    _androidHapticOperation = _androidNfcOperation;
+    unawaited(_setScanHaptics(true));
+  }
+
+  static void _stopAndroidScanHaptics(int operation) {
+    if (_androidHapticOperation != operation) return;
+    _androidHapticOperation = null;
+    unawaited(_setScanHaptics(false));
   }
 
   static void _resumeAndroidNfcPolling() {
+    _stopAndroidScanHaptics(_androidNfcOperation);
     final read = _androidNfcRead;
     _androidNfcRead = null;
     read?.complete();
@@ -426,6 +435,7 @@ class SmartCard {
   }
 
   static int _beginAndroidNfcOperation() {
+    _stopAndroidScanHaptics(_androidNfcOperation);
     _androidNfcCleanup++;
     _androidNfcTimer?.cancel();
     final previousCompleter = _androidNfcCompleter;
@@ -438,6 +448,7 @@ class SmartCard {
 
   static Future<void> stopPollingNfc({
     bool withInput = false,
+    bool? dialogSucceeded,
     int? operation,
     int? process,
   }) async {
@@ -448,6 +459,9 @@ class SmartCard {
       final cleanup = ++_androidNfcCleanup;
       final expectedOperation = operation ?? _androidNfcOperation;
       final expectedProcess = process ?? _cardProcessGeneration;
+      if (expectedProcess == _cardProcessGeneration) {
+        _stopAndroidScanHaptics(expectedOperation);
+      }
       await Future.delayed(const Duration(milliseconds: 500));
       if (cleanup != _androidNfcCleanup ||
           expectedOperation != _androidNfcOperation ||
@@ -466,6 +480,8 @@ class SmartCard {
           );
 
         case NfcState.idle:
+        case NfcState.input:
+          // No active scan. A transport error may already have played.
           break;
 
         case NfcState.processWithoutInput:
@@ -475,9 +491,10 @@ class SmartCard {
 
         case NfcState.processWithInput:
           nfcState = NfcState.input;
-
-        case NfcState.input:
-          Audio.finish();
+          // Returning to a prompt for more input isn't a completed action.
+          if (dialogSucceeded != null) {
+            unawaited(dialogSucceeded ? Audio.finish() : Audio.error());
+          }
       }
       // PIN dialogs explicitly release the tag and need polling again before
       // their owning refresh completes. Otherwise keep the gate until the
@@ -494,6 +511,7 @@ class SmartCard {
 
   // A scan can end for PIN input or on failure, before the operation succeeds.
   static Future<void> _finishCardScan() {
+    if (isAndroidApp()) _stopAndroidScanHaptics(_androidNfcOperation);
     if (!isIOSApp()) return FlutterNfcKit.finish();
     unawaited(_setScanHaptics(false));
     return FlutterNfcKit.finish(
@@ -568,7 +586,12 @@ class SmartCard {
     return result;
   }
 
-  static Future<void> process(Function(String sn) f) async {
+  /// Supply [dialogSucceeded] for dialogs that return a result instead of
+  /// throwing on rejection. Only the owning Android NFC scan plays its tone.
+  static Future<void> process(
+    Function(String sn) f, {
+    bool Function()? dialogSucceeded,
+  }) async {
     if (Zone.current[_processSequenceKey] == true) {
       // Only an explicitly grouped sequence can reuse its owning session.
       // A lost/expired lease remains terminal, even for the next step.
@@ -583,7 +606,10 @@ class SmartCard {
           throw StateError('Card changed while waiting');
         }
         if (readers.external && connectionType != ConnectionType.ccid) return;
-        await runZoned(() => _process(f), zoneValues: {_readerEpochKey: epoch});
+        await runZoned(
+          () => _process(f, dialogSucceeded),
+          zoneValues: {_readerEpochKey: epoch},
+        );
       });
     } finally {
       if (isAndroidApp() &&
@@ -595,7 +621,10 @@ class SmartCard {
     }
   }
 
-  static Future<void> _process(Function(String sn) f) async {
+  static Future<void> _process(
+    Function(String sn) f,
+    bool Function()? dialogSucceeded,
+  ) async {
     _requireReusableConnection();
     final processGeneration = ++_cardProcessGeneration;
     final timer = Stopwatch()..start();
@@ -624,6 +653,7 @@ class SmartCard {
           log.t('process #$processGeneration: polling canceled');
           return;
         }
+        bool? dialogResult;
         try {
           final sn = await _bootstrapIdentity();
           _currentSN = sn;
@@ -640,6 +670,9 @@ class SmartCard {
             );
           }
           await f(sn);
+          if (isAndroidApp() && nfcState == NfcState.processWithInput) {
+            dialogResult = dialogSucceeded?.call();
+          }
         } on PlatformException catch (e, stack) {
           log.e(
             'process #$processGeneration: communication failed',
@@ -693,6 +726,7 @@ class SmartCard {
           }
         } finally {
           await stopPollingNfc(
+            dialogSucceeded: dialogResult,
             operation: _androidNfcOperation,
             process: processGeneration,
           );

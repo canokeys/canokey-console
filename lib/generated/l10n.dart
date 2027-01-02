@@ -194,11 +194,6 @@ class S {
     return Intl.message('Settings', name: 'settings', desc: '', args: []);
   }
 
-  /// `Other`
-  String get other {
-    return Intl.message('Other', name: 'other', desc: '', args: []);
-  }
-
   /// `About`
   String get about {
     return Intl.message('About', name: 'about', desc: '', args: []);
@@ -889,11 +884,71 @@ class S {
     );
   }
 
-  /// `Free`
-  String get settingsStorageFree {
+  /// `{value} used`
+  String settingsStorageUsed(Object value) {
     return Intl.message(
-      'Free',
+      '$value used',
+      name: 'settingsStorageUsed',
+      desc: '',
+      args: [value],
+    );
+  }
+
+  /// `{value} free`
+  String settingsStorageFree(Object value) {
+    return Intl.message(
+      '$value free',
       name: 'settingsStorageFree',
+      desc: '',
+      args: [value],
+    );
+  }
+
+  /// `App usage`
+  String get settingsStorageApps {
+    return Intl.message(
+      'App usage',
+      name: 'settingsStorageApps',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Storage is almost full.`
+  String get settingsStorageLow {
+    return Intl.message(
+      'Storage is almost full.',
+      name: 'settingsStorageLow',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Storage is full.`
+  String get settingsStorageFull {
+    return Intl.message(
+      'Storage is full.',
+      name: 'settingsStorageFull',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `System`
+  String get settingsStorageSystem {
+    return Intl.message(
+      'System',
+      name: 'settingsStorageSystem',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Admin`
+  String get settingsStorageAdmin {
+    return Intl.message(
+      'Admin',
+      name: 'settingsStorageAdmin',
       desc: '',
       args: [],
     );

@@ -42,9 +42,13 @@ flutter build appbundle --release \
 The `BUILD_COMMIT`/`BUILD_TIME` dart-defines are shown in the About dialog;
 CI and the fastlane lanes inject them automatically.
 
-Test NFC and CCID workflows on physical iOS and Android devices. On Android,
-also verify that each selectable NFC sound plays and that disabling the setting
-silences it.
+Test NFC and CCID workflows on physical iOS and Android devices. Check that
+vibration starts only after a tag is detected, stays continuous while reading
+and stops on completion, tag loss, PIN entry or backgrounding. On Android,
+include a read lasting over two seconds. Check that vibration continues past
+one second and that removing the card as soon as vibration stops leaves the
+full result available. Verify that system touch feedback controls vibration
+independently of NFC audio. Test each sound and the silent option.
 
 ## Build prerelease artifacts
 

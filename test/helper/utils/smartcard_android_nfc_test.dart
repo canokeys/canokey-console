@@ -33,6 +33,13 @@ void main() {
     const audioChannel = MethodChannel('org.canokeys.console/audio');
     messenger.setMockMethodCallHandler(audioChannel, (_) async => null);
     addTearDown(() => messenger.setMockMethodCallHandler(audioChannel, null));
+    const haptics = MethodChannel('org.canokeys.console/nfcHaptics');
+    final feedback = <String>[];
+    messenger.setMockMethodCallHandler(haptics, (call) async {
+      feedback.add(call.method);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(haptics, null));
     SmartCard.nfcState = NfcState.mute;
     addTearDown(() => SmartCard.nfcState = NfcState.mute);
 
@@ -104,9 +111,11 @@ void main() {
     await tester.pump();
     expect(scanCompleted, isFalse);
     expect(Prompts.cardReadPhase.value, CardReadPhase.waiting);
+    expect(feedback, isEmpty, reason: 'Ignore muted, failed and stale polls');
     polls[4].complete(_tag());
     await tester.pump();
     expect(await nextScan, isTrue);
+    expect(feedback, ['start']);
     final pollsDuringRead = polls.length;
     await tester.pump(const Duration(seconds: 1));
     expect(
@@ -119,6 +128,8 @@ void main() {
     final cleanup = SmartCard.stopPollingNfc();
     await tester.pump(const Duration(milliseconds: 500));
     await cleanup;
+    expect(feedback, ['start', 'stop']);
+    feedback.clear();
     await tester.pump(const Duration(milliseconds: 100));
     expect(Prompts.cardReadPhase.value, isNull);
 
@@ -217,6 +228,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(refreshes, 1);
+    expect(feedback, [
+      'start',
+      'stop',
+    ], reason: 'Stop as soon as the tag is lost');
     expect(
       exchanges,
       exchangesBeforeFailure + 1,
@@ -234,6 +249,7 @@ void main() {
     polls.last.complete(_tag());
     await tester.pump();
     expect(refreshes, 2, reason: 'The next tap must perform a new refresh');
+    expect(feedback, ['start', 'stop', 'start', 'stop']);
     expect(exchanges, exchangesBeforeFailure + 2);
     expect(SmartCard.nfcState, NfcState.idle);
     await tester.pump(const Duration(milliseconds: 100));
@@ -260,10 +276,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     // A failure before SmartCard.process starts must also dismiss the notice.
+    feedback.clear();
     SmartCard.refreshHandler = () => throw StateError('Refresh setup failed');
     polls.last.complete(_tag());
     await tester.pump();
     expect(Prompts.cardReadPhase.value, isNull);
+    expect(feedback, ['start', 'stop']);
     expect(SmartCard.nfcState, NfcState.idle);
     await tester.pump(const Duration(milliseconds: 100));
 

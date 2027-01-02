@@ -4,9 +4,9 @@ import 'package:canokey_console/helper/utils/serial_number.dart';
 import 'package:canokey_console/helper/widgets/applet_section_card.dart';
 import 'package:canokey_console/models/canokey.dart';
 import 'package:canokey_console/src/rust/api/protocol.dart' show ProductKind;
-import 'package:canokey_console/views/applets/settings/dialogs/storage_usage_dialog.dart';
 import 'package:canokey_console/views/applets/settings/widgets/info_item.dart';
 import 'package:canokey_console/views/applets/settings/widgets/settings_surface.dart';
+import 'package:canokey_console/views/applets/settings/widgets/storage_usage_section.dart';
 import 'package:flutter/material.dart';
 
 class InfoCard extends StatelessWidget {
@@ -16,9 +16,6 @@ class InfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final storage = canokey.storageUsage;
-    final ratio = storage == null || storage.totalKiB <= 0
-        ? null
-        : (storage.usedKiB / storage.totalKiB).clamp(0.0, 1.0);
     final t = Theme.of(context);
     return AppletPanel(
       child: Column(
@@ -53,24 +50,12 @@ class InfoCard extends StatelessWidget {
                 value: serialNumberToDecimal(canokey.sn),
               ),
               if (storage != null)
-                InfoItem(
-                  title: S.of(context).settingsStorageUsage,
-                  value:
-                      '${storage.usedKiB} / ${storage.totalKiB} KiB${ratio == null ? '' : ' (${(ratio * 100).round()}%)'}',
-                  onTap: () => StorageUsageDialog.show(storage),
+                StorageUsageSection(
+                  key: ValueKey(canokey.sn),
+                  storage: storage,
                 ),
             ],
           ),
-          if (ratio != null) ...[
-            LinearProgressIndicator(
-              value: ratio,
-              minHeight: 5,
-              borderRadius: ConsoleStyle.control,
-              backgroundColor: t.colorScheme.edge,
-              semanticsLabel: S.of(context).settingsStorageUsage,
-            ),
-            const SizedBox(height: 12),
-          ],
           ExpansionTile(
             shape: const RoundedRectangleBorder(
               borderRadius: ConsoleStyle.control,

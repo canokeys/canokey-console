@@ -87,29 +87,33 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m27(applet) =>
       "Resetting ${applet} will permanently delete all its data.";
 
-  static String m28(gesture) => "Disable ${gesture} output";
+  static String m28(value) => "${value} free";
 
-  static String m29(gesture) => "Replace ${gesture} output";
+  static String m29(value) => "${value} used";
 
-  static String m30(gesture) => "Touch output · ${gesture}";
+  static String m30(gesture) => "Disable ${gesture} output";
 
-  static String m31(mode) =>
+  static String m31(gesture) => "Replace ${gesture} output";
+
+  static String m32(gesture) => "Touch output · ${gesture}";
+
+  static String m33(mode) =>
       "The current ${mode} setting will be removed. This cannot be undone.";
 
-  static String m32(min) => "At least ${min} characters";
+  static String m34(min) => "At least ${min} characters";
 
-  static String m33(max) => "At most ${max} characters";
+  static String m35(max) => "At most ${max} characters";
 
-  static String m34(length) => "Enter exactly ${length} characters";
+  static String m36(length) => "Enter exactly ${length} characters";
 
-  static String m35(max) => "Enter a whole number of at most ${max}.";
+  static String m37(max) => "Enter a whole number of at most ${max}.";
 
-  static String m36(min) => "Enter a whole number of at least ${min}.";
+  static String m38(min) => "Enter a whole number of at least ${min}.";
 
-  static String m37(min) =>
+  static String m39(min) =>
       "Currently ${min} characters. You can only increase this limit.";
 
-  static String m38(min) =>
+  static String m40(min) =>
       "Use at least ${min} characters and at most 63 UTF-8 bytes.";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
@@ -622,7 +626,6 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "orderCard": MessageLookupByLibrary.simpleMessage("Default order"),
     "orderName": MessageLookupByLibrary.simpleMessage("Sort by name"),
-    "other": MessageLookupByLibrary.simpleMessage("Other"),
     "otpEmpty": MessageLookupByLibrary.simpleMessage("No OTP accounts yet"),
     "otpNext": MessageLookupByLibrary.simpleMessage("New code"),
     "otpNoResults": MessageLookupByLibrary.simpleMessage(
@@ -1583,10 +1586,20 @@ class MessageLookup extends MessageLookupByLibrary {
       "Delete data from the selected app only. Other apps keep their data.",
     ),
     "settingsStartPage": MessageLookupByLibrary.simpleMessage("Start Page"),
-    "settingsStorageFree": MessageLookupByLibrary.simpleMessage("Free"),
+    "settingsStorageAdmin": MessageLookupByLibrary.simpleMessage("Admin"),
+    "settingsStorageApps": MessageLookupByLibrary.simpleMessage("App usage"),
+    "settingsStorageFree": m28,
+    "settingsStorageFull": MessageLookupByLibrary.simpleMessage(
+      "Storage is full.",
+    ),
+    "settingsStorageLow": MessageLookupByLibrary.simpleMessage(
+      "Storage is almost full.",
+    ),
+    "settingsStorageSystem": MessageLookupByLibrary.simpleMessage("System"),
     "settingsStorageUsage": MessageLookupByLibrary.simpleMessage(
       "Storage Usage",
     ),
+    "settingsStorageUsed": m29,
     "settingsThemeDark": MessageLookupByLibrary.simpleMessage("Dark"),
     "settingsThemeLight": MessageLookupByLibrary.simpleMessage("Light"),
     "settingsThemeSystem": MessageLookupByLibrary.simpleMessage(
@@ -1598,10 +1611,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "settingsWebUSB": MessageLookupByLibrary.simpleMessage(
       "Show WebUSB prompt when connected",
     ),
-    "slotDisable": m28,
-    "slotReplace": m29,
-    "slotTitle": m30,
-    "slotWarning": m31,
+    "slotDisable": m30,
+    "slotReplace": m31,
+    "slotTitle": m32,
+    "slotWarning": m33,
     "sm2AlgorithmId": MessageLookupByLibrary.simpleMessage("Algorithm ID"),
     "sm2ConfigWarning": MessageLookupByLibrary.simpleMessage(
       "Change SM2 settings with caution. Incorrect settings may affect WebAuthn authentication.",
@@ -1638,17 +1651,17 @@ class MessageLookup extends MessageLookupByLibrary {
     "useOriginalCard": MessageLookupByLibrary.simpleMessage(
       "Operation stopped. A different CanoKey was detected. Retry with the original CanoKey.",
     ),
-    "validationAtLeastCharacters": m32,
-    "validationAtMostCharacters": m33,
-    "validationExactLength": m34,
+    "validationAtLeastCharacters": m34,
+    "validationAtMostCharacters": m35,
+    "validationExactLength": m36,
     "validationHexString": MessageLookupByLibrary.simpleMessage(
       "Please input a valid hexadecimal string.",
     ),
     "validationNumber": MessageLookupByLibrary.simpleMessage(
       "Enter a whole number.",
     ),
-    "validationNumberMax": m35,
-    "validationNumberMin": m36,
+    "validationNumberMax": m37,
+    "validationNumberMin": m38,
     "viewUserId": MessageLookupByLibrary.simpleMessage("View User ID"),
     "waitingToRead": MessageLookupByLibrary.simpleMessage("Waiting to read"),
     "warning": MessageLookupByLibrary.simpleMessage("Warning"),
@@ -1707,7 +1720,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "webauthnMinPinLength": MessageLookupByLibrary.simpleMessage(
       "Minimum PIN Length",
     ),
-    "webauthnMinPinLengthHint": m37,
+    "webauthnMinPinLengthHint": m39,
     "webauthnPinAuthBlocked": MessageLookupByLibrary.simpleMessage(
       "The WebAuthn PIN is temporarily blocked. Reconnect CanoKey and try again.",
     ),
@@ -1726,7 +1739,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "webauthnSavePinPolicy": MessageLookupByLibrary.simpleMessage(
       "Save PIN policy",
     ),
-    "webauthnSetPinPrompt": m38,
+    "webauthnSetPinPrompt": m40,
     "webauthnSetPinTitle": MessageLookupByLibrary.simpleMessage(
       "Set WebAuthn PIN",
     ),

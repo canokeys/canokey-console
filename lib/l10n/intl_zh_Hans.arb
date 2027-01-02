@@ -16,7 +16,6 @@
   "applets": "应用",
   "adminPin": "管理 PIN",
   "settings": "设置",
-  "other": "其他",
   "about": "关于",
   "buildCommit": "提交",
   "buildTime": "构建时间",
@@ -125,7 +124,23 @@
   "settingsSN": "序列号",
   "settingsChipId": "芯片 ID",
   "settingsStorageUsage": "存储用量",
-  "settingsStorageFree": "可用",
+  "settingsStorageUsed": "已用 {value}",
+  "@settingsStorageUsed": {
+    "placeholders": {
+      "value": {}
+    }
+  },
+  "settingsStorageFree": "可用 {value}",
+  "@settingsStorageFree": {
+    "placeholders": {
+      "value": {}
+    }
+  },
+  "settingsStorageApps": "应用用量",
+  "settingsStorageLow": "存储空间即将用尽。",
+  "settingsStorageFull": "存储空间已满。",
+  "settingsStorageSystem": "系统",
+  "settingsStorageAdmin": "设备管理",
   "settingsInputPin": "管理 PIN 验证",
   "settingsInputPinPrompt": "请输入管理 PIN，默认值为 123456。它与 WebAuthn、OpenPGP、PIV 等应用的 PIN 分别设置。",
   "settingsHotp": "触摸时输出 HOTP",
