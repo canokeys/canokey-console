@@ -1,269 +1,275 @@
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/theme/theme_customizer.dart';
+import 'package:canokey_console/helper/theme/console_style.dart';
 import 'package:canokey_console/helper/utils/icp_filing.dart';
-import 'package:canokey_console/helper/utils/shadow.dart';
-import 'package:canokey_console/helper/utils/ui_mixins.dart';
-import 'package:canokey_console/helper/widgets/customized_card.dart';
-import 'package:canokey_console/helper/widgets/customized_container.dart';
-import 'package:canokey_console/helper/widgets/spacing.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
+import 'package:canokey_console/helper/utils/screenshot_mode.dart';
+import 'package:canokey_console/helper/utils/smartcard.dart';
+import 'package:canokey_console/views/layout/reader_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/route_manager.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:canokey_console/helper/widgets/lucide_icons.dart';
-import 'package:canokey_console/helper/utils/app_platform.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
-typedef LeftbarMenuFunction = void Function(String key);
+class ConsoleDestination {
+  const ConsoleDestination(
+    this.route,
+    this.icon,
+    this.label, [
+    this.description = '',
+  ]);
+  final String route, label, description;
+  final IconData icon;
 
-class LeftbarObserver {
-  static Map<String, LeftbarMenuFunction> observers = {};
-
-  static void attachListener(String key, LeftbarMenuFunction fn) {
-    observers[key] = fn;
-  }
-
-  static void detachListener(String key) {
-    observers.remove(key);
-  }
-
-  static void notifyAll(String key) {
-    for (var fn in observers.values) {
-      fn(key);
-    }
+  static List<ConsoleDestination> apps(S s) {
+    final device = SmartCard.device.value;
+    return [
+      ConsoleDestination(
+        '/applets/webauthn',
+        LucideIcons.key,
+        'WebAuthn',
+        s.taskWebAuthn,
+      ),
+      ConsoleDestination('/applets/oath', LucideIcons.timer, 'OTP', s.taskOtp),
+      if (device?.pass != false)
+        ConsoleDestination(
+          '/applets/pass',
+          LucideIcons.keyboard,
+          'Pass',
+          s.taskPass,
+        ),
+      ConsoleDestination(
+        '/applets/piv',
+        LucideIcons.creditCard,
+        'PIV',
+        s.taskPiv,
+      ),
+      ConsoleDestination(
+        '/applets/openpgp',
+        LucideIcons.lock,
+        'OpenPGP',
+        s.taskOpenPgp,
+      ),
+      if (device?.ndef != false)
+        ConsoleDestination(
+          '/applets/ndef',
+          LucideIcons.nfc,
+          'NFC Tag',
+          s.taskNdef,
+        ),
+    ];
   }
 }
 
-class LeftBar extends StatefulWidget {
+class LeftBar extends StatelessWidget {
   final bool isCondensed;
-
-  const LeftBar({super.key, this.isCondensed = false});
-
-  @override
-  _LeftBarState createState() => _LeftBarState();
-}
-
-class _LeftBarState extends State<LeftBar>
-    with SingleTickerProviderStateMixin, UIMixin {
-  final ThemeCustomizer customizer = ThemeCustomizer.instance;
-
-  bool isCondensed = false;
-
-  @override
-  void initState() {
-    super.initState();
-  }
+  final Future<bool> Function()? beforeLeave;
+  final VoidCallback? onToggle;
+  const LeftBar({
+    super.key,
+    this.isCondensed = false,
+    this.beforeLeave,
+    this.onToggle,
+  });
 
   @override
   Widget build(BuildContext context) {
-    isCondensed = widget.isCondensed;
-    return CustomizedCard(
-      paddingAll: 0,
-      shadow: Shadow(position: ShadowPosition.centerRight, elevation: 0.2),
-      child: AnimatedContainer(
-        color: leftBarTheme.background,
-        width: isCondensed ? 70 : 260,
-        curve: Curves.easeInOut,
-        duration: Duration(milliseconds: 200),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final s = S.of(context);
+    Widget item(ConsoleDestination entry) {
+      final selected = Get.currentRoute == entry.route;
+      final color = selected ? c.link : c.onSurfaceVariant;
+      final tile = TextButton(
+        onPressed: () async {
+          if (selected) {
+            if (Scaffold.maybeOf(context)?.isDrawerOpen == true) {
+              Navigator.pop(context);
+            }
+            return;
+          }
+          if (beforeLeave != null && !await beforeLeave!()) return;
+          if (context.mounted) Get.offNamed(entry.route);
+        },
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 44),
+          padding: EdgeInsets.symmetric(
+            horizontal: isCondensed ? 0 : 16,
+            vertical: 8,
+          ),
+          foregroundColor: color,
+          backgroundColor: selected ? c.primaryContainer : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (isMobile()) Spacing.height(60),
-            SizedBox(
-              height: 70,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  InkWell(
-                      child: Image.asset(
-                          'assets/images/logo/logo_icon_dark.png',
-                          height: widget.isCondensed ? 24 : 32)),
-                  if (!widget.isCondensed)
-                    Flexible(
-                      fit: FlexFit.loose,
-                      child: Spacing.width(16),
-                    ),
-                  if (!widget.isCondensed)
-                    Flexible(
-                      fit: FlexFit.loose,
-                      child: CustomizedText.labelLarge(
-                        "CanoKey",
-                        style: GoogleFonts.raleway(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            color: contentTheme.primary,
-                            letterSpacing: 1),
-                        maxLines: 1,
-                      ),
-                    )
-                ],
-              ),
-            ),
-            Expanded(
-                child: SingleChildScrollView(
-              physics: PageScrollPhysics(),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  labelWidget(S.of(context).applets),
-                  NavigationItem(
-                    iconData: LucideIcons.key,
-                    title: 'WebAuthn',
-                    isCondensed: isCondensed,
-                    route: '/applets/webauthn',
-                  ),
-                  NavigationItem(
-                    iconData: LucideIcons.timer,
-                    title: 'OTP',
-                    isCondensed: isCondensed,
-                    route: '/applets/oath',
-                  ),
-                  NavigationItem(
-                    iconData: LucideIcons.keyboard,
-                    title: 'Pass',
-                    isCondensed: isCondensed,
-                    route: '/applets/pass',
-                  ),
-                  NavigationItem(
-                    iconData: LucideIcons.creditCard,
-                    title: 'PIV',
-                    isCondensed: isCondensed,
-                    route: '/applets/piv',
-                  ),
-                  NavigationItem(
-                    iconData: LucideIcons.lock,
-                    title: "OpenPGP",
-                    isCondensed: isCondensed,
-                    route: '/applets/openpgp',
-                  ),
-                  NavigationItem(
-                    iconData: LucideIcons.nfc,
-                    title: 'NFC Tag',
-                    isCondensed: isCondensed,
-                    route: '/applets/ndef',
-                  ),
-                  labelWidget(S.of(context).other),
-                  NavigationItem(
-                    iconData: LucideIcons.settings,
-                    title: S.of(context).settings,
-                    isCondensed: isCondensed,
-                    route: '/settings',
-                  ),
-                ],
-              ),
-            )),
-            if (kIsWeb && !isCondensed && icpFilingNumber() != null)
-              Padding(
-                padding: Spacing.xy(16, 12),
-                child: Center(
-                  child: InkWell(
-                    onTap: () async {
-                      if (await canLaunchUrlString(icpFilingUrl)) {
-                        await launchUrlString(icpFilingUrl,
-                            mode: LaunchMode.externalApplication);
-                      }
-                    },
-                    child: CustomizedText.bodySmall(
-                      icpFilingNumber()!,
-                      color: leftBarTheme.labelColor,
-                      muted: true,
-                      decoration: TextDecoration.underline,
-                    ),
+            Icon(entry.icon, size: 19, color: c.appIcon(entry.route)),
+            if (!isCondensed) ...[
+              const SizedBox(width: 16),
+              Expanded(
+                child: Text(
+                  entry.label,
+                  style: theme.textTheme.bodyLarge!.copyWith(
+                    color: selected ? c.link : c.onSurface,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                   ),
                 ),
               ),
+            ],
           ],
         ),
-      ),
+      );
+      return Semantics(
+        selected: selected,
+        child: isCondensed ? Tooltip(message: entry.label, child: tile) : tile,
+      );
+    }
+
+    final toggle = IconButton(
+      tooltip: isCondensed ? s.expandNav : s.collapseNav,
+      onPressed: onToggle,
+      icon: const Icon(LucideIcons.panelLeft),
     );
-  }
+    return SizedBox(
+      width: isCondensed ? 72 : 232,
+      child: Material(
+        color: c.surfaceContainer,
 
-  Widget labelWidget(String label) {
-    return isCondensed
-        ? Spacing.empty()
-        : Container(
-            padding: Spacing.xy(24, 8),
-            child: CustomizedText.labelSmall(
-              label.toUpperCase(),
-              color: leftBarTheme.labelColor,
-              muted: true,
-              maxLines: 1,
-              overflow: TextOverflow.clip,
-              fontWeight: 700,
-            ),
-          );
-  }
-}
-
-class NavigationItem extends StatefulWidget {
-  final IconData? iconData;
-  final String title;
-  final bool isCondensed;
-  final String? route;
-
-  const NavigationItem(
-      {super.key,
-      this.iconData,
-      required this.title,
-      this.isCondensed = false,
-      this.route});
-
-  @override
-  _NavigationItemState createState() => _NavigationItemState();
-}
-
-class _NavigationItemState extends State<NavigationItem> with UIMixin {
-  bool isHover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    bool isActive = Get.currentRoute == widget.route;
-    return GestureDetector(
-      onTap: () {
-        if (widget.route != null) {
-          Get.offNamed(widget.route!);
-        }
-      },
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onHover: (event) {
-          setState(() => isHover = true);
-        },
-        onExit: (event) {
-          setState(() => isHover = false);
-        },
-        child: CustomizedContainer.transparent(
-          margin: Spacing.fromLTRB(16, 0, 16, 8),
-          color: isActive || isHover
-              ? leftBarTheme.activeItemBackground
-              : Colors.transparent,
-          padding: Spacing.xy(8, 8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              if (widget.iconData != null)
-                Center(
-                  child: Icon(widget.iconData,
-                      color: (isHover || isActive)
-                          ? leftBarTheme.activeItemColor
-                          : leftBarTheme.onBackground,
-                      size: 20),
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.only(
+                        top: onToggle == null ? 16 : 28,
+                        bottom: 16,
+                      ),
+                      child: isCondensed
+                          ? toggle
+                          : Row(
+                              children: [
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Text(
+                                    'CanoKey',
+                                    textScaler: MediaQuery.textScalerOf(context)
+                                        .clamp(maxScaleFactor: 1.15),
+                                    style: theme.textTheme.titleLarge!.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                if (onToggle != null) toggle,
+                              ],
+                            ),
+                    ),
+                    item(ConsoleDestination('/', LucideIcons.home, s.home)),
+                    if (!isCondensed)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                        child: Text(
+                          s.applets,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                    ValueListenableBuilder(
+                      valueListenable: SmartCard.device,
+                      builder: (context, _, _) => Column(
+                        children: ConsoleDestination.apps(s).map(item).toList(),
+                      ),
+                    ),
+                    const Divider(height: 32, indent: 12, endIndent: 12),
+                    item(
+                      ConsoleDestination(
+                        '/settings',
+                        LucideIcons.settings2,
+                        s.settings,
+                      ),
+                    ),
+                  ],
                 ),
-              if (!widget.isCondensed)
-                Flexible(fit: FlexFit.loose, child: Spacing.width(16)),
-              if (!widget.isCondensed)
-                Expanded(
-                  flex: 3,
-                  child: CustomizedText.labelLarge(widget.title,
-                      overflow: TextOverflow.clip,
-                      maxLines: 1,
-                      color: isActive || isHover
-                          ? leftBarTheme.activeItemColor
-                          : leftBarTheme.onBackground),
-                )
+              ),
+            ),
+            if (!ScreenshotMode.enabled) ...[
+              const Divider(indent: 24, endIndent: 24),
+              if (!kIsWeb)
+                ReaderSelector(condensed: isCondensed)
+              else
+                ValueListenableBuilder(
+                  valueListenable: SmartCard.device,
+                  builder: (context, device, _) {
+                    final model = connectedUsbModel;
+                    final label = model ?? 'WebUSB';
+                    final status = model != null
+                        ? 'WebUSB'
+                        : SmartCard.connectedSerial == null
+                        ? s.waitingToRead
+                        : null;
+                    final icon = Icon(
+                      LucideIcons.usb,
+                      color: model != null ? c.brand : c.info,
+                    );
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 24,
+                      ),
+                      child: isCondensed
+                          ? Tooltip(
+                              message: [label, ?status].join(' · '),
+                              child: icon,
+                            )
+                          : Row(
+                              children: [
+                                icon,
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        label,
+                                        style: theme.textTheme.titleSmall,
+                                      ),
+                                      if (status != null)
+                                        Text(
+                                          status,
+                                          style: theme.textTheme.bodySmall,
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                    );
+                  },
+                ),
             ],
-          ),
+            if (kIsWeb && icpFilingNumber() != null)
+              TextButton(
+                onPressed: () async {
+                  if (await canLaunchUrlString(icpFilingUrl)) {
+                    await launchUrlString(
+                      icpFilingUrl,
+                      mode: LaunchMode.externalApplication,
+                    );
+                  }
+                },
+                child: isCondensed
+                    ? Tooltip(
+                        message: icpFilingNumber()!,
+                        child: const Icon(LucideIcons.info),
+                      )
+                    : Text(
+                        icpFilingNumber()!,
+                        style: theme.textTheme.bodySmall,
+                      ),
+              ),
+          ],
         ),
       ),
     );

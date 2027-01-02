@@ -1,20 +1,13 @@
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
-import 'package:canokey_console/helper/utils/ui_mixins.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/widgets/applet_section_card.dart';
-import 'package:canokey_console/helper/widgets/lucide_icons.dart';
 import 'package:canokey_console/helper/widgets/base_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
-import 'package:canokey_console/helper/widgets/form_validator.dart';
 import 'package:canokey_console/helper/widgets/validators.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
 /// Device-global authenticatorConfig settings. The RP allowlist of
 /// minPinLength (minPinLengthRPIDs) is deliberately not exposed.
-class AuthenticatorConfigDialog extends BaseDialog with UIMixin {
+class AuthenticatorConfigDialog extends BaseDialog {
   final bool? alwaysUv;
   final int? minPinLength;
   final Future<bool> Function() onToggleAlwaysUv;
@@ -51,7 +44,7 @@ class AuthenticatorConfigDialog extends BaseDialog with UIMixin {
   }
 
   @override
-  double get contentWidth => AppDialogWidth.large;
+  double get contentWidth => AppDialogWidth.medium;
 
   @override
   bool get managesOwnScrolling => true;
@@ -62,77 +55,57 @@ class AuthenticatorConfigDialog extends BaseDialog with UIMixin {
 }
 
 class _AuthenticatorConfigDialogState
-    extends BaseDialogState<AuthenticatorConfigDialog>
-    with UIMixin {
-  final FormValidator validator = FormValidator();
-
-  late final RxBool alwaysUv;
-  late final RxInt minPinLength;
-  final RxBool forcePinChange = false.obs;
-  final RxBool longTouchEnabled = false.obs;
-  final RxBool busy = false.obs;
-
-  @override
-  void initState() {
-    super.initState();
-    alwaysUv = (widget.alwaysUv ?? false).obs;
-    minPinLength = (widget.minPinLength ?? 4).obs;
-    validator.addField(
-      'minPinLength',
-      required: true,
-      controller: TextEditingController(text: '${minPinLength.value}'),
-      validators: [_MinPinLengthValidator(minPinLength)],
-    );
-  }
+    extends BaseDialogState<AuthenticatorConfigDialog> {
+  late bool _alwaysUv = widget.alwaysUv ?? false;
+  late int _minimum = widget.minPinLength ?? 4;
+  late final _length = TextEditingController(text: '$_minimum');
+  String? _lengthError;
+  bool _forceChange = false;
+  bool _longTouchEnabled = false;
 
   @override
   void dispose() {
-    validator.getController('minPinLength')?.dispose();
+    _length.dispose();
     super.dispose();
   }
 
   Future<void> _toggleAlwaysUv() async {
-    if (busy.value) return;
-    busy.value = true;
-    try {
-      if (!await _confirm(S.of(context).webauthnAlwaysUvTogglePrompt)) return;
-      if (mounted && await widget.onToggleAlwaysUv()) {
-        alwaysUv.value = !alwaysUv.value;
-      }
-    } finally {
-      if (mounted) busy.value = false;
+    if (!await _confirm(S.of(context).webauthnAlwaysUvTogglePrompt)) return;
+    if (!mounted) return;
+    if (await widget.onToggleAlwaysUv() && mounted) {
+      setState(() => _alwaysUv = !_alwaysUv);
     }
   }
 
   Future<void> _submitMinPinLength() async {
-    if (busy.value || !validator.formKey.currentState!.validate()) return;
-    busy.value = true;
-    try {
-      final next = int.parse(validator.getController('minPinLength')!.text);
-      if (await widget.onSetMinPinLength(next, forcePinChange.value)) {
-        minPinLength.value = next;
-        forcePinChange.value = false;
-      }
-    } finally {
-      if (mounted) busy.value = false;
+    final text = _length.text;
+    final error = text.isEmpty
+        ? S.of(context).oathRequired
+        : IntValidator(
+            min: _minimum < 4 ? 4 : _minimum,
+            max: 63,
+          ).validate(text, true, const {});
+    if (error != null) {
+      setState(() => _lengthError = error);
+      return;
+    }
+    final next = int.parse(text);
+    if (await widget.onSetMinPinLength(next, _forceChange) && mounted) {
+      setState(() {
+        _minimum = next;
+        _forceChange = false;
+      });
     }
   }
 
   Future<void> _enableLongTouch() async {
-    if (busy.value) return;
-    busy.value = true;
-    try {
-      if (!await _confirm(
-        S.of(context).webauthnLongTouchEnablePrompt,
-        destructive: true,
-      )) {
-        return;
-      }
-      if (mounted && await widget.onEnableLongTouch()) {
-        longTouchEnabled.value = true;
-      }
-    } finally {
-      if (mounted) busy.value = false;
+    final confirmed = await _confirm(
+      S.of(context).webauthnLongTouchEnablePrompt,
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    if (await widget.onEnableLongTouch() && mounted) {
+      setState(() => _longTouchEnabled = true);
     }
   }
 
@@ -150,256 +123,178 @@ class _AuthenticatorConfigDialogState
         false;
   }
 
-  Widget _section(String title, Widget child, {bool accent = false}) {
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: AppletStyle.surface(context),
-        border: Border.all(color: AppletStyle.border(context)),
-        borderRadius: BorderRadius.circular(9),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            color: AppletStyle.soft(context),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Text(
-              title,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: accent ? AppletStyle.accent : null,
-              ),
+  Widget _settingRow(BuildContext context, Widget label, Widget control) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final scaled = MediaQuery.textScalerOf(context).scale(16);
+            if (box.maxWidth < 20 * scaled) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: [label, control],
+              );
+            }
+            return Row(
+              spacing: 16,
+              children: [
+                Expanded(child: label),
+                SizedBox(width: 84, child: control),
+              ],
+            );
+          },
+        ),
+      );
+
+  Widget _pinPolicy(BuildContext context, bool busy) {
+    final s = S.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final label = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 4,
+      children: [
+        Text(s.webauthnMinPinLength, style: theme.textTheme.titleSmall),
+        Semantics(
+          liveRegion: _lengthError != null,
+          child: Text(
+            _lengthError ?? s.webauthnMinPinLengthHint(_minimum),
+            style: theme.textTheme.bodyMedium!.copyWith(
+              color: _lengthError == null
+                  ? colors.onSurfaceVariant
+                  : colors.error,
             ),
           ),
-          Padding(padding: const EdgeInsets.all(16), child: child),
-        ],
-      ),
+        ),
+      ],
     );
-  }
-
-  @override
-  Widget buildDialogContent() {
-    final strings = S.of(context);
-    final danger = Theme.of(context).colorScheme.error;
-    return Obx(
-      () => PopScope(
-        canPop: !busy.value,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AppDialogHeader(
-              title: strings.webauthnAuthenticatorSettings,
-              icon: LucideIcons.keyRound,
-              closeEnabled: !busy.value,
-            ),
-            Flexible(
-              child: SingleChildScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (widget.alwaysUv != null) ...[
-                      _section(
-                        strings.webauthnUserVerification,
-                        Builder(
-                          builder: (controlContext) => AppDialogSwitch(
-                            value: alwaysUv.value,
-                            onChanged: busy.value
-                                ? null
-                                : (_) => AppDialogSurface.run(
-                                    controlContext,
-                                    _toggleAlwaysUv,
-                                  ),
-                            title: CustomizedText.bodyLarge(
-                              strings.webauthnAlwaysUv,
-                              fontWeight: 600,
-                            ),
-                            subtitle: CustomizedText.bodyMedium(
-                              strings.webauthnAlwaysUvDescription,
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    if (widget.minPinLength != null) ...[
-                      _section(
-                        strings.webauthnPinPolicy,
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            CustomizedText.bodyLarge(
-                              strings.webauthnMinPinLength,
-                              fontWeight: 600,
-                            ),
-                            const SizedBox(height: 6),
-                            CustomizedText.bodyMedium(
-                              strings.webauthnMinPinLengthHint(
-                                minPinLength.value,
-                              ),
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurfaceVariant,
-                            ),
-                            const SizedBox(height: 10),
-                            Form(
-                              key: validator.formKey,
-                              child: TextFormField(
-                                enabled: !busy.value,
-                                onTap: SmartCard.eject,
-                                controller: validator.getController(
-                                  'minPinLength',
-                                ),
-                                validator: validator.getValidator(
-                                  'minPinLength',
-                                ),
-                                keyboardType: TextInputType.number,
-                                decoration: InputDecoration(
-                                  hintText: strings.webauthnMinPinLength,
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 12,
-                                  ),
-                                  isDense: true,
-                                  errorMaxLines: 3,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            AppDialogCheckbox(
-                              value: forcePinChange.value,
-                              onChanged: busy.value
-                                  ? null
-                                  : (value) => forcePinChange.value = value!,
-                              title: CustomizedText.bodyMedium(
-                                strings.webauthnForcePinChange,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: AppDialogAction(
-                                label: strings.save,
-                                onPressed: busy.value
-                                    ? null
-                                    : _submitMinPinLength,
-                              ),
-                            ),
-                          ],
-                        ),
-                        accent: true,
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: danger.withValues(alpha: .045),
-                        border: Border.all(
-                          color: danger.withValues(alpha: .25),
-                        ),
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(Icons.error, color: danger, size: 30),
-                          const SizedBox(width: 20),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                CustomizedText.bodyLarge(
-                                  strings.webauthnDangerZone,
-                                  fontWeight: 600,
-                                  color: danger,
-                                ),
-                                const SizedBox(height: 8),
-                                CustomizedText.bodyMedium(
-                                  strings.webauthnLongTouchWarning,
-                                  color: danger,
-                                ),
-                                const SizedBox(height: 12),
-                                if (longTouchEnabled.value)
-                                  CustomizedText.bodyMedium(
-                                    strings.enabled,
-                                    color: danger,
-                                  )
-                                else
-                                  AppDialogAction(
-                                    label: strings.enable,
-                                    onPressed: busy.value
-                                        ? null
-                                        : _enableLongTouch,
-                                    destructive: true,
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (errorMessage.value.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 16),
-                        child: CustomizedText.bodyMedium(
-                          errorMessage.value,
-                          color: errorLevel.value == 'E'
-                              ? danger
-                              : ContentThemeColor.warning.color,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            Divider(
-              height: 1,
-              thickness: 1,
-              color: AppletStyle.border(context),
-            ),
-            AppDialogActions(
-              children: [
-                AppDialogAction(
-                  label: strings.close,
-                  secondary: true,
-                  onPressed: busy.value ? null : () => Navigator.pop(context),
-                ),
-              ],
-            ),
-          ],
+    final field = Semantics(
+      label: s.webauthnMinPinLength,
+      child: TextField(
+        enabled: !busy,
+        onTap: SmartCard.eject,
+        controller: _length,
+        onChanged: (_) {
+          if (_lengthError != null) setState(() => _lengthError = null);
+        },
+        keyboardType: TextInputType.number,
+        textAlign: TextAlign.center,
+        decoration: InputDecoration(
+          isDense: true,
+          enabledBorder: _lengthError == null
+              ? null
+              : theme.inputDecorationTheme.errorBorder,
         ),
       ),
     );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _settingRow(context, label, field),
+        const SizedBox(height: 4),
+        AppDialogCheckbox(
+          value: _forceChange,
+          onChanged: (value) => setState(() => _forceChange = value!),
+          title: Text(
+            s.webauthnForcePinChange,
+            style: theme.textTheme.bodyMedium,
+          ),
+        ),
+      ],
+    );
   }
-}
 
-/// The minimum PIN length can only be raised, so the lower bound follows the
-/// current value (at least 4).
-class _MinPinLengthValidator extends IntValidator {
-  final RxInt currentMin;
-
-  _MinPinLengthValidator(this.currentMin) : super(min: 4, max: 63);
+  Widget _longTouch(BuildContext context, bool busy) {
+    final s = S.of(context);
+    final theme = Theme.of(context);
+    final danger = theme.colorScheme.error;
+    return _settingRow(
+      context,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 4,
+        children: [
+          Text(s.webauthnLongTouchTitle, style: theme.textTheme.titleSmall),
+          Text(
+            s.webauthnLongTouchWarning,
+            style: theme.textTheme.bodyMedium!.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+      _longTouchEnabled
+          ? Text(s.enabled, textAlign: TextAlign.center)
+          : TextButton(
+              style: TextButton.styleFrom(foregroundColor: danger),
+              onPressed: busy
+                  ? null
+                  : () => AppDialogSurface.run(context, _enableLongTouch),
+              child: Text(s.enable),
+            ),
+    );
+  }
 
   @override
-  String? validate(String? value, bool required, Map<String, dynamic> data) {
-    final error = super.validate(value, required, data);
-    if (error != null) return error;
-    final parsed = int.tryParse(value ?? '');
-    if (parsed != null && parsed < currentMin.value) {
-      return S.current.webauthnMinPinLengthHint(currentMin.value);
-    }
-    return null;
-  }
+  Widget buildDialogContent() => Builder(
+    builder: (context) {
+      final s = S.of(context);
+      final theme = Theme.of(context);
+      final busy = AppDialogSurface.isBusy(context);
+      return AppDialogLayout(
+        header: AppDialogHeader(title: s.webauthnAuthenticatorSettings),
+        body: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.alwaysUv != null)
+                AppDialogSwitch(
+                  value: _alwaysUv,
+                  onChanged: (_) =>
+                      AppDialogSurface.run(context, _toggleAlwaysUv),
+                  title: Text(
+                    s.webauthnAlwaysUv,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  subtitle: Text(
+                    s.webauthnAlwaysUvDescription,
+                    style: theme.textTheme.bodyMedium!.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              if (widget.minPinLength != null) ...[
+                if (widget.alwaysUv != null)
+                  const Divider(height: 28, indent: 12, endIndent: 12),
+                _pinPolicy(context, busy),
+              ],
+              if (SmartCard.device.value?.touch != false) ...[
+                const Divider(height: 28, indent: 12, endIndent: 12),
+                _longTouch(context, busy),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          AppDialogAction(
+            label: s.close,
+            secondary: true,
+            onPressed: () => Navigator.pop(context),
+          ),
+          if (widget.minPinLength != null)
+            ValueListenableBuilder(
+              valueListenable: _length,
+              builder: (context, value, _) => AppDialogAction(
+                label: s.webauthnSavePinPolicy,
+                onPressed: _forceChange || int.tryParse(value.text) != _minimum
+                    ? _submitMinPinLength
+                    : null,
+              ),
+            ),
+        ],
+      );
+    },
+  );
 }

@@ -10,9 +10,12 @@ import 'api/crypto.dart';
 import 'api/decode.dart';
 import 'api/piv_crypto.dart';
 import 'api/protocol.dart';
+
 import 'dart:async';
 import 'dart:convert';
+
 import 'frb_generated.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_web.dart';
 
 abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
@@ -235,6 +238,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CtapInfo dco_decode_box_autoadd_ctap_info(dynamic raw);
 
   @protected
+  DeviceFeatures dco_decode_box_autoadd_device_features(dynamic raw);
+
+  @protected
   PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
 
   @protected
@@ -266,6 +272,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   X509CertData dco_decode_box_autoadd_x_509_cert_data(dynamic raw);
 
   @protected
+  CardMedium dco_decode_card_medium(dynamic raw);
+
+  @protected
   CtapCredential dco_decode_ctap_credential(dynamic raw);
 
   @protected
@@ -273,6 +282,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   CtapRp dco_decode_ctap_rp(dynamic raw);
+
+  @protected
+  DeviceFeatures dco_decode_device_features(dynamic raw);
 
   @protected
   int dco_decode_i_32(dynamic raw);
@@ -361,6 +373,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CtapInfo? dco_decode_opt_box_autoadd_ctap_info(dynamic raw);
 
   @protected
+  DeviceFeatures? dco_decode_opt_box_autoadd_device_features(dynamic raw);
+
+  @protected
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
 
   @protected
@@ -423,6 +438,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PivReadOperation dco_decode_piv_read_operation(dynamic raw);
+
+  @protected
+  ProductKind dco_decode_product_kind(dynamic raw);
 
   @protected
   ProtocolError dco_decode_protocol_error(dynamic raw);
@@ -660,6 +678,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CtapInfo sse_decode_box_autoadd_ctap_info(SseDeserializer deserializer);
 
   @protected
+  DeviceFeatures sse_decode_box_autoadd_device_features(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
@@ -701,6 +724,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  CardMedium sse_decode_card_medium(SseDeserializer deserializer);
+
+  @protected
   CtapCredential sse_decode_ctap_credential(SseDeserializer deserializer);
 
   @protected
@@ -708,6 +734,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   CtapRp sse_decode_ctap_rp(SseDeserializer deserializer);
+
+  @protected
+  DeviceFeatures sse_decode_device_features(SseDeserializer deserializer);
 
   @protected
   int sse_decode_i_32(SseDeserializer deserializer);
@@ -812,6 +841,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CtapInfo? sse_decode_opt_box_autoadd_ctap_info(SseDeserializer deserializer);
 
   @protected
+  DeviceFeatures? sse_decode_opt_box_autoadd_device_features(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
@@ -890,6 +924,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PivReadOperation sse_decode_piv_read_operation(SseDeserializer deserializer);
+
+  @protected
+  ProductKind sse_decode_product_kind(SseDeserializer deserializer);
 
   @protected
   ProtocolError sse_decode_protocol_error(SseDeserializer deserializer);
@@ -1169,6 +1206,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_device_features(
+    DeviceFeatures self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_i_64(
     PlatformInt64 self,
     SseSerializer serializer,
@@ -1217,6 +1260,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_card_medium(CardMedium self, SseSerializer serializer);
+
+  @protected
   void sse_encode_ctap_credential(
     CtapCredential self,
     SseSerializer serializer,
@@ -1227,6 +1273,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_ctap_rp(CtapRp self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_device_features(
+    DeviceFeatures self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_i_32(int self, SseSerializer serializer);
@@ -1353,6 +1405,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_device_features(
+    DeviceFeatures? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_i_64(
     PlatformInt64? self,
     SseSerializer serializer,
@@ -1456,6 +1514,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     PivReadOperation self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_product_kind(ProductKind self, SseSerializer serializer);
 
   @protected
   void sse_encode_protocol_error(ProtocolError self, SseSerializer serializer);

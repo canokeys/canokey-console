@@ -19,6 +19,7 @@ pluginManagement {
 plugins {
     id "dev.flutter.flutter-plugin-loader" version "1.0.0"
     id "com.android.application" version "${AGPVersion}" apply false
+    id "com.android.library" version "${AGPVersion}" apply false
     id "org.jetbrains.kotlin.android" version "${KotlinVersion}" apply false
 }
 

@@ -4,12 +4,14 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+
 import 'piv_crypto.dart';
 
 // These functions are ignored because they are not marked as `pub`: `bytes`, `drive`, `drive`, `failure`, `from_operation`, `operation`, `profile`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Inner`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `from`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CtapPinSession>>
 abstract class CtapPinSession implements RustOpaqueInterface {
@@ -161,6 +163,10 @@ abstract class ProtocolOperation implements RustOpaqueInterface {
 
   /// Start exactly once; subsequent calls report an operation-state error.
   ProtocolStep start();
+
+  /// Bind the medium once, before discovery or a standalone CTAP SELECT.
+  /// Other operations use their already-bound profile or raw command.
+  ProtocolStep startOn({required CardMedium medium});
 }
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProtocolProfile>>
@@ -212,6 +218,8 @@ abstract class ProtocolProfile implements RustOpaqueInterface {
 
   /// Idempotent local cleanup. Does not alter the card or already-created ops.
   void close();
+
+  DeviceFeatures? deviceFeatures();
 
   /// Bootstrap observations, not an authenticated session or cached credential.
   Uint8List? firmware();
@@ -393,7 +401,8 @@ abstract class ProtocolProfile implements RustOpaqueInterface {
 
   /// Import a post-quantum seed (INS FE): kind 0 = ML-DSA-65 (32-byte seed),
   /// 1 = ML-KEM-768 (64 bytes), 2 = ML-DSA-44 (32 bytes),
-  /// 3 = ML-KEM-512 (64 bytes). The caller supplies management access.
+  /// 3 = ML-KEM-512 (64 bytes), 4 = ML-DSA-87 (32 bytes), 5 = ML-KEM-1024
+  /// (64 bytes). The caller supplies management access.
   ProtocolOperation pivImportPqSeed({
     required int slot,
     required int kind,
@@ -460,7 +469,8 @@ abstract class ProtocolProfile implements RustOpaqueInterface {
 
   /// Firmware streaming signature modes: 0 = ML-DSA-65 with the empty context,
   /// 1 = randomized Ed25519 (wire mode FF), 2 = SM2 full message with an
-  /// optional user ID, 3 = ML-DSA-44 with the empty context.
+  /// optional user ID, 3 = ML-DSA-44, 4 = ML-DSA-87, 5 = randomized Ed448.
+  /// ML-DSA and Ed448 use the empty context.
   /// Classic digest/padded signing stays with `piv_sign`.
   ProtocolOperation pivSignStreaming({
     required int slot,
@@ -679,6 +689,9 @@ enum AdminValueKind {
 /// no other applet selection and no device observations are created.
 enum BootstrapIdentityStep { selectAdmin, serial }
 
+/// The last link to the key, independent of the host-side reader interface.
+enum CardMedium { usb, nfc }
+
 class CtapCredential {
   final Uint8List credentialId;
   final Uint8List? userId;
@@ -783,6 +796,70 @@ class CtapRp {
           id == other.id &&
           name == other.name &&
           idHash == other.idHash;
+}
+
+/// UI snapshot only. libcanokey checks each profile-bound operation again.
+class DeviceFeatures {
+  final ProductKind kind;
+  final bool usb;
+  final bool nfc;
+  final bool nfcSwitch;
+  final bool ndef;
+  final bool pass;
+  final bool keyboard;
+  final bool webusb;
+  final bool touch;
+  final bool led;
+  final int featureMask;
+  final bool factoryReset;
+
+  const DeviceFeatures({
+    required this.kind,
+    required this.usb,
+    required this.nfc,
+    required this.nfcSwitch,
+    required this.ndef,
+    required this.pass,
+    required this.keyboard,
+    required this.webusb,
+    required this.touch,
+    required this.led,
+    required this.featureMask,
+    required this.factoryReset,
+  });
+
+  @override
+  int get hashCode =>
+      kind.hashCode ^
+      usb.hashCode ^
+      nfc.hashCode ^
+      nfcSwitch.hashCode ^
+      ndef.hashCode ^
+      pass.hashCode ^
+      keyboard.hashCode ^
+      webusb.hashCode ^
+      touch.hashCode ^
+      led.hashCode ^
+      featureMask.hashCode ^
+      factoryReset.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DeviceFeatures &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          usb == other.usb &&
+          nfc == other.nfc &&
+          nfcSwitch == other.nfcSwitch &&
+          ndef == other.ndef &&
+          pass == other.pass &&
+          keyboard == other.keyboard &&
+          webusb == other.webusb &&
+          touch == other.touch &&
+          led == other.led &&
+          featureMask == other.featureMask &&
+          factoryReset == other.factoryReset;
 }
 
 class NdefCapabilityData {
@@ -901,6 +978,8 @@ enum PivCredentialOperation { verifyPin, changePin, changePuk, unblockPin }
 
 /// Initial PIV operations; reads require an already selected PIV application.
 enum PivReadOperation { pinStatus }
+
+enum ProductKind { unknown, dev, nano, canary, air }
 
 /// Structured, payload-free protocol failure. Transport errors remain in Dart.
 /// For CTAP-level failures `status_word` carries the raw CTAP status byte

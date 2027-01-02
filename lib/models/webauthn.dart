@@ -1,11 +1,26 @@
 import 'dart:typed_data';
 
+// Only fixed COSE identifiers are safe to name. SM2 is configurable and
+// the same number can refer to different algorithms across firmware series.
+const _fixedAlgorithms = {-7: 'ES256', -8: 'EdDSA', -49: 'ML-DSA-65'};
+const _fixedAlgorithms40 = {
+  ..._fixedAlgorithms,
+  -9: 'ESP256',
+  -19: 'Ed25519',
+  -35: 'ES384',
+  -48: 'ML-DSA-44',
+  -50: 'ML-DSA-87',
+  -51: 'ESP384',
+  -53: 'Ed448',
+};
+
 class WebAuthnSm2Config {
   final bool enabled;
   final int curveId;
   final int algoId;
   final bool canChangeEnabled;
   final Endian legacyEndian;
+  final bool firmware40;
 
   const WebAuthnSm2Config({
     required this.enabled,
@@ -13,11 +28,13 @@ class WebAuthnSm2Config {
     required this.algoId,
     this.canChangeEnabled = true,
     this.legacyEndian = Endian.big,
+    this.firmware40 = false,
   });
 
   factory WebAuthnSm2Config.decode(
     List<int> bytes, {
     Endian legacyEndian = Endian.big,
+    bool firmware40 = false,
   }) {
     if (bytes.length != 8 && bytes.length != 9) {
       throw const FormatException('Invalid WebAuthn SM2 configuration length');
@@ -34,6 +51,7 @@ class WebAuthnSm2Config {
       algoId: data.getInt32(offset + 4, legacy ? legacyEndian : Endian.big),
       canChangeEnabled: legacy,
       legacyEndian: legacyEndian,
+      firmware40: firmware40,
     );
   }
 
@@ -44,7 +62,8 @@ class WebAuthnSm2Config {
       !(value >= 1 && value <= 8) &&
       !(value >= 256 && value <= 259);
 
-  static bool isValidAlgorithmId(int value) => !{-7, -8, -49}.contains(value);
+  static bool isValidAlgorithmId(int value, {required bool firmware40}) =>
+      !(firmware40 ? _fixedAlgorithms40 : _fixedAlgorithms).containsKey(value);
 
   Uint8List encode({
     required bool enabled,
@@ -54,7 +73,8 @@ class WebAuthnSm2Config {
     if (!isInt32(curveId) ||
         !isInt32(algoId) ||
         (!canChangeEnabled &&
-            (!isValidCurveId(curveId) || !isValidAlgorithmId(algoId)))) {
+            (!isValidCurveId(curveId) ||
+                !isValidAlgorithmId(algoId, firmware40: firmware40)))) {
       throw ArgumentError('Invalid WebAuthn SM2 identifiers');
     }
     final data = ByteData(canChangeEnabled ? 9 : 8);
@@ -75,6 +95,26 @@ class WebAuthnSm2Config {
 }
 
 class WebAuthnItem {
+  String get credentialLabel => credentialId.reversed
+      .take(6)
+      .toList()
+      .reversed
+      .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+      .join()
+      .toUpperCase();
+
+  static String? credentialAlgorithmLabel(
+    int? id, {
+    required bool firmware40,
+    required bool supportsMlDsa44,
+  }) {
+    if (id == null) return null;
+    if (firmware40 && (id != -48 || supportsMlDsa44)) {
+      return _fixedAlgorithms40[id] ?? 'COSE $id';
+    }
+    return 'COSE $id';
+  }
+
   String rpId;
   String userName;
   String userDisplayName;

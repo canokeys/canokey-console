@@ -738,19 +738,25 @@ fn streaming_profile(firmware: &[u8]) -> ProtocolProfile {
 }
 
 #[test]
-fn small_pq_operations_use_the_observed_wire_ids_on_4_0() {
+fn v4_operations_use_the_observed_wire_ids_on_4_0() {
     let mut observations = canokey::compatibility::DeviceObservations::new(b"4.0.0".to_vec());
     observations.piv_version = Some(canokey::compatibility::PivApplicationVersion([6, 0, 0]));
     observations.algorithm_config = Some(
         canokey::compatibility::AlgorithmConfig::parse(&[
-            1, 0xe0, 5, 0x16, 0xe1, 0x53, 0x15, 0x54, 0xe2, 0xe3, 0x67, 0x68,
+            1, 0xe0, 5, 0x16, 0xe1, 0x53, 0x15, 0x54, 0xe2, 0xe3, 0x67, 0x68, 0x69, 0x6a, 0x6b,
+            0x6c,
         ])
         .unwrap(),
     );
     let profile = ProtocolProfile {
         inner: Some(canokey::DeviceProfile::from_observations(observations).unwrap()),
     };
-    for (display, wire, kind, tag, size) in [(0xe4, 0x67, 2, 0x09, 32), (0xe5, 0x68, 3, 0x0a, 64)] {
+    for (display, wire, kind, tag, size) in [
+        (0xe4, 0x67, 2, 0x09, 32),
+        (0xe5, 0x68, 3, 0x0a, 64),
+        (0xe6, 0x6b, 4, 9, 32),
+        (0xe7, 0x6c, 5, 10, 64),
+    ] {
         assert_eq!(profile.piv_algorithm_display_id(wire), Some(display));
         let mut generation = profile.piv_generate_key(0x9d, display, 0, 0);
         let command = generation.start().command.unwrap();
@@ -782,6 +788,21 @@ fn small_pq_operations_use_the_observed_wire_ids_on_4_0() {
     );
     let mut wrong_length = profile.piv_decapsulate(0x9d, vec![0; 1088], 0xe5);
     assert_eq!(wrong_length.start().error.unwrap().kind, "InvalidArgument");
+
+    for (display, wire) in [(0xe8, 0x69), (0xe9, 0x6a)] {
+        assert_eq!(profile.piv_algorithm_display_id(wire), Some(display));
+        let mut generation = profile.piv_generate_key(0x9d, display, 0, 0);
+        assert!(generation
+            .start()
+            .command
+            .unwrap()
+            .windows(3)
+            .any(|bytes| bytes == [0x80, 1, wire]));
+    }
+    for (mode, wire) in [(4, 0x6b), (5, 0xff)] {
+        let mut sign = profile.piv_sign_streaming(0x9c, mode, b"abc".to_vec(), None);
+        assert_eq!(&sign.start().command.unwrap()[..4], &[0, 0x87, wire, 0x9c]);
+    }
 
     // Earlier builds identify as 4.0.0 as well but lack the two observed IDs.
     let early_4 = streaming_profile(b"4.0.0");
@@ -893,7 +914,7 @@ fn streaming_sign_owns_wire_bytes_and_result_validation() {
 #[test]
 fn streaming_sign_validates_mode_and_capabilities_before_io() {
     // Unknown modes and invalid slots fail without a command.
-    let mut op = streaming_profile(b"3.1.0").piv_sign_streaming(0x9a, 4, vec![1], None);
+    let mut op = streaming_profile(b"3.1.0").piv_sign_streaming(0x9a, 6, vec![1], None);
     assert_eq!(op.start().error.unwrap().kind, "InvalidArgument");
     let mut op = streaming_profile(b"3.1.0").piv_sign_streaming(0x80, 0, vec![1], None);
     assert_eq!(op.start().error.unwrap().kind, "InvalidArgument");
@@ -1184,7 +1205,7 @@ fn pq_seed_import_owns_seed_tlv_and_capability_gate() {
     assert_eq!(op.start().error.unwrap().kind, "InvalidArgument");
     let mut op = streaming_profile(b"3.1.0").piv_import_pq_seed(0x9a, 1, vec![8; 32], 0, 0);
     assert_eq!(op.start().error.unwrap().kind, "InvalidArgument");
-    let mut op = streaming_profile(b"3.1.0").piv_import_pq_seed(0x9a, 4, vec![7; 32], 0, 0);
+    let mut op = streaming_profile(b"3.1.0").piv_import_pq_seed(0x9a, 6, vec![7; 32], 0, 0);
     assert_eq!(op.start().error.unwrap().kind, "InvalidArgument");
     let mut op = streaming_profile(b"3.1.0").piv_import_pq_seed(0x96, 0, vec![7; 32], 0, 0);
     assert_eq!(op.start().error.unwrap().kind, "InvalidArgument");
@@ -1491,11 +1512,7 @@ fn ctap_status_bytes_map_through_application_status() {
     error.application_status = Some(0x31);
     assert_eq!(ProtocolError::from(error).status_word, Some(0x31));
     // The ISO status-word path is unchanged.
-    let error = Error::status(
-        canokey_protocol::StatusWord::new(0x6a82),
-        Phase::Command,
-        None,
-    );
+    let error = Error::status(canokey::StatusWord::new(0x6a82), Phase::Command, None);
     assert_eq!(ProtocolError::from(error).status_word, Some(0x6a82));
     // Neither status present stays absent.
     let error = Error::new(ErrorKind::InvalidResponse);

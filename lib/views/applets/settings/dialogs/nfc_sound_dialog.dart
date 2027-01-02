@@ -1,10 +1,8 @@
-import 'package:canokey_console/helper/utils/prompts.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/storage/local_storage.dart';
 import 'package:canokey_console/helper/utils/audio.dart';
-import 'package:canokey_console/helper/utils/ui_mixins.dart';
+import 'package:canokey_console/helper/utils/prompts.dart';
+import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -19,7 +17,7 @@ class NfcSoundDialog extends StatefulWidget {
   State<NfcSoundDialog> createState() => _NfcSoundDialogState();
 }
 
-class _NfcSoundDialogState extends State<NfcSoundDialog> with UIMixin {
+class _NfcSoundDialogState extends State<NfcSoundDialog> {
   late final nfcSound =
       (LocalStorage.getNfcSound() ?? Audio.defaultSoundSet).obs;
 
@@ -47,7 +45,6 @@ class _NfcSoundDialogState extends State<NfcSoundDialog> with UIMixin {
               title: S.of(context).nfcSound,
               icon: Icons.volume_up_outlined,
             ),
-            Divider(height: 0, thickness: 1),
             Obx(
               () => Column(
                 children: List.generate(Audio.soundSetCount + 1, (set) {
@@ -57,7 +54,6 @@ class _NfcSoundDialogState extends State<NfcSoundDialog> with UIMixin {
                 }, growable: false),
               ),
             ),
-            Divider(height: 0, thickness: 1),
             AppDialogActions(
               children: [
                 AppDialogAction(
@@ -79,7 +75,7 @@ class _NfcSoundDialogState extends State<NfcSoundDialog> with UIMixin {
                     Audio.reloadSoundSet();
                     Prompts.showPrompt(
                       S.current.successfullyChanged,
-                      ContentThemeColor.success,
+                      PromptType.success,
                     );
                     if (context.mounted) Navigator.pop(context);
                   },

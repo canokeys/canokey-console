@@ -2,6 +2,7 @@ import 'package:canokey_console/helper/theme/app_theme.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -11,6 +12,26 @@ void main() {
   });
 
   tearDown(Get.reset);
+
+  testWidgets('Enter cancels a newly opened destructive confirmation', (
+    tester,
+  ) async {
+    await tester.pumpWidget(GetMaterialApp(home: const Scaffold()));
+    final result = AppDialog.show<bool>(
+      const AppConfirmationDialog(
+        title: 'Clear logs?',
+        message: 'All log entries will be lost.',
+        cancelLabel: 'Cancel',
+        confirmLabel: 'Clear',
+        destructive: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(await result, isFalse);
+  });
 
   testWidgets('header honors custom cancellation and disabled close', (
     tester,
@@ -229,6 +250,6 @@ void main() {
       tester.element(find.byKey(const Key('dialog-content'))),
     );
     final shape = theme.dialogTheme.shape! as RoundedRectangleBorder;
-    expect(shape.borderRadius, const BorderRadius.all(Radius.circular(8)));
+    expect(shape.borderRadius, const BorderRadius.all(Radius.circular(16)));
   });
 }

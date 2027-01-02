@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
 import 'package:canokey_console/helper/utils/prompts.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/widgets/base_dialog.dart';
@@ -106,7 +105,7 @@ void main() {
         expect(find.text(S.current.nfcWaitingMessage), findsNothing);
         expect(find.text(S.current.readingAlertMessage), findsOneWidget);
         expect(find.byType(CircularProgressIndicator), findsOneWidget);
-        Prompts.showPrompt('Scan timed out', ContentThemeColor.danger);
+        Prompts.showPrompt('Scan timed out', PromptType.danger);
         pending.complete();
         await tester.pumpAndSettle();
         expect(find.text('Scan timed out'), findsOneWidget);

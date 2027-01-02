@@ -1,9 +1,7 @@
-import 'package:canokey_console/helper/utils/prompts.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/storage/local_storage.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
+import 'package:canokey_console/helper/utils/prompts.dart';
+import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/widgets/spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -25,14 +23,13 @@ class ClearPinCacheDialog extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AppDialogHeader(title: S.of(context).settingsClearPinCache),
-            Divider(height: 0, thickness: 1),
             Padding(
               padding: Spacing.all(24),
-              child: CustomizedText.bodyMedium(
+              child: Text(
                 S.of(context).settingsClearPinCachePrompt,
+                style: Theme.of(context).textTheme.bodyMedium,
               ),
             ),
-            Divider(height: 0, thickness: 1),
             AppDialogActions(
               children: [
                 AppDialogAction(
@@ -47,7 +44,7 @@ class ClearPinCacheDialog extends StatelessWidget {
                     await LocalStorage.clearPinCache();
                     Prompts.showPrompt(
                       S.current.successfullyChanged,
-                      ContentThemeColor.success,
+                      PromptType.success,
                     );
                     Navigator.pop(Get.context!);
                   },

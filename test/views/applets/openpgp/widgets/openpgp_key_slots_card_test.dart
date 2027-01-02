@@ -1,5 +1,4 @@
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/theme/app_theme.dart';
 import 'package:canokey_console/models/openpgp.dart';
 import 'package:canokey_console/views/applets/openpgp/widgets/openpgp_key_slots_card.dart';
 import 'package:flutter/material.dart';
@@ -9,13 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 void main() {
-  setUpAll(AppTheme.init);
-
   OpenPgpCardInfo buildInfo() {
-    OpenPgpKeySlotInfo slot(
-      OpenPgpKeyType type, {
-      String? fingerprint,
-    }) {
+    OpenPgpKeySlotInfo slot(OpenPgpKeyType type, {String? fingerprint}) {
       return OpenPgpKeySlotInfo(
         type: type,
         fingerprint: fingerprint,
@@ -89,9 +83,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Authentication'), findsOneWidget);
-    expect(find.text('Imported'), findsOneWidget);
-    expect(find.text('Touch: Off'), findsNWidgets(3));
-    expect(find.text('01234567...01234567'), findsOneWidget);
+    expect(find.textContaining('Imported'), findsOneWidget);
+    expect(find.textContaining('Touch: Off'), findsNWidgets(3));
+    expect(
+      find.text('0123456789ABCDEF0123456789ABCDEF01234567'),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 }

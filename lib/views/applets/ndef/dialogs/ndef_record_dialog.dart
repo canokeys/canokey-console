@@ -3,9 +3,7 @@ import 'dart:typed_data';
 
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/utils/ui_mixins.dart';
 import 'package:canokey_console/helper/widgets/base_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:canokey_console/helper/widgets/spacing.dart';
 import 'package:canokey_console/models/ndef.dart';
 import 'package:flutter/material.dart';
@@ -37,8 +35,7 @@ class NdefRecordDialog extends BaseDialog {
   State<NdefRecordDialog> createState() => _NdefRecordDialogState();
 }
 
-class _NdefRecordDialogState extends BaseDialogState<NdefRecordDialog>
-    with UIMixin {
+class _NdefRecordDialogState extends BaseDialogState<NdefRecordDialog> {
   static const _typeOptions = [
     NdefEditableRecordType.uri,
     NdefEditableRecordType.text,
@@ -143,7 +140,6 @@ class _NdefRecordDialogState extends BaseDialogState<NdefRecordDialog>
               ? S.of(context).ndefEditRecord
               : S.of(context).ndefAddRecord,
         ),
-        const Divider(height: 0, thickness: 1),
         Flexible(
           child: SingleChildScrollView(
             padding: Spacing.all(24),
@@ -173,9 +169,10 @@ class _NdefRecordDialogState extends BaseDialogState<NdefRecordDialog>
                   ],
                   if (_recordError != null) ...[
                     Spacing.height(12),
-                    CustomizedText.bodySmall(
+                    Text(
                       _recordError!,
-                      color: contentTheme.danger,
+                      style: Theme.of(context).textTheme.bodySmall!
+                          .copyWith(color: Theme.of(context).colorScheme.error),
                     ),
                   ],
                 ],
@@ -183,7 +180,6 @@ class _NdefRecordDialogState extends BaseDialogState<NdefRecordDialog>
             ),
           ),
         ),
-        const Divider(height: 0, thickness: 1),
         AppDialogActions(
           children: [
             AppDialogAction(
@@ -360,11 +356,7 @@ class _NdefRecordDialogState extends BaseDialogState<NdefRecordDialog>
       minLines: minLines,
       maxLines: maxLines,
       keyboardType: keyboardType,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hintText,
-        border: outlineInputBorder,
-      ),
+      decoration: InputDecoration(labelText: label, hintText: hintText),
       validator: validator,
     );
   }
@@ -373,7 +365,10 @@ class _NdefRecordDialogState extends BaseDialogState<NdefRecordDialog>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        CustomizedText.labelMedium(S.of(context).ndefEncoding),
+        Text(
+          S.of(context).ndefEncoding,
+          style: Theme.of(context).textTheme.labelMedium,
+        ),
         Spacing.height(8),
         SegmentedButton<TextEncoding>(
           segments: const [
@@ -393,7 +388,10 @@ class _NdefRecordDialogState extends BaseDialogState<NdefRecordDialog>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        CustomizedText.labelMedium(S.of(context).ndefPayloadEncoding),
+        Text(
+          S.of(context).ndefPayloadEncoding,
+          style: Theme.of(context).textTheme.labelMedium,
+        ),
         Spacing.height(8),
         SegmentedButton<NdefPayloadEncoding>(
           segments: [
@@ -444,17 +442,6 @@ class _NdefRecordDialogState extends BaseDialogState<NdefRecordDialog>
         position: PopupMenuPosition.under,
         offset: const Offset(0, 4),
         padding: EdgeInsets.zero,
-        color: contentTheme.background,
-        surfaceTintColor: Colors.transparent,
-        elevation: 8,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(6),
-          side: BorderSide(
-            color: Theme.of(
-              context,
-            ).colorScheme.onSurface.withValues(alpha: 0.16),
-          ),
-        ),
         constraints: BoxConstraints(
           minWidth: constraints.maxWidth,
           maxWidth: constraints.maxWidth,
@@ -465,18 +452,17 @@ class _NdefRecordDialogState extends BaseDialogState<NdefRecordDialog>
             .map(
               (item) => PopupMenuItem<T>(
                 value: item,
-                height: 44,
+                height: 48,
                 child: Row(
                   children: [
-                    Expanded(
-                      child: Text(
-                        itemLabel(item),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
+                    Expanded(child: Text(itemLabel(item))),
                     if (item == value) ...[
                       Spacing.width(12),
-                      Icon(Icons.check, size: 18, color: contentTheme.primary),
+                      Icon(
+                        Icons.check,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                     ],
                   ],
                 ),
@@ -484,15 +470,10 @@ class _NdefRecordDialogState extends BaseDialogState<NdefRecordDialog>
             )
             .toList(),
         child: InputDecorator(
-          decoration: InputDecoration(
-            labelText: label,
-            border: outlineInputBorder,
-          ),
+          decoration: InputDecoration(labelText: label),
           child: Row(
             children: [
-              Expanded(
-                child: Text(itemLabel(value), overflow: TextOverflow.ellipsis),
-              ),
+              Expanded(child: Text(itemLabel(value))),
               Spacing.width(12),
               const Icon(Icons.arrow_drop_down, size: 24),
             ],
@@ -587,9 +568,8 @@ class _NdefRecordDialogState extends BaseDialogState<NdefRecordDialog>
 
   String? _validatePackageName(String? value) {
     final packageName = value?.trim() ?? '';
-    if (!RegExp(
-      r'^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$',
-    ).hasMatch(packageName)) {
+    if (!RegExp(r'^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$')
+        .hasMatch(packageName)) {
       return S.of(context).ndefInvalidPackageName;
     }
     return null;
@@ -626,9 +606,9 @@ class _NdefRecordDialogState extends BaseDialogState<NdefRecordDialog>
     if (_formKey.currentState?.validate() != true) return;
     try {
       final record = _buildRecord();
-      final decoded = NdefDocument.decode(
-        NdefDocument([record]).encode(),
-      ).records.single;
+      final decoded = NdefDocument.decode(NdefDocument([record]).encode())
+          .records
+          .single;
       Navigator.pop(context, decoded);
     } catch (error) {
       setState(() {

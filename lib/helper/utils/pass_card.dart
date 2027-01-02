@@ -3,21 +3,14 @@ import 'dart:typed_data';
 import 'package:canokey_console/helper/utils/admin_card.dart';
 import 'package:canokey_console/helper/utils/protocol_operation.dart';
 import 'package:canokey_console/models/pass.dart';
-import 'package:canokey_console/src/rust/api/protocol.dart';
 import 'package:convert/convert.dart';
 
 /// Pass slot operations share the upstream Admin facade: each operation either
 /// SELECTs Admin (a protected write verifying its own explicit PIN) or reuses
 /// the lease's recorded Admin authentication via `Access::Existing`. A UI PIN
 /// cache is never authorization evidence.
-class PassCardClient extends AdminSessionCardClient {
+class PassCardClient extends AdminCardClient {
   PassCardClient({super.transport, super.lease});
-
-  /// Explicit minimal Admin discovery, before any slot operation. Repeat after
-  /// a slot write, including an uncertain write; never auto-reprobe.
-  Future<void> prepare() => prepareProfile(
-    () => ProtocolOperation.probeAdmin(observedSerial: lease.bootstrapSerial),
-  );
 
   /// Reads both slots. INS 43 sits behind the firmware Admin-PIN gate on
   /// every audited firmware: a still-valid recorded Admin authentication is

@@ -1,9 +1,7 @@
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/theme/app_theme.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
+import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/widgets/base_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:canokey_console/helper/widgets/form_validator.dart';
 import 'package:canokey_console/helper/widgets/spacing.dart';
 import 'package:canokey_console/helper/widgets/validators.dart';
@@ -15,13 +13,18 @@ class OpenPgpUnblockPinDialog extends BaseDialog {
   final Future<void> Function(String resetCode, String newPin)
   onSubmitWithResetCode;
 
+  final bool adminAvailable, resetAvailable;
   const OpenPgpUnblockPinDialog({
+    this.adminAvailable = true,
+    this.resetAvailable = true,
     super.key,
     required this.onSubmitWithAdmin,
     required this.onSubmitWithResetCode,
   });
 
   static Future<void> show({
+    bool adminAvailable = true,
+    bool resetAvailable = true,
     required Future<void> Function(String adminPin, String newPin)
     onSubmitWithAdmin,
     required Future<void> Function(String resetCode, String newPin)
@@ -29,6 +32,8 @@ class OpenPgpUnblockPinDialog extends BaseDialog {
   }) {
     return AppDialog.show(
       OpenPgpUnblockPinDialog(
+        adminAvailable: adminAvailable,
+        resetAvailable: resetAvailable,
         onSubmitWithAdmin: onSubmitWithAdmin,
         onSubmitWithResetCode: onSubmitWithResetCode,
       ),
@@ -53,6 +58,7 @@ class _OpenPgpUnblockPinDialogState
   @override
   void initState() {
     super.initState();
+    _useAdminPin.value = widget.adminAvailable;
     _validator.addField(
       'secret',
       required: true,
@@ -68,6 +74,12 @@ class _OpenPgpUnblockPinDialogState
   }
 
   @override
+  void dispose() {
+    _validator.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget buildDialogContent() => Obx(
     () => buildFormContent(
       title: S.of(context).openpgpUnblockUserPin,
@@ -77,25 +89,31 @@ class _OpenPgpUnblockPinDialogState
           RadioGroup<bool>(
             groupValue: _useAdminPin.value,
             onChanged: (value) {
-              if (value != null) _useAdminPin.value = value;
+              if (value != null && value != _useAdminPin.value) {
+                _validator.getController('secret')!.clear();
+                _showSecret.value = false;
+                _useAdminPin.value = value;
+              }
             },
             child: Column(
               children: [
                 RadioListTile<bool>(
                   dense: true,
                   value: true,
-                  title: CustomizedText.bodyMedium(
+                  enabled: widget.adminAvailable,
+                  title: Text(
                     S.of(context).openpgpUseAdminPin,
+                    style: Theme.of(context).textTheme.bodyMedium,
                   ),
-                  contentPadding: EdgeInsets.zero,
                 ),
                 RadioListTile<bool>(
                   dense: true,
                   value: false,
-                  title: CustomizedText.bodyMedium(
+                  enabled: widget.resetAvailable,
+                  title: Text(
                     S.of(context).openpgpUseResetCode,
+                    style: Theme.of(context).textTheme.bodyMedium,
                   ),
-                  contentPadding: EdgeInsets.zero,
                 ),
               ],
             ),
@@ -139,9 +157,8 @@ class _OpenPgpUnblockPinDialogState
       validator: _validator.getValidator(name),
       decoration: InputDecoration(
         labelText: label,
-        border: _outlineInputBorder,
-        suffixIcon: IconButton(
-          icon: Icon(showValue.value ? Icons.visibility : Icons.visibility_off),
+        suffixIcon: SecretVisibilityButton(
+          visible: showValue.value,
           onPressed: () => showValue.toggle(),
         ),
       ),
@@ -160,13 +177,4 @@ class _OpenPgpUnblockPinDialogState
       await widget.onSubmitWithResetCode(secret, newPin);
     }
   }
-
-  final _outlineInputBorder = OutlineInputBorder(
-    borderRadius: BorderRadius.all(Radius.circular(4)),
-    borderSide: BorderSide(
-      width: 1,
-      strokeAlign: 0,
-      color: AppTheme.theme.colorScheme.onSurface.withAlpha(80),
-    ),
-  );
 }

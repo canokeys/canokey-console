@@ -3,7 +3,6 @@ library;
 
 import 'dart:js_interop';
 
-import 'package:canokey_console/helper/theme/app_style.dart';
 import 'package:canokey_console/helper/utils/app_platform.dart';
 import 'package:canokey_console/helper/utils/apple_device.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,7 +47,6 @@ void main() {
       expect(isIOSApp(), isFalse);
       expect(isMobile(), isFalse);
       expect(isDesktop(), isFalse);
-      AppStyle.init();
       await AppleDevice.initialize();
       expect(AppleDevice.isIPad, isFalse);
     });

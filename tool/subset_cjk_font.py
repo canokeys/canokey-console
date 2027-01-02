@@ -3,8 +3,8 @@
 
 This script is part of the build: it regenerates assets/fonts/CanoKeyCJK-*.ttf
 whenever the source font, the character set, or this script changes, and skips
-the work when everything is up to date. The generated fonts are gitignored —
-run this script (directly or via CI) before `flutter pub get` / build / test.
+the work when everything is up to date. Commit updated fonts alongside the
+localization changes that require them.
 
 Character set: printable ASCII, Latin-1, general/CJK punctuation, full-width
 forms, common arrows and symbols, every character used by the ARB

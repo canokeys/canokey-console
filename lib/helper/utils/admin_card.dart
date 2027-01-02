@@ -201,9 +201,7 @@ class AdminCardClient extends AdminSessionCardClient {
     preparedBinding.profile.firmware() ??
         (throw StateError('Missing firmware observation')),
   );
-  Future<String> readModel() async =>
-      preparedBinding.profile.model() ??
-      (throw StateError('Device did not report its model'));
+  Future<String> readModel() async => preparedBinding.profile.model() ?? '';
   Future<String> readSerial() async => hex
       .encode(
         preparedBinding.profile.serial() ??
@@ -341,8 +339,10 @@ class AdminCardClient extends AdminSessionCardClient {
     final result = await _read(AdminReadOperation.sm2Configuration, pin: pin);
     // Legacy CanoKey 3.0.x copies packed native little-endian i32 fields.
     // The variant comes from the profile, never from guessing response length.
+    final firmware = FirmwareVersion.parse(await readFirmwareVersion());
     return WebAuthnSm2Config.decode(
       result.data,
+      firmware40: firmware.major == 4 && firmware.minor == 0,
       legacyEndian: result.kind == AdminValueKind.legacySm2Configuration
           ? Endian.little
           : Endian.big,

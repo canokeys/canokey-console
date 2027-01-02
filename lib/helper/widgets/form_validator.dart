@@ -4,121 +4,54 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 class FormValidator {
-  Map<String, dynamic> errors = {};
-  Map<String, dynamic> remainingError = {};
-  GlobalKey<FormState> formKey = GlobalKey();
-  bool consumeError = true;
+  final _errors = <String, String>{};
+  final formKey = GlobalKey<FormState>();
+  final _validators = <String, dynamic>{};
+  final _controllers = <String, TextEditingController>{};
 
-  final Map<String, dynamic> _validators = {};
-  final Map<String, TextEditingController> _controllers = {};
-  final Map<String, dynamic> _data = {};
-
-  void addField<T>(String name,
-      {bool required = false,
-      List<FieldValidatorRule<T>> validators = const [],
-      String? label,
-      TextEditingController? controller}) {
-    _validators[name] = _createValidation<T>(name,
-        required: required, validators: validators, label: label);
+  void addField<T>(
+    String name, {
+    bool required = false,
+    List<FieldValidatorRule<T>> validators = const [],
+    TextEditingController? controller,
+  }) {
     if (controller != null) _controllers[name] = controller;
-  }
-
-  MyFieldValidator<T>? getValidator<T>(String name) => _validators[name] != null
-      ? _validators[name] as MyFieldValidator<T>
-      : null;
-
-  TextEditingController? getController(String name) => _controllers[name];
-
-  MyFieldValidator<T> _createValidation<T>(String name,
-      {bool required = false,
-      List<FieldValidatorRule<T>> validators = const [],
-      String? label}) {
-    return (T? value) {
-      label ??= name.capitalize;
-      String? error = getError(name);
-      if (error != null) {
-        return error;
-      }
-
-      if (required && (value == null || (value.toString().isEmpty))) {
+    _validators[name] = (T? value) {
+      final error = _errors[name];
+      if (error != null) return error;
+      if (required && (value == null || value.toString().isEmpty)) {
         return S.of(Get.context!).oathRequired;
       }
-      for (FieldValidatorRule validator in validators) {
-        String? validationError =
-            validator.validate(value, required, getData());
-        if (validationError != null) {
-          return validationError;
-        }
+      for (final validator in validators) {
+        final message = validator.validate(value, required, getData());
+        if (message != null) return message;
       }
       return null;
     };
   }
 
-  String? getError(String name) {
-    if (errors.containsKey(name)) {
-      dynamic error = errors[name];
+  MyFieldValidator<T>? getValidator<T>(String name) =>
+      _validators[name] as MyFieldValidator<T>?;
 
-      if (error is List && error.isNotEmpty) {
-        String errorText = error[0].toString();
-        if (consumeError) {
-          remainingError.remove(name);
-        }
-        return errorText;
-      } else {
-        String errorText = error.toString();
-        if (consumeError) {
-          remainingError.remove(name);
-        }
-        return errorText;
-      }
-    }
-    return null;
-  }
+  TextEditingController? getController(String name) => _controllers[name];
 
-  bool validateForm({bool clear = false, bool consumeError = true}) {
-    if (clear) {
-      errors.clear();
-      remainingError.clear();
-    }
-    this.consumeError = consumeError;
-
+  bool validateForm({bool clear = false}) {
+    if (clear) _errors.clear();
     return formKey.currentState?.validate() ?? false;
   }
 
-  ValueChanged<T> onChanged<T>(String key) {
-    return (T value) {
-      _data[key] = value;
-    };
-  }
+  Map<String, dynamic> getData() => {
+    for (final entry in _controllers.entries) entry.key: entry.value.text,
+  };
 
-  Map<String, dynamic> getData() {
-    var map = {
-      ..._data,
-    };
-    for (var key in _controllers.keys) {
-      if (_controllers[key]?.text != null) {
-        map[key] = _controllers[key]!.text;
-      }
+  void addError(String key, String error) => _errors[key] = error;
+
+  void dispose() {
+    for (final controller in _controllers.values) {
+      controller.dispose();
     }
-
-    return map;
-  }
-
-  void resetForm() {
-    formKey.currentState?.reset();
-  }
-
-  void clearErrors() {
-    errors.clear();
-  }
-
-  void addError(String key, dynamic error) {
-    errors[key] = error;
-  }
-
-  void addErrors(Map<String, dynamic> errors) {
-    errors.forEach((key, value) {
-      this.errors[key] = value;
-    });
+    _controllers.clear();
+    _validators.clear();
+    _errors.clear();
   }
 }

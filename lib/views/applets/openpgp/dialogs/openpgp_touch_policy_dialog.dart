@@ -1,10 +1,8 @@
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
-import 'package:canokey_console/helper/theme/app_theme.dart';
+import 'package:canokey_console/helper/theme/console_style.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
+import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/widgets/base_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:canokey_console/helper/widgets/form_validator.dart';
 import 'package:canokey_console/helper/widgets/validators.dart';
 import 'package:canokey_console/models/openpgp.dart';
@@ -68,6 +66,12 @@ class _OpenPgpTouchPolicyDialogState
   }
 
   @override
+  void dispose() {
+    _validator.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget buildDialogContent() => Obx(
     () => buildFormContent(
       title: S.of(context).openpgpChangeInteraction(widget.slot.type.label),
@@ -88,8 +92,10 @@ class _OpenPgpTouchPolicyDialogState
                   RadioListTile<OpenPgpTouchPolicy>(
                     dense: true,
                     value: value,
-                    title: CustomizedText.bodyMedium(value.label),
-                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      value.label,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
                   ),
               ],
             ),
@@ -98,9 +104,10 @@ class _OpenPgpTouchPolicyDialogState
             AppDialogCheckbox(
               value: _permanentConfirmed.value,
               onChanged: (value) => _permanentConfirmed.value = value ?? false,
-              title: CustomizedText.bodyMedium(
+              title: Text(
                 S.of(context).openpgpPermanentTouchConfirmation,
-                color: ContentThemeColor.warning.color,
+                style: Theme.of(context).textTheme.bodyMedium!
+                    .copyWith(color: Theme.of(context).colorScheme.attention),
               ),
             ),
         ],
@@ -115,11 +122,8 @@ class _OpenPgpTouchPolicyDialogState
           validator: _validator.getValidator('admin'),
           decoration: InputDecoration(
             labelText: S.of(context).openpgpAdminPin,
-            border: _outlineInputBorder,
-            suffixIcon: IconButton(
-              icon: Icon(
-                _showAdminPin.value ? Icons.visibility : Icons.visibility_off,
-              ),
+            suffixIcon: SecretVisibilityButton(
+              visible: _showAdminPin.value,
               onPressed: () => _showAdminPin.toggle(),
             ),
           ),
@@ -143,13 +147,4 @@ class _OpenPgpTouchPolicyDialogState
       _validator.getController('admin')!.text,
     );
   }
-
-  final _outlineInputBorder = OutlineInputBorder(
-    borderRadius: BorderRadius.all(Radius.circular(4)),
-    borderSide: BorderSide(
-      width: 1,
-      strokeAlign: 0,
-      color: AppTheme.theme.colorScheme.onSurface.withAlpha(80),
-    ),
-  );
 }

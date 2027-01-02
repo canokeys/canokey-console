@@ -3,15 +3,12 @@
 For Google Play-signed APK downloads and Xiaomi submission, see
 [Xiaomi release automation](xiaomi-release.md).
 
-The current candidate is version `1.3.7` with build/version code `33`.
-
-Before building, confirm in both App Store Connect and Google Play Console that
-build number/version code `33` has not already been used. Increment the number
-in `pubspec.yaml` if necessary.
+Before building, check the build number after `+` in [pubspec.yaml](../pubspec.yaml)
+against App Store Connect and Google Play Console. Increment it if already used.
 
 ## Prerequisites
 
-- Flutter 3.47.1 and Rust 1.98.1.
+- Flutter 3.50.4 and Rust 1.98.1.
 - Python 3 with fonttools (`python3 -m pip install fonttools==4.63.0`; the
   version is pinned so the generated font files are byte-for-byte
   reproducible) for generating the bundled CJK font subsets.
@@ -27,10 +24,12 @@ in `pubspec.yaml` if necessary.
 From the repository root:
 
 ```sh
-python3 tool/subset_cjk_font.py  # regenerates assets/fonts/CanoKeyCJK-*.ttf when stale
+flutter pub get
+python3 tool/subset_cjk_font.py
 RUSTUP_TOOLCHAIN=1.98.1 flutter_rust_bridge_codegen generate
 rustup run 1.98.1 cargo test --manifest-path rust/Cargo.toml
-flutter test
+rustup run 1.98.1 cargo build --manifest-path rust/Cargo.toml --release --locked
+FRB_DART_LOAD_EXTERNAL_LIBRARY_NATIVE_LIB_DIR="$PWD/rust/target/release/" flutter test --no-pub
 dart analyze
 flutter build ios --release --no-codesign \
   --dart-define=BUILD_COMMIT="$(git rev-parse HEAD)" \
@@ -43,9 +42,13 @@ flutter build appbundle --release \
 The `BUILD_COMMIT`/`BUILD_TIME` dart-defines are shown in the About dialog;
 CI and the fastlane lanes inject them automatically.
 
-Test NFC and CCID workflows on physical iOS and Android devices. On Android,
-also verify that each selectable NFC sound plays and that disabling the setting
-silences it.
+Test NFC and CCID workflows on physical iOS and Android devices. Check that
+vibration starts only after a tag is detected, stays continuous while reading
+and stops on completion, tag loss, PIN entry or backgrounding. On Android,
+include a read lasting over two seconds. Check that vibration continues past
+one second and that removing the card as soon as vibration stops leaves the
+full result available. Verify that system touch feedback controls vibration
+independently of NFC audio. Test each sound and the silent option.
 
 ## Build prerelease artifacts
 

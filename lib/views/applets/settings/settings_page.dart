@@ -1,12 +1,12 @@
-import 'package:canokey_console/helper/widgets/applet_section_card.dart';
-import 'package:canokey_console/helper/widgets/responsive.dart';
-import 'package:canokey_console/helper/widgets/lucide_icons.dart';
 import 'package:canokey_console/controller/applets/settings/settings_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/localization/hints.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
-import 'package:canokey_console/models/canokey.dart';
+import 'package:canokey_console/helper/theme/console_style.dart';
+import 'package:canokey_console/helper/utils/app_platform.dart';
 import 'package:canokey_console/helper/utils/screenshot_mode.dart';
+import 'package:canokey_console/helper/widgets/applet_section_card.dart';
+import 'package:canokey_console/helper/widgets/poll_canokey_screen.dart';
+import 'package:canokey_console/models/canokey.dart';
 import 'package:canokey_console/views/applets/settings/widgets/action_card.dart';
 import 'package:canokey_console/views/applets/settings/widgets/info_card.dart';
 import 'package:canokey_console/views/applets/settings/widgets/other_settings_card.dart';
@@ -15,7 +15,7 @@ import 'package:canokey_console/views/layout/layout.dart';
 import 'package:canokey_console/views/layout/top_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:canokey_console/helper/utils/app_platform.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -50,116 +50,120 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final mobile = ScreenMedia.getTypeFromWidth(
-      MediaQuery.sizeOf(context).width,
-    ).isMobile;
+    final s = S.of(context);
     return Layout(
-      title: S.of(context).settings,
+      pageWidth: MediaQuery.textScalerOf(context).scale(14) > 18
+          ? PageWidth.form
+          : PageWidth.settings,
+      title: s.settings,
       onRefresh: _controller.refreshData,
-      topActions: isWeb() || isIOSApp()
-          ? TopBarRefreshButton(onPressed: _controller.refreshData)
-          : null,
+      topActions: GetBuilder(
+        init: _controller,
+        builder: (_) => _controller.polled && Hints.canRead
+            ? TopBarRefreshButton(onPressed: _controller.refreshData)
+            : const SizedBox.shrink(),
+      ),
       child: GetBuilder(
         init: _controller,
         builder: (_) {
           final showNfcSound =
               isAndroidApp() &&
-              (!_controller.polled ||
-                  _controller.key.getFunctionSet().contains(Func.nfcSwitch));
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              final wide = constraints.maxWidth >= 960;
-              final mainCards = <Widget>[
-                if (_controller.polled) ...[
-                  InfoCard(canokey: _controller.key),
-                  const SizedBox(height: 16),
-                  SettingsCard(controller: _controller),
-                  const SizedBox(height: 16),
-                ] else ...[
-                  AppletSectionCard(
-                    icon: LucideIcons.info,
-                    title: S.of(context).settingsInfo,
-                    child: CustomizedText.bodyMedium(Hints.pollCanoKeyPrompt),
+              (!_controller.polled || (_controller.key.features?.nfc ?? true));
+          final device = _controller.polled
+              ? InfoCard(canokey: _controller.key)
+              : _UnreadInfo(read: _controller.refreshData);
+          final settings = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: ConsoleStyle.section,
+            children: [
+              if (_controller.polled) ...[
+                SettingsCard(controller: _controller),
+                if (_controller.key.getFunctionSet().contains(
+                  Func.changeAdminPin,
+                ))
+                  ActionCard(
+                    controller: _controller,
+                    group: DeviceActions.security,
                   ),
-                  const SizedBox(height: 16),
-                ],
-                OtherSettingsCard(showNfcSound: showNfcSound),
-              ];
-              return Padding(
-                padding: EdgeInsets.fromLTRB(
-                  wide ? 24 : 16,
-                  wide ? 0 : 16,
-                  wide ? 24 : 16,
-                  24,
-                ),
-                child: Column(
+              ],
+              OtherSettingsCard(showNfcSound: showNfcSound),
+              ActionCard(
+                controller: _controller,
+                group: DeviceActions.recovery,
+              ),
+            ],
+          );
+          return LayoutBuilder(
+            builder: (context, box) {
+              if (box.maxWidth < 840) {
+                return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (!mobile) ...[
-                      Row(
-                        children: [
-                          Container(
-                            width: 72,
-                            height: 72,
-                            decoration: BoxDecoration(
-                              color: AppletStyle.accent.withValues(alpha: .14),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: const Icon(
-                              LucideIcons.settings,
-                              size: 36,
-                              color: AppletStyle.accent,
-                            ),
-                          ),
-                          const SizedBox(width: 22),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                CustomizedText.headlineMedium(
-                                  S.of(context).settings,
-                                  fontWeight: 700,
-                                ),
-                                const SizedBox(height: 6),
-                                CustomizedText.bodyMedium(
-                                  S.of(context).settingsDescription,
-                                  muted: true,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 26),
-                    ],
-                    if (wide)
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            flex: 7,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: mainCards,
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            flex: 3,
-                            child: ActionCard(controller: _controller),
-                          ),
-                        ],
-                      )
-                    else ...[
-                      ...mainCards,
-                      const SizedBox(height: 16),
-                      ActionCard(controller: _controller),
-                    ],
-                  ],
-                ),
+                  spacing: ConsoleStyle.section,
+                  children: [device, settings],
+                );
+              }
+              final summaryWidth = (box.maxWidth * .40).clamp(350.0, 454.0);
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: (box.maxWidth - summaryWidth - ConsoleStyle.gutter)
+                        .clamp(0.0, 680.0),
+                    child: settings,
+                  ),
+                  const SizedBox(width: ConsoleStyle.gutter),
+                  SizedBox(width: summaryWidth, child: device),
+                ],
               );
             },
           );
+        },
+      ),
+    );
+  }
+}
+
+class _UnreadInfo extends StatelessWidget {
+  const _UnreadInfo({required this.read});
+  final VoidCallback read;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final s = S.of(context);
+    final prompt = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(s.settingsInfo, style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Text(
+          isWeb() ? s.settingsRead : Hints.pollCanoKeyPrompt,
+          style: theme.textTheme.bodyMedium!.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+    final button = ReadDeviceButton(
+      onRead: read,
+      icon: isWeb() ? Icons.usb : LucideIcons.nfc,
+    );
+    return AppletPanel(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          if (!Hints.canRead) return prompt;
+          return box.maxWidth > 600 &&
+                  MediaQuery.textScalerOf(context).scale(14) < 19
+              ? Row(
+                  children: [
+                    Expanded(child: prompt),
+                    const SizedBox(width: 16),
+                    button,
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [prompt, const SizedBox(height: 12), button],
+                );
         },
       ),
     );

@@ -1,4 +1,5 @@
 import 'package:canokey_console/helper/utils/logging.dart';
+import 'package:canokey_console/src/rust/api/protocol.dart' show DeviceFeatures;
 import 'package:canokey_console/models/keyboard_keymap.dart';
 
 final log = Logging.logger('CanoKey:Model');
@@ -123,6 +124,7 @@ class AppletStorageUsage {
 }
 
 class CanoKey {
+  final DeviceFeatures? features;
   final String model;
   final String sn;
   final String chipId;
@@ -151,7 +153,8 @@ class CanoKey {
   final KeyboardKeymapState? keyboardKeymap;
 
   CanoKey(
-      {required this.model,
+      {this.features,
+      required this.model,
       required this.sn,
       required this.chipId,
       required this.firmwareVersion,
@@ -179,7 +182,39 @@ class CanoKey {
       this.keyboardKeymap});
 
   Set<Func> getFunctionSet() {
-    return functionSet(functionSetVersion);
+    final functions = supportedFunctions(functionSetVersion, features);
+    if (!featureSwitchesSupported) functions.removeAll(featureBits.keys);
+    return functions;
+  }
+
+  static const featureBits = <Func, int>{
+    Func.passSwitch: 1 << 0,
+    Func.openPgpCcIdSwitch: 1 << 1,
+    Func.openPgpNfcSwitch: 1 << 2,
+    Func.pivCcIdSwitch: 1 << 3,
+    Func.pivNfcSwitch: 1 << 4,
+    Func.webAuthnSwitch: 1 << 5,
+  };
+
+  static Set<Func> supportedFunctions(FunctionSetVersion version, DeviceFeatures? device) {
+    final functions = functionSet(version);
+    if (device == null) return functions;
+    functions.removeWhere((feature) {
+      final bit = featureBits[feature];
+      if (bit != null) return (device.featureMask & bit) == 0;
+      return switch (feature) {
+        Func.led => !device.led,
+        Func.ndefEnabled || Func.ndefReadonly || Func.resetNdef => !device.ndef,
+        Func.nfcSwitch => !device.nfcSwitch,
+        Func.webusbLandingPage => !device.webusb,
+        Func.pass || Func.passHmacSha1 || Func.resetPass => !device.pass,
+        Func.hotp || Func.keyboardWithReturn || Func.keyboardKeymap => !device.keyboard,
+        Func.sigTouch || Func.decTouch || Func.autTouch || Func.touchCacheTime => !device.touch,
+        Func.factoryReset => !device.factoryReset,
+        _ => false,
+      };
+    });
+    return functions;
   }
 
   static Set<Func> functionSet(FunctionSetVersion functionSetVersion) {
@@ -251,12 +286,7 @@ class CanoKey {
           Func.dynamicOathCapacity,
           Func.dynamicWebAuthnCapacity,
           Func.pinRetryConfig,
-          Func.passSwitch,
-          Func.openPgpCcIdSwitch,
-          Func.openPgpNfcSwitch,
-          Func.pivCcIdSwitch,
-          Func.pivNfcSwitch,
-          Func.webAuthnSwitch,
+          ...featureBits.keys,
         };
     }
   }
@@ -288,8 +318,4 @@ class CanoKey {
     log.i("Function Set: V5");
     return FunctionSetVersion.v5;
   }
-
-  static String get pigeon => "CanoKey Pigeon";
-
-  static String get canary => "CanoKey Canary";
 }

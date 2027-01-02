@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:canokey_console/controller/applets/piv/piv_controller.dart';
 import 'package:canokey_console/models/piv.dart';
+import 'package:canokey_console/models/piv_signing_result.dart';
 import 'package:canokey_console/src/rust/api/crypto.dart';
 import 'package:canokey_console/src/rust/api/piv_crypto.dart';
 import 'package:canokey_console/src/rust/frb_generated.dart';
@@ -64,7 +65,10 @@ void main() {
         final data = Uint8List.fromList([1, 2, 3]);
 
         expect(controller.publicKeyForSlot(slot), isNull);
-        expect(await controller.signData('9c', slot, '123456', data), isNull);
+        expect(
+          await controller.signData('9c', slot, '123456', data),
+          PivSigningError.noPublicKey,
+        );
         expect(await controller.verifySignature(slot, data, data), isFalse);
         expect(api.parseCalls, 3);
       },

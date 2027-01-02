@@ -24,9 +24,8 @@ class _NdefClient extends NdefCardClient {
   Future<NdefCardData?> read() async => NdefCardData(
     maxMessageLength: 1022,
     readOnly: readOnly,
-    message: NdefDocument([
-      NdefDocument.textRecord('on card', language: 'en'),
-    ]).encode(),
+    message: NdefDocument([NdefDocument.textRecord('on card', language: 'en')])
+        .encode(),
   );
 
   @override
@@ -102,7 +101,7 @@ void main() {
             (call.arguments as Map)['data'].toString().startsWith('0032')
                 ? '${serial}9000'
                 : '9000',
-          'finish' => null,
+          'setIosAlertMessage' || 'finish' => null,
           _ => throw StateError('Unexpected ${call.method}'),
         };
       });

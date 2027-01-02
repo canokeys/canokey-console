@@ -17,32 +17,33 @@ class _Controller extends OpenPgpController {
   void onReady() {}
 }
 
-OpenPgpCardInfo _info({int retries = 3}) => OpenPgpCardInfo(
-  version: '3.4',
-  manufacturer: 'CanoKey',
-  serialNumber: 'FFFFFFFF',
-  cardHolder: 'Card holder',
-  publicKeyUrl: 'https://example.com/public-key.asc',
-  pinState: OpenPgpPinState(
-    signaturePinForced: false,
-    userRetries: retries,
-    resetRetries: 3,
-    adminRetries: 3,
-  ),
-  keySlots: {
-    for (final type in OpenPgpKeyType.values)
-      type: OpenPgpKeySlotInfo(
-        type: type,
-        fingerprint: '0123456789ABCDEF0123456789ABCDEF01234567',
-        generatedAt: null,
-        touchPolicy: type == OpenPgpKeyType.signature
-            ? OpenPgpTouchPolicy.permanent
-            : OpenPgpTouchPolicy.off,
-        touchFixed: type == OpenPgpKeyType.signature,
+OpenPgpCardInfo _info({int retries = 3, int admin = 3, int reset = 3}) =>
+    OpenPgpCardInfo(
+      version: '3.4',
+      manufacturer: 'CanoKey',
+      serialNumber: 'FFFFFFFF',
+      cardHolder: 'Card holder',
+      publicKeyUrl: 'https://example.com/public-key.asc',
+      pinState: OpenPgpPinState(
+        signaturePinForced: false,
+        userRetries: retries,
+        resetRetries: reset,
+        adminRetries: admin,
       ),
-  },
-  touchCacheTime: 15,
-);
+      keySlots: {
+        for (final type in OpenPgpKeyType.values)
+          type: OpenPgpKeySlotInfo(
+            type: type,
+            fingerprint: '0123456789ABCDEF0123456789ABCDEF01234567',
+            generatedAt: null,
+            touchPolicy: type == OpenPgpKeyType.signature
+                ? OpenPgpTouchPolicy.permanent
+                : OpenPgpTouchPolicy.off,
+            touchFixed: type == OpenPgpKeyType.signature,
+          ),
+      },
+      touchCacheTime: 15,
+    );
 
 void main() {
   setUp(() {
@@ -81,6 +82,22 @@ void main() {
       } else {
         expect(pins.top, greaterThan(info.bottom));
       }
+      final s = S.current;
+      final user = tester.getRect(find.text(s.changePin));
+      for (final label in [
+        s.openpgpChangeAdminPin,
+        s.openpgpSetResetCode,
+        s.openpgpSignaturePinPolicy,
+        s.change,
+      ]) {
+        expect(tester.getTopLeft(find.text(label)).dx, closeTo(user.left, 1));
+      }
+      final title = tester.getRect(find.text(s.openpgpUserPin));
+      if (size.width >= 390) {
+        expect(user.left, greaterThan(title.right));
+      } else {
+        expect(user.top, greaterThan(title.bottom));
+      }
       await tester.ensureVisible(find.text(S.current.changePin));
       await tester.pumpAndSettle();
       await tester.tap(find.text(S.current.changePin));
@@ -107,16 +124,70 @@ void main() {
         matching: find.byType(TextButton),
       ),
     );
-    expect(recovery().onPressed, isNull);
-    expect(find.text(S.current.openpgpSetPinRetries), findsNothing);
+    expect(find.text(S.current.openpgpUnblockUserPin), findsNothing);
+    expect(find.text(S.current.changePin), findsOneWidget);
+    expect(find.text(S.current.pivPinRetries), findsNothing);
     controller.cardInfo = _info(retries: 0);
     controller.supportsPinRetryConfig = true;
     controller.update();
     await tester.pumpAndSettle();
     expect(recovery().onPressed, isNotNull);
-    expect(find.text(S.current.openpgpSetPinRetries), findsOneWidget);
+    expect(
+      find.text(S.current.openpgpUnblockUserPin).hitTestable(),
+      findsOneWidget,
+    );
+    expect(find.text(S.current.changePin), findsNothing);
+    final change = find.widgetWithText(TextButton, S.current.change);
+    await tester.ensureVisible(change);
+    await tester.pumpAndSettle();
+    await tester.tap(change);
+    await tester.pumpAndSettle();
+    expect(find.text(S.current.openpgpSetPinRetriesPrompt), findsOneWidget);
+    Get.back();
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'blocked admin PIN aligns with user action and preserves reset-code recovery',
+    (tester) async {
+      final controller = _Controller()
+        ..polled = true
+        ..cardInfo = _info(admin: 0)
+        ..supportsPinRetryConfig = true;
+      Get.put<OpenPgpController>(controller);
+      await tester.pumpWidget(_app(const OpenPgpPage()));
+      await tester.pumpAndSettle();
+      final s = S.current;
+      expect(
+        tester.getTopLeft(find.text(s.pivStatusBlocked)).dx,
+        closeTo(tester.getTopLeft(find.text(s.changePin)).dx, 0.5),
+      );
+      expect(find.text(s.openpgpChangeAdminPin), findsNothing);
+      for (final label in [
+        s.openpgpSetResetCode,
+        s.openpgpSignaturePinPolicy,
+        s.change,
+      ]) {
+        expect(
+          tester
+              .widget<TextButton>(find.widgetWithText(TextButton, label))
+              .onPressed,
+          isNull,
+        );
+      }
+      controller.cardInfo = _info(retries: 0, admin: 0);
+      controller.update();
+      await tester.pumpAndSettle();
+      final unblock = find.widgetWithText(TextButton, s.openpgpUnblockUserPin);
+      expect(tester.widget<TextButton>(unblock).onPressed, isNotNull);
+      controller.cardInfo = _info(retries: 0, admin: 0, reset: 0);
+      controller.update();
+      await tester.pumpAndSettle();
+      expect(unblock, findsNothing);
+      expect(find.text(s.pgpNoRecovery), findsOneWidget);
+    },
+  );
 
   testWidgets('fixed touch policies stay non-interactive', (tester) async {
     final changed = <OpenPgpKeyType>[];
@@ -152,9 +223,8 @@ Widget _app(Widget child, {bool dark = false, double scale = 1}) =>
       ],
       supportedLocales: S.delegate.supportedLocales,
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(textScaler: TextScaler.linear(scale)),
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(scale)),
         child: child!,
       ),
       home: child,

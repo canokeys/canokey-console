@@ -8,11 +8,10 @@ use ed25519_dalek::pkcs8::DecodePrivateKey as Ed25519DecodePrivateKey;
 use ed25519_dalek::SigningKey as Ed25519SigningKey;
 use p256::elliptic_curve::sec1::ToSec1Point;
 use rsa::pkcs1::DecodeRsaPrivateKey;
-use rsa::pkcs8::{DecodePrivateKey as RsaDecodePrivateKey, DecodePublicKey, EncodePublicKey};
+use rsa::pkcs8::{DecodePublicKey, EncodePublicKey};
 use rsa::traits::{PrivateKeyParts, PublicKeyParts};
-use rsa::RsaPrivateKey;
+use rsa::PrivateKey as RsaPrivateKey;
 use sha2::{Digest, Sha256, Sha384, Sha512};
-use sm2::elliptic_curve::sec1::ToEncodedPoint as Sm2ToEncodedPoint;
 use x509_cert::attr::Attributes;
 use x509_cert::certificate::Version as CertificateVersion;
 use x509_cert::ext::pkix::name::GeneralName;
@@ -42,6 +41,10 @@ const PIV_MLDSA65: u8 = 0xE2;
 const PIV_MLKEM768: u8 = 0xE3;
 const PIV_MLDSA44: u8 = 0xE4;
 const PIV_MLKEM512: u8 = 0xE5;
+const PIV_MLDSA87: u8 = 0xE6;
+const PIV_MLKEM1024: u8 = 0xE7;
+const PIV_ED448: u8 = 0xE8;
+const PIV_X448: u8 = 0xE9;
 
 const OID_RSA_ENCRYPTION: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.2.840.113549.1.1.1");
 const OID_EC_PUBLIC_KEY: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.2.840.10045.2.1");
@@ -50,6 +53,10 @@ const OID_P384: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.3.132.0.34");
 const OID_P521: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.3.132.0.35");
 const OID_SECP256K1: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.3.132.0.10");
 const OID_SM2: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.2.156.10197.1.301");
+const OID_ED448: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.3.101.113");
+const OID_X448: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.3.101.111");
+const OID_MLDSA87: ObjectIdentifier = ObjectIdentifier::new_unwrap("2.16.840.1.101.3.4.3.19");
+const OID_MLKEM1024: ObjectIdentifier = ObjectIdentifier::new_unwrap("2.16.840.1.101.3.4.4.3");
 const OID_ED25519: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.3.101.112");
 const OID_X25519: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.3.101.110");
 const OID_MLDSA65: ObjectIdentifier = ObjectIdentifier::new_unwrap("2.16.840.1.101.3.4.3.18");
@@ -105,6 +112,12 @@ impl PivPrivateKeyData {
             ),
             [scalar] if algorithm == piv::Algorithm::Ed25519 => {
                 piv::PrivateKeyMaterial::ed25519_seed(scalar.as_bytes())
+            }
+            [scalar] if algorithm == piv::Algorithm::Ed448 => {
+                piv::PrivateKeyMaterial::ed448_seed(scalar.as_bytes())
+            }
+            [scalar] if algorithm == piv::Algorithm::X448 => {
+                piv::PrivateKeyMaterial::x448_key(scalar.as_bytes())
             }
             [scalar] => piv::PrivateKeyMaterial::ec_scalar(algorithm, scalar.as_bytes()),
             _ => Err(Error::new(ErrorKind::OperationStateError)),
@@ -164,13 +177,13 @@ struct SignedDerObject {
 pub fn build_piv_public_key(algorithm: u8, card_data: Vec<u8>) -> Result<PivPublicKeyData, String> {
     let key_data = card_data.as_slice();
 
-    match algorithm {
+    let tags: &[u32] = match algorithm {
         PIV_RSA1024 | PIV_RSA2048 | PIV_RSA3072 | PIV_RSA4096 => {
-            let modulus = tlv_value(key_data, 0x81)?;
-            let exponent = tlv_value(key_data, 0x82)?;
-            let public_key = rsa::RsaPublicKey::new(
-                rsa::BigUint::from_bytes_be(modulus),
-                rsa::BigUint::from_bytes_be(exponent),
+            let modulus = tlv_value(key_data, &[0x81])?;
+            let exponent = tlv_value(key_data, &[0x82])?;
+            let public_key = rsa::PublicKey::new(
+                rsa::BoxedUint::from_be_slice_vartime(modulus),
+                rsa::BoxedUint::from_be_slice_vartime(exponent),
             )
             .map_err(|error| {
                 format!(
@@ -184,18 +197,22 @@ pub fn build_piv_public_key(algorithm: u8, card_data: Vec<u8>) -> Result<PivPubl
                 .map_err(|_| "failed to encode RSA public key")?
                 .as_bytes()
                 .to_vec();
-            Ok(PivPublicKeyData {
+            return Ok(PivPublicKeyData {
                 subject_public_key_info: spki,
                 raw_public_key: Vec::new(),
-            })
+            });
         }
         PIV_ECC_P256 | PIV_ECC_P384 | PIV_ECC_P521 | PIV_SECP256K1 | PIV_SM2 | PIV_ED25519
-        | PIV_X25519 | PIV_MLDSA65 | PIV_MLKEM768 | PIV_MLDSA44 | PIV_MLKEM512 => {
-            let raw = tlv_value(key_data, 0x86)?.to_vec();
-            public_key_data(algorithm, raw)
-        }
-        _ => Err("unsupported PIV public key algorithm".into()),
-    }
+        | PIV_X25519 | PIV_ED448 | PIV_X448 => &[0x86],
+        // Firmware 4.0 separates signature and KEM public keys. The two
+        // algorithms also available in 3.1 used the shared 0x86 tag there.
+        PIV_MLDSA44 | PIV_MLDSA87 => &[0x87],
+        PIV_MLKEM512 | PIV_MLKEM1024 => &[0x88],
+        PIV_MLDSA65 => &[0x87, 0x86],
+        PIV_MLKEM768 => &[0x88, 0x86],
+        _ => return Err("unsupported PIV public key algorithm".into()),
+    };
+    public_key_data(algorithm, tlv_value(key_data, tags)?.to_vec())
 }
 
 pub fn parse_piv_public_key_info(
@@ -474,7 +491,7 @@ pub fn prepare_piv_signing_input(
             data,
             public_key.ok_or_else(|| "SM2 public key is required".to_string())?,
         ),
-        PIV_ED25519 | PIV_MLDSA65 | PIV_MLDSA44 => Ok(data),
+        PIV_ED25519 | PIV_ED448 | PIV_MLDSA65 | PIV_MLDSA44 | PIV_MLDSA87 => Ok(data),
         _ => Err("unsupported PIV signing algorithm".into()),
     }
 }
@@ -535,6 +552,11 @@ fn parse_private_key_pem(pem: &str) -> Option<PivPrivateKeyData> {
     if let Ok(key) = RsaPrivateKey::from_pkcs1_pem(pem) {
         return rsa_private_key_data(key).ok();
     }
+    if let Ok(("PRIVATE KEY", doc)) = der::SecretDocument::from_pem(pem) {
+        if let Some(key) = parse_448_private_key(doc.as_bytes()) {
+            return Some(key);
+        }
+    }
     parse_ec_private_key_pem(pem).or_else(|| {
         Ed25519SigningKey::from_pkcs8_pem(pem)
             .ok()
@@ -548,11 +570,46 @@ fn parse_private_key_der(der: &[u8]) -> Option<PivPrivateKeyData> {
         .ok()
         .and_then(|key| rsa_private_key_data(key).ok())
         .or_else(|| parse_ec_private_key_der(der))
+        .or_else(|| parse_448_private_key(der))
         .or_else(|| {
             Ed25519SigningKey::from_pkcs8_der(der)
                 .ok()
                 .and_then(|key| ed25519_private_key_data(key).ok())
         })
+}
+
+// RFC 8410 wraps the seed/scalar in an inner OCTET STRING. Derive the
+// public key here so certificate matching never needs private bytes in Dart.
+fn parse_448_private_key(der: &[u8]) -> Option<PivPrivateKeyData> {
+    use ed448_goldilocks_plus::{x448, SigningKey};
+    let info = pkcs8::PrivateKeyInfoRef::from_der(der).ok()?;
+    if info.algorithm.parameters.is_some() {
+        return None;
+    }
+    let raw = <&der::asn1::OctetStringRef>::from_der(info.private_key.as_bytes())
+        .ok()?
+        .as_bytes();
+    let (algorithm, public) = match info.algorithm.oid {
+        OID_ED448 => (
+            PIV_ED448,
+            SigningKey::try_from(raw)
+                .ok()?
+                .verifying_key()
+                .to_bytes()
+                .to_vec(),
+        ),
+        OID_X448 => {
+            let secret = x448::StaticSecret::from(<[u8; 56]>::try_from(raw).ok()?);
+            (PIV_X448, x448::PublicKey::from(&secret).to_bytes().to_vec())
+        }
+        _ => return None,
+    };
+    if let Some(expected) = info.public_key {
+        if expected.as_bytes()? != public {
+            return None;
+        }
+    }
+    ec_private_key_data(algorithm, raw.to_vec(), public).ok()
 }
 
 macro_rules! try_ec_key {
@@ -574,7 +631,7 @@ fn parse_ec_private_key_der(der: &[u8]) -> Option<PivPrivateKeyData> {
         sm2::SecretKey::from_pkcs8_der(der).or_else(|_| sm2::SecretKey::from_sec1_der(der))
     {
         let scalar = key.to_bytes().to_vec();
-        let public = key.public_key().to_encoded_point(false).as_bytes().to_vec();
+        let public = key.public_key().to_sec1_point(false).as_bytes().to_vec();
         return ec_private_key_data(PIV_SM2, scalar, public).ok();
     }
     None
@@ -589,7 +646,7 @@ fn parse_ec_private_key_pem(pem: &str) -> Option<PivPrivateKeyData> {
         sm2::SecretKey::from_pkcs8_pem(pem).or_else(|_| sm2::SecretKey::from_sec1_pem(pem))
     {
         let scalar = key.to_bytes().to_vec();
-        let public = key.public_key().to_encoded_point(false).as_bytes().to_vec();
+        let public = key.public_key().to_sec1_point(false).as_bytes().to_vec();
         return ec_private_key_data(PIV_SM2, scalar, public).ok();
     }
     None
@@ -608,21 +665,21 @@ fn rsa_private_key_data(mut key: RsaPrivateKey) -> Result<PivPrivateKeyData, Str
     if key.primes().len() != 2 {
         return Err("multi-prime RSA keys are not supported".into());
     }
-    if key.e() != &rsa::BigUint::from(65537u32) {
+    if key.e() != &rsa::BoxedUint::from(65537u32) {
         return Err("PIV RSA import requires public exponent 65537".into());
     }
     key.precompute()
         .map_err(|_| "failed to compute RSA CRT parameters")?;
     let qinv = key
         .qinv()
-        .and_then(|value| value.to_biguint())
+        .map(|value| value.retrieve())
         .ok_or("invalid RSA CRT coefficient")?;
     let components = [
-        key.primes()[0].to_bytes_be(),
-        key.primes()[1].to_bytes_be(),
-        key.dp().ok_or("missing RSA dP")?.to_bytes_be(),
-        key.dq().ok_or("missing RSA dQ")?.to_bytes_be(),
-        qinv.to_bytes_be(),
+        key.primes()[0].to_be_bytes().into_vec(),
+        key.primes()[1].to_be_bytes().into_vec(),
+        key.dp().ok_or("missing RSA dP")?.to_be_bytes().into_vec(),
+        key.dq().ok_or("missing RSA dQ")?.to_be_bytes().into_vec(),
+        qinv.to_be_bytes().into_vec(),
     ];
     let subject_public_key_info = key
         .to_public_key()
@@ -685,6 +742,10 @@ fn public_key_data(algorithm: u8, raw: Vec<u8>) -> Result<PivPublicKeyData, Stri
             Some(Any::encode_from(&OID_SM2).map_err(der_error)?),
         ),
         PIV_ED25519 => (OID_ED25519, None),
+        PIV_ED448 => (OID_ED448, None),
+        PIV_X448 => (OID_X448, None),
+        PIV_MLDSA87 => (OID_MLDSA87, None),
+        PIV_MLKEM1024 => (OID_MLKEM1024, None),
         PIV_X25519 => (OID_X25519, None),
         PIV_MLDSA65 => (OID_MLDSA65, None),
         PIV_MLKEM768 => (OID_MLKEM768, None),
@@ -722,11 +783,16 @@ fn validate_raw_public_key(algorithm: u8, raw: &[u8]) -> Result<(), String> {
             .map(|_| ())
             .map_err(|_| "invalid SM2 public key".into()),
         PIV_ED25519 | PIV_X25519 if raw.len() == 32 => Ok(()),
+        PIV_ED448 if raw.len() == 57 => Ok(()),
+        PIV_X448 if raw.len() == 56 => Ok(()),
+        PIV_MLDSA87 if raw.len() == 2592 => Ok(()),
+        PIV_MLKEM1024 if raw.len() == 1568 => Ok(()),
         PIV_MLDSA65 if raw.len() == 1952 => Ok(()),
         PIV_MLKEM768 if raw.len() == 1184 => Ok(()),
         PIV_MLDSA44 if raw.len() == 1312 => Ok(()),
         PIV_MLKEM512 if raw.len() == 800 => Ok(()),
-        PIV_ED25519 | PIV_X25519 | PIV_MLDSA65 | PIV_MLKEM768 | PIV_MLDSA44 | PIV_MLKEM512 => {
+        PIV_ED25519 | PIV_X25519 | PIV_MLDSA65 | PIV_MLKEM768 | PIV_MLDSA44 | PIV_MLKEM512
+        | PIV_MLDSA87 | PIV_MLKEM1024 | PIV_ED448 | PIV_X448 => {
             Err("invalid public key length".into())
         }
         _ => Err("unsupported PIV public key algorithm".into()),
@@ -798,6 +864,8 @@ fn signature_algorithm(algorithm: u8) -> Result<AlgorithmIdentifier, String> {
         PIV_ECC_P521 => ObjectIdentifier::new_unwrap("1.2.840.10045.4.3.4"),
         PIV_SM2 => ObjectIdentifier::new_unwrap("1.2.156.10197.1.501"),
         PIV_ED25519 => OID_ED25519,
+        PIV_ED448 => OID_ED448,
+        PIV_MLDSA87 => OID_MLDSA87,
         PIV_MLDSA65 => OID_MLDSA65,
         PIV_MLDSA44 => OID_MLDSA44,
         _ => return Err("unsupported certificate signature algorithm".into()),
@@ -815,7 +883,7 @@ fn signature_algorithm(algorithm: u8) -> Result<AlgorithmIdentifier, String> {
 fn algorithm_from_spki(spki: &SubjectPublicKeyInfo) -> Result<u8, String> {
     match spki.algorithm.oid {
         OID_RSA_ENCRYPTION => {
-            let rsa = rsa::RsaPublicKey::from_public_key_der(&spki.to_der().map_err(der_error)?)
+            let rsa = rsa::PublicKey::from_public_key_der(&spki.to_der().map_err(der_error)?)
                 .map_err(|_| "invalid RSA subject public key info")?;
             match rsa.size() {
                 128 => Ok(PIV_RSA1024),
@@ -826,6 +894,10 @@ fn algorithm_from_spki(spki: &SubjectPublicKeyInfo) -> Result<u8, String> {
             }
         }
         OID_ED25519 => Ok(PIV_ED25519),
+        OID_ED448 => Ok(PIV_ED448),
+        OID_X448 => Ok(PIV_X448),
+        OID_MLDSA87 => Ok(PIV_MLDSA87),
+        OID_MLKEM1024 => Ok(PIV_MLKEM1024),
         OID_X25519 => Ok(PIV_X25519),
         OID_MLDSA65 => Ok(PIV_MLDSA65),
         OID_MLKEM768 => Ok(PIV_MLKEM768),
@@ -921,14 +993,16 @@ fn encode_tlv_length(length: usize, output: &mut Vec<u8>) -> Result<(), String> 
     Ok(())
 }
 
-fn tlv_value(data: &[u8], wanted_tag: u32) -> Result<&[u8], String> {
+fn tlv_value<'a>(data: &'a [u8], tags: &[u32]) -> Result<&'a [u8], String> {
     let mut reader = canokey::tlv::TlvReader::new_ber(data, Default::default());
     while let Some(field) = reader.next().map_err(|error| error.to_string())? {
-        if field.tag.value() == wanted_tag {
+        if tags.contains(&field.tag.value()) {
             return Ok(field.value);
         }
     }
-    Err(format!("missing TLV tag {wanted_tag:X}"))
+    Err(format!(
+        "missing PIV public key field, expected TLV tag in {tags:X?}"
+    ))
 }
 
 fn is_rsa(algorithm: u8) -> bool {
@@ -946,7 +1020,6 @@ fn der_error(error: impl std::fmt::Display) -> String {
 mod tests {
     use super::*;
     use ed25519_dalek::pkcs8::EncodePrivateKey as Ed25519EncodePrivateKey;
-    use rsa::pkcs8::EncodePrivateKey;
 
     #[test]
     fn accepts_all_supported_rsa_metadata_sizes() {
@@ -972,16 +1045,22 @@ mod tests {
                 response.subject_public_key_info
             );
             let key =
-                rsa::RsaPublicKey::from_public_key_der(&metadata.subject_public_key_info).unwrap();
-            assert_eq!(key.n().to_bytes_be(), modulus);
-            assert_eq!(key.e().to_bytes_be(), vec![1, 0, 1]);
+                rsa::PublicKey::from_public_key_der(&metadata.subject_public_key_info).unwrap();
+            assert_eq!(key.n().to_be_bytes_trimmed_vartime().into_vec(), modulus);
+            assert_eq!(
+                key.e().to_be_bytes_trimmed_vartime().into_vec(),
+                vec![1, 0, 1]
+            );
         }
     }
 
     #[test]
     fn public_key_tlv_accepts_ber_lengths_and_rejects_malformed_fields() {
-        assert_eq!(tlv_value(&[0x86, 0x82, 0, 1, 42], 0x86).unwrap(), &[42]);
-        assert_eq!(tlv_value(&[0x81, 1, 0, 0x86, 1, 42], 0x86).unwrap(), &[42]);
+        assert_eq!(tlv_value(&[0x86, 0x82, 0, 1, 42], &[0x86]).unwrap(), &[42]);
+        assert_eq!(
+            tlv_value(&[0x81, 1, 0, 0x86, 1, 42], &[0x86]).unwrap(),
+            &[42]
+        );
         for bytes in [
             &[0x86][..],         // Missing length.
             &[0x86, 0x80, 0, 0], // Indefinite length.
@@ -990,7 +1069,7 @@ mod tests {
             &[0x7f, 0x81],       // Truncated multi-byte tag.
             &[0x81, 1, 42],      // Wanted tag absent.
         ] {
-            assert!(tlv_value(bytes, 0x86).is_err());
+            assert!(tlv_value(bytes, &[0x86]).is_err());
         }
     }
 
@@ -999,13 +1078,30 @@ mod tests {
         let error = build_piv_public_key(PIV_RSA2048, vec![0x81, 3, 0x80, 0, 0, 0x82, 3, 1, 0, 1])
             .err()
             .unwrap();
-        assert!(error.contains(&rsa::errors::Error::InvalidModulus.to_string()));
+        assert!(error.contains(&rsa::errors::Error::ModulusTooSmall.to_string()));
         assert!(error.contains("modulus: 3 bytes, exponent: 3 bytes"));
 
-        let error = build_piv_public_key(PIV_RSA2048, vec![0x81, 3, 0x80, 0, 1, 0x82, 1, 2])
+        // Exercise both validation errors with a full-width modulus so that
+        // the minimum key size check does not reject the fixture first.
+        let mut data = vec![0x81, 0x82, 0x01, 0x00];
+        data.extend([0xff; 256]);
+        data.extend([0x82, 1, 2]);
+        let error = build_piv_public_key(PIV_RSA2048, data.clone())
             .err()
             .unwrap();
-        assert!(error.contains(&rsa::errors::Error::InvalidExponent.to_string()));
+        assert!(
+            error.contains(&rsa::errors::Error::InvalidExponent.to_string()),
+            "{error}"
+        );
+        // Keep the exponent valid when checking an even modulus.
+        let (modulus, exponent) = data[4..].split_at_mut(256);
+        modulus[255] = 0xfe;
+        exponent[2] = 3;
+        let error = build_piv_public_key(PIV_RSA2048, data).err().unwrap();
+        assert!(
+            error.contains(&rsa::errors::Error::InvalidModulus.to_string()),
+            "{error}"
+        );
     }
 
     #[test]
@@ -1021,24 +1117,23 @@ mod tests {
 
     #[test]
     fn imports_rsa_pkcs8_with_fixed_width_components() {
-        let key = RsaPrivateKey::new(&mut rsa::rand_core::OsRng, 1024).unwrap();
+        let key = RsaPrivateKey::new(&mut rand::rng(), 1024).unwrap();
         let der = key.to_pkcs8_der().unwrap();
         let parsed = parse_piv_import_file(der.as_bytes().to_vec()).unwrap();
         let key = parsed.private_key.unwrap();
         assert_eq!(key.algorithm, PIV_RSA1024);
         assert_eq!(key.components.len(), 5);
+        assert!(key
+            .components
+            .iter()
+            .all(|part| part.as_bytes().len() == 64));
         assert!(key.material(piv::Algorithm::Rsa1024).is_ok());
         assert!(!key.subject_public_key_info.is_empty());
     }
 
     #[test]
     fn rejects_rsa_import_with_nonstandard_exponent() {
-        let key = RsaPrivateKey::new_with_exp(
-            &mut rsa::rand_core::OsRng,
-            1024,
-            &rsa::BigUint::from(3u32),
-        )
-        .unwrap();
+        let key = RsaPrivateKey::new_with_exp(&mut rand::rng(), 1024, 3u32.into()).unwrap();
         assert!(rsa_private_key_data(key).err().unwrap().contains("65537"));
     }
 
@@ -1285,7 +1380,7 @@ mod tests {
             params.extended_key_usage.clear();
             params.key_usage = if is_rsa { 4 } else { 16 };
             if is_rsa {
-                let key = RsaPrivateKey::new(&mut rsa::rand_core::OsRng, 2048).unwrap();
+                let key = RsaPrivateKey::new(&mut rand::rng(), 2048).unwrap();
                 params.subject_public_key_info = key
                     .to_public_key()
                     .to_public_key_der()
@@ -1419,13 +1514,28 @@ mod tests {
     }
 
     #[test]
-    fn roundtrips_new_piv_public_keys_with_the_standard_oids() {
-        for (algorithm, oid, length) in [
-            (PIV_MLDSA44, OID_MLDSA44, 1312),
-            (PIV_MLKEM512, OID_MLKEM512, 800),
+    fn roundtrips_piv_pqc_slot_metadata_with_the_standard_oids() {
+        for (algorithm, tag, oid, length) in [
+            (PIV_ED448, 0x86, OID_ED448, 57),
+            (PIV_X448, 0x86, OID_X448, 56),
+            (PIV_MLDSA87, 0x87, OID_MLDSA87, 2592),
+            (PIV_MLKEM1024, 0x88, OID_MLKEM1024, 1568),
+            (PIV_MLDSA44, 0x87, OID_MLDSA44, 1312),
+            (PIV_MLKEM512, 0x88, OID_MLKEM512, 800),
+            (PIV_MLDSA65, 0x87, OID_MLDSA65, 1952),
+            (PIV_MLKEM768, 0x88, OID_MLKEM768, 1184),
+            (PIV_MLDSA65, 0x86, OID_MLDSA65, 1952),
+            (PIV_MLKEM768, 0x86, OID_MLKEM768, 1184),
         ] {
-            let raw = vec![0; length];
-            let public = public_key_data(algorithm, raw.clone()).unwrap();
+            let raw = vec![0x42; length];
+            let mut slot = vec![tag];
+            encode_tlv_length(length, &mut slot).unwrap();
+            slot.extend_from_slice(&raw);
+            let public = build_piv_public_key(algorithm, slot.clone()).unwrap();
+            if tag != 0x86 {
+                slot[0] = if tag == 0x87 { 0x88 } else { 0x87 };
+                assert!(build_piv_public_key(algorithm, slot).is_err());
+            }
             let spki = SubjectPublicKeyInfo::from_der(&public.subject_public_key_info).unwrap();
             assert_eq!(spki.algorithm.oid, oid);
             assert!(spki.algorithm.parameters.is_none());
@@ -1443,7 +1553,7 @@ mod tests {
 
     #[test]
     fn parses_multiple_pem_blocks() {
-        let key = RsaPrivateKey::new(&mut rsa::rand_core::OsRng, 1024).unwrap();
+        let key = RsaPrivateKey::new(&mut rand::rng(), 1024).unwrap();
         let pem = key
             .to_pkcs8_pem(rsa::pkcs8::LineEnding::LF)
             .unwrap()

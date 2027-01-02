@@ -1,15 +1,15 @@
 import 'dart:async';
 
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
+import 'package:canokey_console/helper/theme/console_style.dart';
+import 'package:canokey_console/helper/utils/logging.dart';
 import 'package:canokey_console/helper/utils/prompts.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
-import 'package:canokey_console/helper/utils/logging.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 abstract final class AppDialog {
-  static const Color barrierColor = Color(0x8A000000);
+  static const Color barrierColor = Color(0x610b211b);
 
   static Future<T?> replace<T>(
     BuildContext currentDialogContext,
@@ -48,6 +48,10 @@ abstract final class AppDialog {
         _AppDialogNfcScope(onDispose: releaseNfcScope, child: dialog),
         barrierDismissible: false,
         barrierColor: barrierColor,
+        transitionDuration: ConsoleStyle.motion(
+          Get.context!,
+          const Duration(milliseconds: 200),
+        ),
         useSafeArea: useSafeArea,
       );
     } finally {
@@ -128,13 +132,14 @@ class _AppDialogSurfaceState extends State<AppDialogSurface> {
     setState(() => busy = true);
     try {
       await action();
+    } on CardChangedError {
+      Prompts.showCardChanged();
     } on UserCanceledError {
       // Cancellation is not a failure.
     } catch (error, stack) {
-      Logging.logger(
-        'Dialog',
-      ).e('Dialog operation failed', error: error, stackTrace: stack);
-      Prompts.showPrompt(S.current.operationFailed, ContentThemeColor.danger);
+      Logging.logger('Dialog')
+          .e('Dialog operation failed', error: error, stackTrace: stack);
+      Prompts.showPrompt(S.current.operationFailed, PromptType.danger);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -144,7 +149,6 @@ class _AppDialogSurfaceState extends State<AppDialogSurface> {
   Widget build(BuildContext context) => PopScope(
     canPop: !isBusy,
     child: Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       clipBehavior: Clip.antiAlias,
       insetAnimationDuration: Duration.zero,
       child: _DialogOperationScope(
@@ -196,14 +200,12 @@ class AppDialogLayout extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       header,
-      const Divider(height: 1),
       Flexible(
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           child: body,
         ),
       ),
-      const Divider(height: 1),
       AppDialogActions(children: actions),
     ],
   );
@@ -226,8 +228,7 @@ class AppDialogColumn extends StatelessWidget {
     final footer = children.last;
     assert(header is AppDialogHeader && footer is AppDialogActions);
     final body = children.sublist(1, children.length - 1);
-    if (body.firstOrNull is Divider) body.removeAt(0);
-    if (body.lastOrNull is Divider) body.removeLast();
+
     return AppDialogLayout(
       header: header,
       body: Column(
@@ -242,12 +243,14 @@ class AppDialogColumn extends StatelessWidget {
 
 class AppConfirmationDialog extends StatelessWidget {
   final String title, message, confirmLabel;
+  final String? cancelLabel;
   final bool destructive;
   const AppConfirmationDialog({
     super.key,
     required this.title,
     required this.message,
     required this.confirmLabel,
+    this.cancelLabel,
     this.destructive = false,
   });
   @override
@@ -259,7 +262,7 @@ class AppConfirmationDialog extends StatelessWidget {
         body: Padding(padding: const EdgeInsets.all(24), child: Text(message)),
         actions: [
           AppDialogAction(
-            label: S.of(context).cancel,
+            label: cancelLabel ?? S.of(context).cancel,
             secondary: true,
             onPressed: () => Navigator.pop(context, false),
           ),
@@ -275,7 +278,7 @@ class AppConfirmationDialog extends StatelessWidget {
 }
 
 abstract final class AppDialogWidth {
-  static const double compact = 460;
+  static const double compact = 424;
   static const double medium = 520;
   static const double large = 640;
 }
@@ -305,33 +308,22 @@ class AppDialogHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 20, 16, 20),
+    padding: const EdgeInsets.fromLTRB(24, 20, 16, 0),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
             if (icon != null) ...[
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: const Color(0xff009b83).withValues(alpha: .14),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(icon, color: const Color(0xff009b83), size: 26),
+              Icon(
+                icon,
+                color: Theme.of(context).colorScheme.primary,
+                size: 20,
               ),
               const SizedBox(width: 16),
             ],
             Expanded(
-              child: Text(
-                title,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).colorScheme.onSurface,
-                ),
-              ),
+              child: Text(title, style: Theme.of(context).textTheme.titleLarge),
             ),
             if (showClose)
               IconButton(
@@ -361,17 +353,20 @@ class AppDialogHeader extends StatelessWidget {
 
 class AppDialogActions extends StatelessWidget {
   const AppDialogActions({super.key, required this.children});
+  bool get isDestructive =>
+      children.whereType<AppDialogAction>().any((action) => action.destructive);
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+    padding: const EdgeInsets.fromLTRB(24, 4, 24, 20),
     child: SizedBox(
       width: double.infinity,
       child: Wrap(
         alignment: WrapAlignment.end,
         spacing: 12,
         runSpacing: 12,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: children,
       ),
     ),
@@ -383,33 +378,41 @@ class AppDialogAction extends StatelessWidget {
     super.key,
     required this.label,
     required this.onPressed,
+    this.autofocus = false,
     this.secondary = false,
     this.destructive = false,
   });
   final String label;
   final FutureOr<void> Function()? onPressed;
-  final bool secondary, destructive;
+  final bool secondary, destructive, autofocus;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return FilledButton(
+      autofocus:
+          !destructive &&
+          (autofocus ||
+              (secondary &&
+                  (context
+                          .findAncestorWidgetOfExactType<AppDialogActions>()
+                          ?.isDestructive ??
+                      false))),
       onPressed: onPressed == null || _DialogOperationScope.isBusy(context)
           ? null
           : () => AppDialogSurface.run(context, onPressed!),
       style: FilledButton.styleFrom(
         backgroundColor: secondary
-            ? (Theme.of(context).brightness == Brightness.dark
-                  ? const Color(0xff303b44)
-                  : const Color(0xffedf2f6))
+            ? colors.secondaryContainer
             : destructive
             ? colors.error
-            : const Color(0xff009b83),
-        foregroundColor: secondary ? colors.onSurface : Colors.white,
-        minimumSize: const Size(96, 48),
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            : null,
+        foregroundColor: secondary
+            ? colors.onSecondaryContainer
+            : destructive
+            ? colors.onError
+            : null,
+        minimumSize: const Size(84, 40),
       ),
       child: Text(label, textAlign: TextAlign.center),
     );
@@ -434,31 +437,20 @@ class AppDialogChoice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    const accent = Color(0xff009b83);
+    final accent = colors.link;
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 4),
       child: Semantics(
         checked: selected,
         inMutuallyExclusiveGroup: true,
         child: Material(
-          color: selected
-              ? accent.withValues(alpha: .12)
-              : Theme.of(context).brightness == Brightness.dark
-              ? const Color(0xff252f38)
-              : const Color(0xfff5f7fa),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-            side: BorderSide(
-              color: selected
-                  ? accent.withValues(alpha: .45)
-                  : colors.outlineVariant,
-            ),
-          ),
+          color: selected ? colors.primaryContainer : colors.surface,
+          borderRadius: ConsoleStyle.control,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               child: Row(
                 children: [
                   Icon(
@@ -466,9 +458,9 @@ class AppDialogChoice extends StatelessWidget {
                         ? Icons.radio_button_checked
                         : Icons.radio_button_off,
                     color: selected ? accent : colors.onSurfaceVariant,
-                    size: 24,
+                    size: 20,
                   ),
-                  const SizedBox(width: 20),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -518,7 +510,7 @@ class AppDialogCheckbox extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     type: MaterialType.transparency,
-    borderRadius: BorderRadius.circular(8),
+    borderRadius: ConsoleStyle.control,
     clipBehavior: Clip.antiAlias,
     child: ListTileTheme(
       data: const ListTileThemeData(minTileHeight: 48, horizontalTitleGap: 12),
@@ -528,12 +520,12 @@ class AppDialogCheckbox extends StatelessWidget {
         title: title,
         subtitle: subtitle,
         controlAffinity: ListTileControlAffinity.leading,
-        contentPadding: EdgeInsets.zero,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
         visualDensity: VisualDensity.standard,
         materialTapTargetSize: MaterialTapTargetSize.padded,
         dense: false,
-        activeColor: const Color(0xff009b83),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        activeColor: Theme.of(context).colorScheme.primary,
+        shape: RoundedRectangleBorder(borderRadius: ConsoleStyle.control),
       ),
     ),
   );
@@ -556,20 +548,38 @@ class AppDialogSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     type: MaterialType.transparency,
-    borderRadius: BorderRadius.circular(8),
+    borderRadius: ConsoleStyle.control,
     clipBehavior: Clip.antiAlias,
     child: SwitchListTile(
       value: value,
       onChanged: _DialogOperationScope.isBusy(context) ? null : onChanged,
       title: title,
       subtitle: subtitle,
-      contentPadding: EdgeInsets.zero,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
       controlAffinity: ListTileControlAffinity.trailing,
-      activeThumbColor: Colors.white,
-      activeTrackColor: const Color(0xff009b83),
+      activeThumbColor: Theme.of(context).colorScheme.onPrimary,
+      activeTrackColor: Theme.of(context).colorScheme.primary,
       materialTapTargetSize: MaterialTapTargetSize.padded,
       dense: false,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      shape: RoundedRectangleBorder(borderRadius: ConsoleStyle.control),
     ),
+  );
+}
+
+class SecretVisibilityButton extends StatelessWidget {
+  const SecretVisibilityButton({
+    super.key,
+    required this.visible,
+    required this.onPressed,
+  });
+  final bool visible;
+  final VoidCallback onPressed;
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: visible ? S.of(context).hideSecret : S.of(context).revealSecret,
+    icon: Icon(
+      visible ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+    ),
+    onPressed: onPressed,
   );
 }

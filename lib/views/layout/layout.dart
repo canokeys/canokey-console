@@ -1,235 +1,194 @@
 import 'package:canokey_console/controller/base/layout_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
+import 'package:canokey_console/helper/theme/console_style.dart';
 import 'package:canokey_console/helper/theme/theme_customizer.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
-import 'package:canokey_console/helper/widgets/responsive.dart';
-import 'package:canokey_console/helper/widgets/spacing.dart';
+import 'package:canokey_console/helper/utils/app_platform.dart';
 import 'package:canokey_console/views/layout/left_bar.dart';
 import 'package:canokey_console/views/layout/top_bar.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:canokey_console/helper/utils/app_platform.dart';
+
+enum ConsoleWidth {
+  phone(16),
+  tablet(24),
+  desktop(40);
+
+  const ConsoleWidth(this.gutter);
+  final double gutter;
+  static ConsoleWidth of(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    return width < 768
+        ? phone
+        : width < 1024
+        ? tablet
+        : desktop;
+  }
+}
+
+enum PageWidth {
+  status(520),
+  form(760),
+  standard(860),
+  home(1240),
+  credentials(820),
+  settings(1180),
+  professional(1580),
+  workspace(1360),
+  full(double.infinity);
+
+  const PageWidth(this.limit);
+  final double limit;
+}
 
 class Layout extends StatelessWidget {
+  final PageWidth pageWidth;
   static bool notSupported = false;
-
-  final Widget? child;
+  final Widget? child, footer, topActions;
+  final Future<bool> Function()? beforeLeave;
   final String title;
-  final Widget? topActions;
-  final Widget? desktopTitle;
+  final bool compactHeader;
   final Future<void> Function()? onRefresh;
-
-  /// Disable the outer scroll view for tools that manage their own viewport.
   final bool scrollable;
-
-  final LayoutController controller;
-
-  Layout({
+  final LayoutController? controller;
+  const Layout({
     super.key,
     this.child,
+    this.compactHeader = false,
+    this.pageWidth = PageWidth.standard,
     this.topActions,
-    this.desktopTitle,
+    this.footer,
+    this.beforeLeave,
     this.onRefresh,
-    this.title = "",
+    this.title = '',
     this.scrollable = true,
-    LayoutController? controller,
-  }) : controller = controller ?? LayoutController();
+    this.controller,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Responsive(builder: (BuildContext context, _, screenMT) {
-      final page = GetBuilder(
-          init: controller,
-          builder: (_) {
-            if (notSupported) return notSupportedScreen();
-            return screenMT.isMobile
-                ? mobileScreen(context)
-                : largeScreen(context);
-          });
-      return scrollable ? _KeyboardStablePage(child: page) : page;
-    });
-  }
-
-  Widget mobileScreen(BuildContext context) {
-    final canPullToRefresh = isIOSApp() && onRefresh != null;
-
-    return Scaffold(
-      key: controller.scaffoldKey,
-      resizeToAvoidBottomInset: !scrollable,
-      appBar: AppBar(
-        elevation: 0,
-        centerTitle: true,
-        leadingWidth: 48,
-        titleSpacing: 8,
-        title: CustomizedText.titleMedium(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        actions: topActions == null
-            ? null
-            : [
-                Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: Theme(
-                    data: Theme.of(context).copyWith(
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    child: IconButtonTheme(
-                      data: IconButtonThemeData(
-                        style: IconButton.styleFrom(
-                          minimumSize: const Size.square(48),
-                          maximumSize: const Size.square(48),
-                          padding: const EdgeInsets.all(8),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      ),
-                      child: topActions!,
-                    ),
-                  ),
-                ),
-              ],
-      ),
-      drawer: LeftBar(),
-      body: SafeArea(
-        top: false,
-        child: !scrollable
-            ? child ?? const SizedBox.shrink()
-            : CustomScrollView(
-                key: controller.scrollKey,
-                physics: canPullToRefresh
+    final page = GetBuilder<LayoutController>(
+      // Both routes can be mounted during a transition. Scaffold and scroll
+      // keys belong to this layout, including when another page is pushed.
+      global: false,
+      autoRemove: false,
+      dispose: (state) => state.controller?.onDelete(),
+      init: controller ?? LayoutController(),
+      builder: (layout) {
+        final theme = Theme.of(context);
+        if (notSupported) {
+          return Scaffold(
+            key: layout.scaffoldKey,
+            appBar: AppBar(title: const Text('CanoKey Console')),
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Text(S.of(context).browserNotSupported),
+            ),
+          );
+        }
+        final width = ConsoleWidth.of(context);
+        final drawer = width == ConsoleWidth.phone;
+        final tablet = width == ConsoleWidth.tablet;
+        final prefs = ThemeCustomizer.instance;
+        final condensed = tablet
+            ? !prefs.tabletExpanded
+            : prefs.leftBarCondensed;
+        final padding = EdgeInsets.symmetric(horizontal: width.gutter);
+        Widget bounded(Widget widget) => Align(
+          alignment: Alignment.topCenter,
+          heightFactor: 1,
+          child: SizedBox(width: pageWidth.limit, child: widget),
+        );
+        final body = Padding(
+          padding: padding,
+          child: bounded(child ?? const SizedBox.shrink()),
+        );
+        final refresh = isIOSApp() && onRefresh != null;
+        final viewport = !scrollable
+            ? body
+            : drawer || refresh
+            ? CustomScrollView(
+                key: layout.scrollKey,
+                physics: refresh
                     ? const BouncingScrollPhysics(
                         parent: AlwaysScrollableScrollPhysics(),
                       )
                     : null,
                 slivers: [
-                  if (canPullToRefresh)
+                  if (refresh)
                     CupertinoSliverRefreshControl(onRefresh: onRefresh!),
-                  SliverToBoxAdapter(child: child ?? const SizedBox.shrink()),
+                  SliverToBoxAdapter(child: body),
+                  const SliverToBoxAdapter(child: SizedBox(height: 24)),
                 ],
-              ),
-      ),
-    );
-  }
-
-  Widget notSupportedScreen() {
-    return Scaffold(
-      key: controller.scaffoldKey,
-      resizeToAvoidBottomInset: false,
-      appBar: AppBar(
-          elevation: 0,
-          centerTitle: true,
-          title: CustomizedText.titleMedium('CanoKey Console')),
-      body: SingleChildScrollView(
-          key: controller.scrollKey,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Spacing.height((MediaQuery.sizeOf(Get.context!).height / 2 - 150).clamp(0.0, double.infinity)),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Text(S.of(Get.context!).browserNotSupported,
-                      style: TextStyle(fontSize: 18.0)),
-                ],
-              ),
-            ],
-          )),
-    );
-  }
-
-  Widget largeScreen(BuildContext context) {
-    final topBarTheme = AdminTheme.theme.topBarTheme;
-    final statusBarStyle =
-        ThemeData.estimateBrightnessForColor(topBarTheme.background) ==
-            Brightness.dark
-        ? SystemUiOverlayStyle.light
-        : SystemUiOverlayStyle.dark;
-
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: statusBarStyle,
-      child: Scaffold(
-        key: controller.scaffoldKey,
-        resizeToAvoidBottomInset: !scrollable,
-        // Paint one full-width status area before the sidebar/content split.
-        // SafeArea also prevents scrolling content from painting behind it.
-        body: ColoredBox(
-          color: topBarTheme.background,
-          child: SafeArea(
-            left: false,
-            right: false,
-            bottom: false,
-            child: ColoredBox(
-              color: Theme.of(context).scaffoldBackgroundColor,
-              child: Row(
-                children: [
-                  LeftBar(
-                    isCondensed: ThemeCustomizer.instance.leftBarCondensed,
-                  ),
-                  Expanded(
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: SafeArea(
-                            top: false,
-                            child: !scrollable
-                                ? Padding(
-                                    padding: Spacing.fromLTRB(
-                                      0,
-                                      58 + flexSpacing,
-                                      0,
-                                      flexSpacing,
-                                    ),
-                                    child: child,
-                                  )
-                                : SingleChildScrollView(
-                                    padding: Spacing.fromLTRB(
-                                      0,
-                                      58 + flexSpacing,
-                                      0,
-                                      flexSpacing,
-                                    ),
-                                    key: controller.scrollKey,
-                                    child: child,
-                                  ),
-                          ),
+              )
+            : SingleChildScrollView(
+                key: layout.scrollKey,
+                padding: const EdgeInsets.only(bottom: 24),
+                child: body,
+              );
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: theme.brightness == Brightness.dark
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark,
+          child: Scaffold(
+            key: layout.scaffoldKey,
+            resizeToAvoidBottomInset: !scrollable,
+            drawer: drawer
+                ? Drawer(
+                    width: 232,
+                    child: SafeArea(child: LeftBar(beforeLeave: beforeLeave)),
+                  )
+                : null,
+            body: ColoredBox(
+              color: theme.colorScheme.canvas,
+              child: SafeArea(
+                child: Row(
+                  children: [
+                    if (!drawer)
+                      LeftBar(
+                        beforeLeave: beforeLeave,
+                        isCondensed: condensed,
+                        onToggle: () => ThemeCustomizer.toggleLeftBarCondensed(
+                          tablet: tablet,
                         ),
-                        Positioned(
-                          top: 0,
-                          left: 0,
-                          right: 0,
-                          child: SafeArea(
-                            top: false,
-                            left: false,
-                            right: false,
-                            bottom: false,
-                            child: TopBar(
-                              actions: topActions,
-                              title: desktopTitle,
+                      ),
+                    Expanded(
+                      child: Material(
+                        color: theme.colorScheme.canvas,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Padding(
+                              padding: drawer ? EdgeInsets.zero : padding,
+                              child: bounded(
+                                TopBar(
+                                  compact: compactHeader,
+                                  title: title,
+                                  actions: topActions,
+                                  drawer: drawer,
+                                ),
+                              ),
                             ),
-                          ),
+                            Expanded(child: viewport),
+                            if (footer != null)
+                              Padding(
+                                padding: padding,
+                                child: bounded(footer!),
+                              ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
-  }
-
-  static bool hasSidebar() {
-    return ScreenMedia.getTypeFromWidth(MediaQuery.sizeOf(Get.context!).width)
-        .isMobile;
+    return scrollable ? _KeyboardStablePage(child: page) : page;
   }
 }
 
@@ -241,12 +200,15 @@ class _KeyboardStablePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mediaQuery = MediaQuery.of(context);
-    return MediaQuery(
-      data: mediaQuery.copyWith(
-        padding: mediaQuery.viewPadding,
-        viewInsets: EdgeInsets.zero,
+    return Padding(
+      padding: EdgeInsets.only(bottom: mediaQuery.viewInsets.bottom),
+      child: MediaQuery(
+        data: mediaQuery.copyWith(
+          padding: mediaQuery.viewPadding,
+          viewInsets: EdgeInsets.zero,
+        ),
+        child: child,
       ),
-      child: child,
     );
   }
 }

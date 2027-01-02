@@ -1,42 +1,40 @@
-import 'package:canokey_console/views/applets/piv/widgets/piv_management_key_authentication.dart';
-import 'package:canokey_console/helper/widgets/responsive_grid.dart';
-import 'package:canokey_console/views/applets/piv/widgets/piv_surface.dart';
-import 'package:canokey_console/views/applets/piv/widgets/piv_macos_setup_dialog.dart';
-import 'package:canokey_console/views/applets/piv/widgets/piv_slot_manager.dart';
-import 'package:canokey_console/models/piv_self_sign_options.dart';
-import 'package:canokey_console/views/applets/piv/widgets/piv_certificate_extensions.dart';
-import 'package:canokey_console/helper/utils/piv_pin_retries.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:canokey_console/src/rust/api/crypto.dart';
-import 'package:canokey_console/src/rust/api/piv_crypto.dart';
-
 import 'package:canokey_console/controller/applets/piv/piv_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
-import 'package:canokey_console/helper/theme/app_theme.dart';
+import 'package:canokey_console/helper/theme/console_style.dart';
 import 'package:canokey_console/helper/utils/app_loader_overlay.dart';
+import 'package:canokey_console/helper/utils/app_platform.dart';
+import 'package:canokey_console/helper/utils/piv_pin_retries.dart';
 import 'package:canokey_console/helper/utils/prompts.dart';
+import 'package:canokey_console/helper/utils/serial_number.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
-import 'package:canokey_console/helper/utils/ui_mixins.dart';
-import 'package:canokey_console/helper/widgets/applet_disabled_screen.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_button.dart';
-import 'package:canokey_console/helper/widgets/customized_container.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
-import 'package:canokey_console/helper/widgets/field_validator.dart';
+import 'package:canokey_console/helper/widgets/applet_disabled_screen.dart';
+import 'package:canokey_console/helper/widgets/change_pin_dialog.dart';
 import 'package:canokey_console/helper/widgets/form_validator.dart';
 import 'package:canokey_console/helper/widgets/input_pin_dialog.dart';
 import 'package:canokey_console/helper/widgets/keyboard_safe_dialog.dart';
 import 'package:canokey_console/helper/widgets/poll_canokey_screen.dart';
-import 'package:canokey_console/helper/widgets/responsive.dart';
+import 'package:canokey_console/helper/widgets/responsive_grid.dart';
 import 'package:canokey_console/helper/widgets/spacing.dart';
 import 'package:canokey_console/helper/widgets/validators.dart';
 import 'package:canokey_console/models/piv.dart';
+import 'package:canokey_console/models/piv_self_sign_options.dart';
+import 'package:canokey_console/models/piv_slot_review.dart';
+import 'package:canokey_console/src/rust/api/crypto.dart';
+import 'package:canokey_console/src/rust/api/piv_crypto.dart';
+import 'package:canokey_console/views/applets/piv/widgets/piv_certificate_extensions.dart';
+import 'package:canokey_console/views/applets/piv/widgets/piv_macos_setup_dialog.dart';
+import 'package:canokey_console/views/applets/piv/widgets/piv_management_key_authentication.dart';
 import 'package:canokey_console/views/applets/piv/widgets/piv_pin_management_card.dart';
+import 'package:canokey_console/views/applets/piv/widgets/piv_provisioning.dart';
+import 'package:canokey_console/views/applets/piv/widgets/piv_signing_dialog.dart';
 import 'package:canokey_console/views/applets/piv/widgets/piv_slot_list_item.dart';
+import 'package:canokey_console/views/applets/piv/widgets/piv_slot_manager.dart';
+import 'package:canokey_console/views/applets/piv/widgets/piv_surface.dart';
 import 'package:canokey_console/views/layout/layout.dart';
 import 'package:convert/convert.dart';
 import 'package:file_picker/file_picker.dart';
@@ -45,8 +43,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:canokey_console/helper/widgets/lucide_icons.dart';
-import 'package:canokey_console/helper/utils/app_platform.dart';
+import 'package:intl/intl.dart' show DateFormat;
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:share_plus/share_plus.dart';
 
 class PivPage extends StatefulWidget {
@@ -56,8 +54,7 @@ class PivPage extends StatefulWidget {
   State<PivPage> createState() => _PivPageState();
 }
 
-class _PivPageState extends State<PivPage>
-    with SingleTickerProviderStateMixin, UIMixin {
+class _PivPageState extends State<PivPage> with SingleTickerProviderStateMixin {
   final PivController controller = Get.put(PivController());
 
   Future<bool> _savePivFile({
@@ -94,16 +91,13 @@ class _PivPageState extends State<PivPage>
         return false;
       }
       if (path == 'Failed to save file') {
-        Prompts.showPrompt(l10n.fileSaveFailed, ContentThemeColor.danger);
+        Prompts.showPrompt(l10n.fileSaveFailed, PromptType.danger);
         return false;
       }
-      Prompts.showPrompt(l10n.fileSaved, ContentThemeColor.success);
+      Prompts.showPrompt(l10n.fileSaved, PromptType.success);
       return true;
     } catch (e) {
-      Prompts.showPrompt(
-        l10n.fileSaveFailedWithError(e),
-        ContentThemeColor.danger,
-      );
+      Prompts.showPrompt(l10n.fileSaveFailedWithError(e), PromptType.danger);
       return false;
     }
   }
@@ -148,13 +142,15 @@ class _PivPageState extends State<PivPage>
       '9E' => S.of(context).pivSlotCardAuthenticationHint,
       _ => S.of(context).pivSlotRetiredHint,
     };
-    if (algorithm == AlgorithmType.x25519) {
+    if (algorithm.isKeyAgreement) {
       return '$base ${S.of(context).pivX25519CertificateDisabled}';
     }
     if (algorithm.isMlKem) {
       return '$base ${S.of(context).pivPostQuantumCertificateGenerationDisabled}';
     }
-    if (algorithm == AlgorithmType.ed25519 || algorithm == AlgorithmType.sm2) {
+    if (algorithm == AlgorithmType.ed25519 ||
+        algorithm == AlgorithmType.ed448 ||
+        algorithm == AlgorithmType.sm2) {
       return '$base ${S.of(context).pivExtendedAlgorithmCompatibilityWarning}';
     }
     return base;
@@ -191,482 +187,480 @@ class _PivPageState extends State<PivPage>
     return controller.hasCertificate(int.parse(slotNumber, radix: 16));
   }
 
-  Future<bool> _confirmOverwriteKey({
-    required String slotNumber,
-    required String action,
-  }) async {
-    final slot = controller.slots[int.parse(slotNumber, radix: 16)];
-    // An empty slot in an old snapshot is not evidence that the card is empty.
-    // Keep cached data visible, but require consent before replacing unknown state.
-    if (slot == null &&
-        controller.supportsMetadata &&
-        controller.polled &&
-        !controller.dataRefreshFailed) {
-      return true;
-    }
-
-    final c = Completer<bool>();
-    AppDialog.show(
-      AppDialogSurface(
-        child: SizedBox(
-          width: AppDialogWidth.compact,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AppDialogHeader(
-                title: S.of(context).pivOverwriteKey,
-                onClose: () {
-                  if (!c.isCompleted) c.complete(false);
-                  Get.back();
-                },
-              ),
-              Divider(height: 0, thickness: 1),
-              Padding(
-                padding: Spacing.all(24),
-                child: CustomizedText.bodyMedium(
-                  S.of(context).pivOverwriteKeyPrompt(action, slotNumber),
-                  color: contentTheme.danger,
-                ),
-              ),
-              Divider(height: 0, thickness: 1),
-              AppDialogActions(
-                children: [
-                  AppDialogAction(
-                    label: S.of(context).cancel,
-                    onPressed: () {
-                      if (!c.isCompleted) c.complete(false);
-                      Get.back();
-                    },
-                    secondary: true,
-                    destructive: false,
-                  ),
-                  AppDialogAction(
-                    label: S.of(context).pivOverwrite,
-                    onPressed: () {
-                      if (!c.isCompleted) c.complete(true);
-                      Get.back();
-                    },
-                    secondary: false,
-                    destructive: true,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    ).whenComplete(() {
-      if (!c.isCompleted) c.complete(false);
+  String _slotTitle(String slot) {
+    final s = S.of(context);
+    return pivSlotDisplayName(switch (slot) {
+      '9A' => s.pivAuthentication,
+      '9C' => s.pivSignature,
+      '9D' => s.pivKeyManagement,
+      '9E' => s.pivCardAuthentication,
+      _ => s.pivRetiredSlot(int.parse(slot, radix: 16) - 0x81),
     });
-    return c.future;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final mobile = ScreenMedia.getTypeFromWidth(
-      MediaQuery.sizeOf(context).width,
-    ).isMobile;
-    return Theme(
-      data: Theme.of(context).copyWith(
-        scaffoldBackgroundColor: PivStyle.dark(context)
-            ? const Color(0xff172129)
-            : const Color(0xfff4f8fa),
-      ),
-      child: Layout(
-        title: S.of(context).pivPageTitle,
-        desktopTitle: Text(
-          S.of(context).pivPageTitle,
-          style: PivStyle.text(context, 15, bold: true),
-        ),
-        onRefresh: controller.refreshData,
-        topActions: GetBuilder<PivController>(
-          builder: (_) => Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (controller.hasLoadedData &&
-                  controller.canConfigureAlgorithmIds)
-                IconButton(
-                  tooltip: S.of(context).pivAlgorithmIds,
-                  onPressed: _showAlgorithmExtensionConfigDialog,
-                  color: topBarTheme.onBackground,
-                  icon: Icon(LucideIcons.settings),
-                ),
-              if (isWeb() || isIOSApp() || controller.dataRefreshFailed)
-                IconButton(
-                  tooltip: S.of(context).refresh,
-                  onPressed: controller.refreshData,
-                  color: topBarTheme.onBackground,
-                  icon: Icon(LucideIcons.refreshCw),
-                ),
-            ],
-          ),
-        ),
-        child: GetBuilder(
-          init: controller,
-          builder: (_) {
-            if (controller.disabledMessage != null) {
-              return AppletDisabledScreen(message: controller.disabledMessage!);
-            }
-            if (controller.hasPendingManagementKeyChange) {
-              return Padding(
-                padding: Spacing.all(24),
-                child: Card(
-                  child: Padding(
-                    padding: Spacing.all(24),
+  String? get _algorithmLimit {
+    final config = controller.algorithmExtensionConfig;
+    if (controller.firmwareVersion.major == 4 && !config.hasFullV4Map) {
+      return S.of(context).pivLimitedMap;
+    }
+    if (!config.enabled) {
+      return S.of(context).pivNoExtensions;
+    }
+    return null;
+  }
+
+  Future<bool> _confirmChanges(PivChangeSummary summary) async {
+    if (!summary.destructive) return true;
+    final s = S.of(context);
+    final bytes = summary.review.certificate;
+    return await AppDialog.show<bool>(
+          Theme(
+            data: Theme.of(context).copyWith(
+              colorScheme: Theme.of(context).colorScheme
+                  .copyWith(error: PivStyle.danger(context)),
+            ),
+            child: AppDialogSurface(
+              child: SizedBox(
+                width: AppDialogWidth.medium,
+                child: AppDialogLayout(
+                  header: AppDialogHeader(title: s.pivReviewChanges),
+                  body: Padding(
+                    padding: const EdgeInsets.all(18),
                     child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          _managementKeyChangeMessage(
-                            controller.pendingManagementKeyResult!,
+                        summary,
+                        if (summary.replacesCert && bytes != null)
+                          TextButton.icon(
+                            icon: const Icon(Icons.download),
+                            onPressed: () => _showExportDialog(bytes),
+                            label: Text(s.pivExportCertificate),
                           ),
-                        ),
-                        const SizedBox(height: 16),
-                        FilledButton(
-                          onPressed: _showChangeManagementKeyDialog,
-                          child: Text(
-                            S.of(context).pivContinueManagementKeyChange,
-                          ),
-                        ),
                       ],
                     ),
                   ),
+                  actions: [
+                    AppDialogAction(
+                      label: s.cancel,
+                      secondary: true,
+                      onPressed: () => Get.back(result: false),
+                    ),
+                    AppDialogAction(
+                      label: summary.action(s),
+                      destructive: true,
+                      onPressed: () => Get.back(result: true),
+                    ),
+                  ],
                 ),
-              );
-            }
-            if (!controller.hasLoadedData) {
-              return const PollCanoKeyScreen();
-            }
+              ),
+            ),
+          ),
+        ) ??
+        false;
+  }
 
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (controller.dataRefreshFailed)
-                  Padding(
-                    padding: Spacing.all(16),
-                    child: Text(S.of(context).pivDataRefreshIncomplete),
-                  ),
-                Padding(
-                  padding: Spacing.x(flexSpacing),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 4),
-                      if (!mobile) ...[
-                        Row(
-                          children: [
-                            Container(
-                              width: 72,
-                              height: 72,
-                              decoration: BoxDecoration(
-                                color: PivStyle.primary.withValues(alpha: .14),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: const Icon(
-                                Icons.verified_user_outlined,
-                                size: 36,
-                                color: PivStyle.primary,
-                              ),
-                            ),
-                            const SizedBox(width: 22),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  CustomizedText.headlineMedium(
-                                    S.of(context).pivPageTitle,
-                                    fontWeight: 700,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onSurface,
-                                  ),
-                                  const SizedBox(height: 6),
-                                  CustomizedText.bodyMedium(
-                                    S.of(context).pivPageDescription,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onSurfaceVariant,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 26),
-                      ],
-                      PivSlotManager(
-                        credentialSettings: PivPinManagementCard(
-                          pinInfo: controller.pinInfo,
-                          pinRetriesRemaining: controller.pinRetriesRemaining,
-                          pukInfo: controller.pukInfo,
-                          managementKeyAlgorithm:
-                              controller.managementKeyAlgorithm,
-                          managementKeyTouchPolicy:
-                              controller.managementKeyTouchPolicy,
-                          pinOnlyMode: controller.pinOnlyMode,
-                          supportsPinOnlyMode: controller.supportsPinOnlyMode,
-                          supportsPinRetryConfig:
-                              controller.supportsPinRetryConfig,
-                          canUnblockPin: controller.pinRetriesRemaining == 0,
-                          flexSpacing: flexSpacing,
-                          contentTheme: contentTheme,
-                          credentialRetryValue: _credentialRetryValue,
-                          onChangePin: () => _showChangePinDialog(
-                            title: S.of(context).changePin,
-                            oldValueLabel: S.of(context).oldPin,
-                            newValueLabel: S.of(context).newPin,
-                            prompt: S.of(context).changePinPrompt(6, 8),
-                            validators: [LengthValidator(min: 6, max: 8)],
-                            handler: controller.changePin,
-                          ),
-                          onChangePuk: () => _showChangePinDialog(
-                            title: S.of(context).pivChangePUK,
-                            oldValueLabel: S.of(context).pivOldPUK,
-                            newValueLabel: S.of(context).pivNewPUK,
-                            prompt: S.of(context).pivChangePUKPrompt(6, 8),
-                            validators: [LengthValidator(min: 6, max: 8)],
-                            handler: controller.changePUK,
-                          ),
-                          onUnblockPin: () => _showChangePinDialog(
-                            title: S.of(context).pivUnblockPin,
-                            oldValueLabel: S.of(context).pivOldPUK,
-                            newValueLabel: S.of(context).newPin,
-                            prompt: S.of(context).pivUnblockPinPrompt,
-                            validators: [LengthValidator(min: 6, max: 8)],
-                            handler: controller.unblockPin,
-                          ),
-                          onChangeManagementKey: _showChangeManagementKeyDialog,
-                          onSetPinRetries: _showSetPinRetriesDialog,
-                          onTogglePinOnlyMode: controller.pinOnlyMode
-                              ? _showDisablePinOnlyDialog
-                              : _showEnablePinOnlyDialog,
-                        ),
-                        slots: controller.slots,
-                        certificateAlgorithms: controller.certificates.map(
-                          (slot, cert) =>
-                              MapEntry(slot, _certificateKeySummary(cert)),
-                        ),
-                        keyMetadataSupported: controller.supportsMetadata,
-                        retiredSlots: _retiredSlots(),
-                        hasCertificate: controller.hasCertificate,
-                        onOpenSlot: _showSlotDetailDialog,
-                        onImportSlot: _showImportDialog,
-                        onGenerateSlot: (slot) =>
-                            _showGenerateDialog(slot, selfSigned: true),
-                        onExportSlot: _exportSlotCertificate,
-                        onSetupMac: () => showDialog<void>(
-                          context: context,
-                          barrierDismissible: false,
-                          builder: (_) =>
-                              PivMacOsSetupDialog(controller: controller),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                    ],
-                  ),
+  Future<T?> _submitSlot<T>(
+    PivSlotReview review,
+    Future<T?> Function() write,
+    String failure, {
+    String? success,
+    bool mutates = true,
+  }) async {
+    final s = S.of(context);
+    T? result;
+    var entered = false;
+    bool completed() => result != null && result != false;
+    review.stage = PivWriteStage.beforeWrite;
+    AppLoaderOverlay.show();
+    try {
+      await SmartCard.processSequence(() async {
+        entered = true;
+        result = await write();
+        if (completed() && mutates) await controller.refreshAfterMutation();
+      });
+    } catch (_) {
+      if (!entered) rethrow;
+      if (completed() && mutates) controller.markDataStale();
+    } finally {
+      AppLoaderOverlay.hide();
+    }
+    if (!mounted || !entered) return null;
+    if (completed()) {
+      Navigator.pop(Get.context!);
+      if (mutates && controller.dataRefreshFailed) {
+        Prompts.showPrompt(s.pivDoneRefresh, PromptType.warning);
+      } else if (success != null) {
+        Prompts.showPrompt(success, PromptType.success);
+      }
+      return result;
+    }
+    if (review.stage == PivWriteStage.cardChanged) {
+      Prompts.showCardChanged();
+      return null;
+    }
+    if (review.stage == PivWriteStage.beforeWrite) {
+      Prompts.showPrompt(
+        mutates ? '$failure  ${s.pivNothingWritten}' : failure,
+        PromptType.danger,
+      );
+      return null;
+    }
+    controller.markDataStale();
+    Navigator.pop(Get.context!);
+    final message = switch (review.stage) {
+      PivWriteStage.changed => s.pivStateChanged,
+      PivWriteStage.keyWritten => s.pivKeyPartial,
+      PivWriteStage.keyWrittenCertificatePending => s.pivCertPending,
+      _ => s.pivWriteUnknown,
+    };
+    final check = await AppDialog.show<bool>(
+      AppConfirmationDialog(
+        title: '${review.slot} · ${_slotTitle(review.slot)}',
+        message: message,
+        confirmLabel: s.pivCheckAgain,
+      ),
+    );
+    if (check == true && mounted) {
+      var checked = false;
+      AppLoaderOverlay.show();
+      try {
+        checked = await controller.reconcileSlot(review);
+      } catch (_) {
+        controller.markDataStale();
+      } finally {
+        AppLoaderOverlay.hide();
+      }
+      if (checked && mounted) {
+        await _showSlotDetailDialog(
+          _slotTitle(review.slot),
+          review.slot,
+          null,
+          previous: review,
+        );
+      } else {
+        Prompts.showPrompt(s.pivDataRefreshIncomplete, PromptType.warning);
+      }
+    }
+    return null;
+  }
+
+  bool get _canResetRetries =>
+      controller.supportsPinRetryConfig &&
+      !controller.pinOnlyMode &&
+      controller.pinRetriesRemaining != 0;
+  Widget _recoveryNotice() {
+    final s = S.of(context);
+    final locked = controller.pinRetriesRemaining == 0;
+    final recoverable = controller.pukInfo?.remainingCount != 0;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Container(
+        decoration: BoxDecoration(
+          color: locked
+              ? Theme.of(context).colorScheme.errorContainer
+              : Theme.of(context).colorScheme.attentionSoft,
+          borderRadius: ConsoleStyle.control,
+        ),
+        padding: const EdgeInsets.all(14),
+        child: Wrap(
+          spacing: 16,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              !locked
+                  ? s.pivLastTry
+                  : recoverable
+                  ? s.pivRecovery
+                  : s.pivNoRecovery,
+              style: PivStyle.text(context, 14, bold: true).copyWith(
+                color: locked
+                    ? PivStyle.danger(context)
+                    : Theme.of(context).colorScheme.attention,
+              ),
+            ),
+            if (locked && recoverable)
+              PivButton(
+                width: null,
+                label: s.pivUnblockPin,
+                onPressed: () => ChangePinDialog.show(
+                  title: s.pivUnblockPin,
+                  oldValueLabel: s.pivOldPUK,
+                  newValueLabel: s.newPin,
+                  prompt: s.pivUnblockPinPrompt,
+                  validators: [LengthValidator(min: 6, max: 8)],
+                  confirmNewPin: true,
+                  onSubmit: controller.unblockPin,
                 ),
-              ],
-            );
-          },
+              ),
+          ],
         ),
       ),
     );
   }
 
-  void _showChangePinDialog({
-    required String title,
-    required String oldValueLabel,
-    required String newValueLabel,
-    required String prompt,
-    List<FieldValidatorRule> validators = const [],
-    required Future<void> Function(String, String) handler,
-  }) {
-    controller.log.t('Call _PivPageState._showChangePinDialog');
-    RxBool showOldPin = false.obs;
-    RxBool showNewPin = false.obs;
-    FormValidator validator = FormValidator();
-    validator.addField(
-      'old',
-      required: true,
-      controller: TextEditingController(),
-      validators: validators,
+  void _showMacSetup() {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => PivMacOsSetupDialog(controller: controller),
     );
-    validator.addField(
-      'new',
-      required: true,
-      controller: TextEditingController(),
-      validators: validators,
-    );
+  }
 
-    AppDialog.show(
-      KeyboardSafeDialog(
-        managesOwnScrolling: true,
-        child: SizedBox(
-          width: AppDialogWidth.compact,
-          child: AppDialogColumn(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AppDialogHeader(title: title),
-              Divider(height: 0, thickness: 1),
-              Padding(
-                padding: Spacing.all(24),
-                child: Form(
-                  key: validator.formKey,
-                  child: Column(
-                    children: [
-                      CustomizedText.bodyMedium(prompt),
-                      Spacing.height(16),
-                      Obx(
-                        () => TextFormField(
-                          autofocus: true,
-                          onTap: SmartCard.eject,
-                          obscureText: !showOldPin.value,
-                          controller: validator.getController('old'),
-                          validator: validator.getValidator('old'),
-                          decoration: InputDecoration(
-                            labelText: oldValueLabel,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.all(
-                                Radius.circular(4),
-                              ),
-                              borderSide: BorderSide(
-                                width: 1,
-                                strokeAlign: 0,
-                                color: AppTheme.theme.colorScheme.onSurface
-                                    .withAlpha(80),
-                              ),
-                            ),
-                            floatingLabelBehavior: FloatingLabelBehavior.auto,
-                            suffixIcon: IconButton(
-                              onPressed: () =>
-                                  showOldPin.value = !showOldPin.value,
-                              icon: Icon(
-                                showOldPin.value
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Spacing.height(16),
-                      Obx(
-                        () => TextFormField(
-                          onTap: SmartCard.eject,
-                          obscureText: !showNewPin.value,
-                          controller: validator.getController('new'),
-                          validator: validator.getValidator('new'),
-                          decoration: InputDecoration(
-                            labelText: newValueLabel,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.all(
-                                Radius.circular(4),
-                              ),
-                              borderSide: BorderSide(
-                                width: 1,
-                                strokeAlign: 0,
-                                color: AppTheme.theme.colorScheme.onSurface
-                                    .withAlpha(80),
-                              ),
-                            ),
-                            floatingLabelBehavior: FloatingLabelBehavior.auto,
-                            suffixIcon: IconButton(
-                              onPressed: () =>
-                                  showNewPin.value = !showNewPin.value,
-                              icon: Icon(
-                                showNewPin.value
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+  Widget _macSetupButton() => PivButton(
+    label: S.of(context).pivMacSetupTitle,
+    icon: Icons.desktop_mac_outlined,
+    primary: false,
+    compact: true,
+    width: null,
+    onPressed: _showMacSetup,
+  );
+
+  @override
+  Widget build(BuildContext context) =>
+      GetBuilder(init: controller, builder: (_) => _buildLayout(context));
+
+  Widget _buildLayout(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    // On Web, Flutter maps the browser host OS to the same target platform.
+    final mac = defaultTargetPlatform == TargetPlatform.macOS;
+    // The toolbar shares its width with the sidebar, title and advanced menu.
+    final setupInToolbar =
+        mac && width >= 768 && MediaQuery.textScalerOf(context).scale(13) <= 16;
+    final showSlots =
+        controller.hasLoadedData &&
+        controller.disabledMessage == null &&
+        !controller.hasPendingManagementKeyChange;
+    final slotWidth = MediaQuery.textScalerOf(context).scale(14) > 18
+        ? PageWidth.standard
+        : PageWidth.professional;
+    return Layout(
+      pageWidth: showSlots ? slotWidth : PageWidth.status,
+      title: S.of(context).pivPageTitle,
+
+      onRefresh: controller.refreshData,
+      topActions: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (setupInToolbar && showSlots) ...[
+            _macSetupButton(),
+            const SizedBox(width: 12),
+          ],
+          if (controller.hasLoadedData &&
+              (controller.canConfigureAlgorithmIds || _canResetRetries))
+            PopupMenuButton<String>(
+              tooltip: S.of(context).pivAdvanced,
+              icon: Icon(
+                LucideIcons.settings,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  enabled: false,
+                  child: Text(S.of(context).pivAdvanced),
+                ),
+                if (controller.canConfigureAlgorithmIds)
+                  PopupMenuItem(
+                    value: 'algorithms',
+                    child: Text(S.of(context).pivAlgorithmIds),
+                  ),
+                if (_canResetRetries)
+                  PopupMenuItem(
+                    value: 'retries',
+                    child: Text(S.of(context).pivSetPinPukRetries),
+                  ),
+              ],
+              onSelected: (value) {
+                if (value == 'algorithms' &&
+                    controller.canConfigureAlgorithmIds) {
+                  _showAlgorithmExtensionConfigDialog();
+                }
+                if (value == 'retries' && _canResetRetries) {
+                  _showSetPinRetriesDialog();
+                }
+              },
+            ),
+          if (controller.disabledMessage == null &&
+              controller.hasLoadedData &&
+              (isWeb() || isIOSApp() || controller.dataRefreshFailed))
+            IconButton(
+              tooltip: S.of(context).refresh,
+              onPressed: controller.refreshData,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              icon: Icon(LucideIcons.refreshCw),
+            ),
+        ],
+      ),
+      child: _buildBody(mac, setupInToolbar),
+    );
+  }
+
+  Widget _buildBody(bool mac, bool setupInToolbar) {
+    if (controller.disabledMessage != null) {
+      return AppletDisabledScreen(
+        message: controller.disabledMessage!,
+        onRead: controller.refreshData,
+      );
+    }
+    if (controller.hasPendingManagementKeyChange) {
+      return Padding(
+        padding: Spacing.all(24),
+        child: Card(
+          child: Padding(
+            padding: Spacing.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _managementKeyChangeMessage(
+                    controller.pendingManagementKeyResult!,
                   ),
                 ),
-              ),
-              Divider(height: 0, thickness: 1),
-              AppDialogActions(
-                children: [
-                  AppDialogAction(
-                    label: S.of(Get.context!).cancel,
-                    onPressed: () => Navigator.pop(Get.context!),
-                    secondary: true,
-                    destructive: false,
-                  ),
-                  AppDialogAction(
-                    label: S.of(Get.context!).save,
-                    onPressed: () async {
-                      if (validator.validateForm()) {
-                        await handler(
-                          validator.getController('old')!.text,
-                          validator.getController('new')!.text,
-                        );
-                      }
-                    },
-                    secondary: false,
-                    destructive: false,
-                  ),
-                ],
-              ),
-            ],
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: _showChangeManagementKeyDialog,
+                  child: Text(S.of(context).pivContinueManagementKeyChange),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    if (!controller.hasLoadedData) {
+      return PollCanoKeyScreen(
+        previouslyRead: controller.sourceSerial != null,
+        onRead: controller.refreshData,
+        allowRetry: controller.dataRefreshFailed,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (controller.dataRefreshFailed)
+          Padding(
+            padding: Spacing.all(16),
+            child: Text(S.of(context).pivDataRefreshIncomplete),
+          ),
+        if ((controller.pinRetriesRemaining ?? 2) <= 1) _recoveryNotice(),
+        PivSlotManager(
+          key: ValueKey(controller.sourceSerial),
+          certificates: controller.certificates,
+          supportsTouch: controller.supportsTouch,
+          credentialSettings: PivPinManagementCard(
+            supportsTouch: controller.supportsTouch,
+            pinInfo: controller.pinInfo,
+            pinRetriesRemaining: controller.pinRetriesRemaining,
+            pukInfo: controller.pukInfo,
+            managementKeyAlgorithm: controller.managementKeyAlgorithm,
+            managementKeyTouchPolicy: controller.managementKeyTouchPolicy,
+            pinOnlyMode: controller.pinOnlyMode,
+            supportsPinOnlyMode: controller.supportsPinOnlyMode,
+            onChangePin: () => ChangePinDialog.show(
+              title: S.of(context).changePin,
+              oldValueLabel: S.of(context).oldPin,
+              newValueLabel: S.of(context).newPin,
+              prompt: S.of(context).changePinPrompt(6, 8),
+              validators: [LengthValidator(min: 6, max: 8)],
+              confirmNewPin: true,
+              onSubmit: controller.changePin,
+            ),
+            onChangePuk: () => ChangePinDialog.show(
+              title: S.of(context).pivChangePUK,
+              oldValueLabel: S.of(context).pivOldPUK,
+              newValueLabel: S.of(context).pivNewPUK,
+              prompt: S.of(context).pivChangePUKPrompt(6, 8),
+              validators: [LengthValidator(min: 6, max: 8)],
+              onSubmit: controller.changePUK,
+            ),
+            onChangeManagementKey: _showChangeManagementKeyDialog,
+
+            onTogglePinOnlyMode: controller.pinOnlyMode
+                ? _showDisablePinOnlyDialog
+                : _showEnablePinOnlyDialog,
+          ),
+          slots: controller.slots,
+          certificateAlgorithms: controller.certificates.map(
+            (slot, cert) => MapEntry(slot, _certificateKeySummary(cert)),
+          ),
+          keyMetadataSupported: controller.supportsMetadata,
+          retiredSlots: _retiredSlots(),
+          hasCertificate: controller.hasCertificate,
+          onOpenSlot: _showSlotDetailDialog,
+          onImportSlot: (slot) async {
+            if (await _loadSlotDetails(int.parse(slot, radix: 16)) && mounted) {
+              _showImportDialog(slot);
+            }
+          },
+          onGenerateSlot: (slot) async {
+            if (await _loadSlotDetails(int.parse(slot, radix: 16)) && mounted) {
+              _showGenerateDialog(slot, selfSigned: true);
+            }
+          },
+          onExportSlot: _exportSlotCertificate,
+        ),
+        if (mac && !setupInToolbar) ...[
+          const SizedBox(height: 16),
+          _macSetupButton(),
+        ],
+      ],
+    );
+  }
+
+  Widget _secretField(
+    FormValidator validator,
+    String field,
+    String label, {
+    bool readOnly = false,
+  }) {
+    var hidden = true;
+    return StatefulBuilder(
+      builder: (context, setVisible) => TextFormField(
+        onTap: SmartCard.eject,
+        obscureText: hidden,
+        autocorrect: false,
+        enableSuggestions: false,
+        readOnly: readOnly,
+        controller: validator.getController(field),
+        validator: readOnly ? null : validator.getValidator(field),
+        decoration: InputDecoration(
+          labelText: label,
+          suffixIcon: IconButton(
+            tooltip: hidden
+                ? S.of(context).pivShowKey
+                : S.of(context).pivHideKey,
+            icon: Icon(
+              hidden
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined,
+            ),
+            onPressed: () => setVisible(() => hidden = !hidden),
           ),
         ),
       ),
     );
-  }
-
-  String _credentialRetryValue(SlotInfo? info) {
-    if (info == null) {
-      return S.of(context).pivRetriesUnknown;
-    }
-    return S.of(context).pivRetries(info.remainingCount, info.retriesCount);
   }
 
   Widget _buildManagementKeyField(
     FormValidator validator,
     String field, {
-    bool enabled = true,
     String? label,
-  }) {
-    return Row(
-      children: [
-        Expanded(
-          child: TextFormField(
-            onTap: SmartCard.eject,
-            enabled: enabled,
-            controller: validator.getController(field),
-            validator: validator.getValidator(field),
-            decoration: InputDecoration(
-              labelText: label ?? S.of(context).pivManagementKey,
-              border: outlineInputBorder,
-            ),
-          ),
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _secretField(validator, field, label ?? S.of(context).pivManagementKey),
+      Align(
+        alignment: Alignment.centerRight,
+        child: TextButton(
+          onPressed: () => validator.getController(field)!.text =
+              '010203040506070801020304050607080102030405060708',
+          child: Text(S.of(context).pivUseDefaultManagementKey),
         ),
-        Spacing.width(8),
-        CustomizedButton(
-          onPressed: enabled
-              ? () {
-                  validator.getController(field)!.text =
-                      '010203040506070801020304050607080102030405060708';
-                }
-              : null,
-          elevation: 0,
-          backgroundColor: ContentThemeColor.primary.color,
-          minSize: WidgetStatePropertyAll(Size(104, 48)),
-          child: CustomizedText.labelMedium(
-            S.of(context).pivUseDefaultManagementKey,
-            color: ContentThemeColor.primary.onColor,
-          ),
-        ),
-      ],
-    );
-  }
-
+      ),
+    ],
+  );
   bool _validateManagementKeyInput(
     FormValidator validator,
     String field,
@@ -679,12 +673,21 @@ class _PivPageState extends State<PivPage>
     if (value.length != 48 || !RegExp(r'^[0-9a-fA-F]+$').hasMatch(value)) {
       Prompts.showPrompt(
         '${S.of(context).pivManagementKey}: ${S.of(context).validationHexString}',
-        ContentThemeColor.danger,
+        PromptType.danger,
       );
       return false;
     }
     return true;
   }
+
+  Widget _authPinField(FormValidator validator) => TextFormField(
+    key: const ValueKey('management-auth-pin'),
+    onTap: SmartCard.eject,
+    obscureText: true,
+    controller: validator.getController('pin'),
+    validator: validator.getValidator('pin'),
+    decoration: InputDecoration(labelText: 'PIN'),
+  );
 
   Widget _buildManagementKeyAuthentication({
     required FormValidator validator,
@@ -694,19 +697,11 @@ class _PivPageState extends State<PivPage>
     bool requiresPin = false,
     String? keyLabel,
   }) {
-    Widget pinField() => TextFormField(
-      key: const ValueKey('management-auth-pin'),
-      onTap: SmartCard.eject,
-      obscureText: true,
-      controller: validator.getController('pin'),
-      validator: validator.getValidator('pin'),
-      decoration: InputDecoration(labelText: 'PIN', border: outlineInputBorder),
-    );
     return PivManagementKeyAuthentication(
       pinProtected: controller.pinOnlyMode,
       usePinOnly: usePinOnly,
       onChanged: onChanged,
-      pinField: pinField(),
+      pinField: _authPinField(validator),
       managementKeyField: _buildManagementKeyField(
         validator,
         keyField,
@@ -738,26 +733,15 @@ class _PivPageState extends State<PivPage>
       ],
     );
 
-    void addIdField(String name, int value) {
+    final ids = config.extensionIds;
+    for (final entry in ids.entries) {
       validator.addField(
-        name,
+        entry.key.name,
         required: true,
-        controller: TextEditingController(text: value.toString()),
+        controller: TextEditingController(text: entry.value.toString()),
         validators: [IntValidator(min: 0, max: 255)],
       );
     }
-
-    addIdField('ed25519', config.ed25519);
-    addIdField('rsa3072', config.rsa3072);
-    addIdField('rsa4096', config.rsa4096);
-    addIdField('x25519', config.x25519);
-    addIdField('secp256k1', config.secp256k1);
-    addIdField('secp521r1', config.secp521r1);
-    addIdField('sm2', config.sm2);
-    addIdField('mldsa65', config.mldsa65);
-    addIdField('mlkem768', config.mlkem768);
-    if (config.mldsa44 case final id?) addIdField('mldsa44', id);
-    if (config.mlkem512 case final id?) addIdField('mlkem512', id);
 
     int idValue(String name) =>
         int.parse(validator.getController(name)!.text.trim());
@@ -772,7 +756,6 @@ class _PivPageState extends State<PivPage>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 AppDialogHeader(title: S.of(context).pivAlgorithmIdsTitle),
-                Divider(height: 0, thickness: 1),
                 Flexible(
                   child: SingleChildScrollView(
                     padding: Spacing.all(24),
@@ -804,58 +787,19 @@ class _PivPageState extends State<PivPage>
                             runSpacing: 12,
                             spacing: 12,
                             children: [
-                              _buildAlgorithmIdField(
-                                validator,
-                                'ed25519',
-                                'ED25519',
-                              ),
-                              _buildAlgorithmIdField(
-                                validator,
-                                'rsa3072',
-                                'RSA3072',
-                              ),
-                              _buildAlgorithmIdField(
-                                validator,
-                                'rsa4096',
-                                'RSA4096',
-                              ),
-                              _buildAlgorithmIdField(
-                                validator,
-                                'x25519',
-                                'X25519',
-                              ),
-                              _buildAlgorithmIdField(
-                                validator,
-                                'secp256k1',
-                                'SECP256K1',
-                              ),
-                              _buildAlgorithmIdField(
-                                validator,
-                                'secp521r1',
-                                'SECP521R1',
-                              ),
-                              _buildAlgorithmIdField(validator, 'sm2', 'SM2'),
-                              _buildAlgorithmIdField(
-                                validator,
-                                'mldsa65',
-                                'ML-DSA-65',
-                              ),
-                              _buildAlgorithmIdField(
-                                validator,
-                                'mlkem768',
-                                'ML-KEM-768',
-                              ),
-                              if (config.mldsa44 != null)
+                              for (final algorithm in ids.keys)
                                 _buildAlgorithmIdField(
                                   validator,
-                                  'mldsa44',
-                                  AlgorithmType.mldsa44.label,
-                                ),
-                              if (config.mlkem512 != null)
-                                _buildAlgorithmIdField(
-                                  validator,
-                                  'mlkem512',
-                                  AlgorithmType.mlkem512.label,
+                                  algorithm.name,
+                                  switch (algorithm) {
+                                    AlgorithmType.eccp521 => 'SECP521R1',
+                                    AlgorithmType.ed448 => algorithm.label,
+                                    _
+                                        when algorithm.isMlDsa ||
+                                            algorithm.isMlKem =>
+                                      algorithm.label,
+                                    _ => algorithm.name.toUpperCase(),
+                                  },
                                 ),
                             ],
                           ),
@@ -864,7 +808,6 @@ class _PivPageState extends State<PivPage>
                     ),
                   ),
                 ),
-                Divider(height: 0, thickness: 1),
                 AppDialogActions(
                   children: [
                     AppDialogAction(
@@ -876,7 +819,26 @@ class _PivPageState extends State<PivPage>
                     AppDialogAction(
                       label: S.of(context).save,
                       onPressed: () async {
-                        if (!validator.validateForm()) return;
+                        if (!validator.validateForm(clear: true)) return;
+                        final newConfig = PivAlgorithmExtensionConfig.decode([
+                          enabled ? 1 : 0,
+                          for (final algorithm in ids.keys)
+                            idValue(algorithm.name),
+                        ]);
+                        final invalid = newConfig.invalidIds;
+                        if (invalid.isNotEmpty) {
+                          for (final algorithm in ids.keys) {
+                            final field = algorithm.name;
+                            if (invalid.contains(idValue(field))) {
+                              validator.addError(
+                                field,
+                                S.current.pivInvalidAlgorithmId,
+                              );
+                            }
+                          }
+                          validator.validateForm();
+                          return;
+                        }
                         if (!_validateManagementKeyInput(
                           validator,
                           'managementKey',
@@ -887,24 +849,6 @@ class _PivPageState extends State<PivPage>
                         final successMessage = S
                             .of(context)
                             .successfullyChanged;
-                        final newConfig = PivAlgorithmExtensionConfig(
-                          enabled: enabled,
-                          ed25519: idValue('ed25519'),
-                          rsa3072: idValue('rsa3072'),
-                          rsa4096: idValue('rsa4096'),
-                          x25519: idValue('x25519'),
-                          secp256k1: idValue('secp256k1'),
-                          secp521r1: idValue('secp521r1'),
-                          sm2: idValue('sm2'),
-                          mldsa65: idValue('mldsa65'),
-                          mlkem768: idValue('mlkem768'),
-                          mldsa44: config.mldsa44 == null
-                              ? null
-                              : idValue('mldsa44'),
-                          mlkem512: config.mlkem512 == null
-                              ? null
-                              : idValue('mlkem512'),
-                        );
                         AppLoaderOverlay.show();
                         try {
                           await SmartCard.processSequence(() async {
@@ -920,14 +864,14 @@ class _PivPageState extends State<PivPage>
                             if (!ok) {
                               Prompts.showPrompt(
                                 S.current.pivAlgorithmIdsUpdateFailed,
-                                ContentThemeColor.danger,
+                                PromptType.danger,
                               );
                               return;
                             }
                             await controller.refreshAfterMutation();
                             Prompts.showPrompt(
                               successMessage,
-                              ContentThemeColor.success,
+                              PromptType.success,
                             );
                             Get.back();
                           });
@@ -959,23 +903,19 @@ class _PivPageState extends State<PivPage>
         onTap: SmartCard.eject,
         controller: validator.getController(field),
         validator: validator.getValidator(field),
-        decoration: InputDecoration(
-          labelText: label,
-          border: outlineInputBorder,
-        ),
+        decoration: InputDecoration(errorMaxLines: 3, labelText: label),
       ),
     );
   }
 
   Widget _buildAlgorithmIdWarning() {
-    final warningColor = contentTheme.warning;
+    final warningColor = Theme.of(context).colorScheme.attention;
     return Container(
       width: double.infinity,
       padding: Spacing.all(12),
       decoration: BoxDecoration(
-        color: warningColor.withValues(alpha: 0.14),
-        border: Border.all(color: warningColor.withValues(alpha: 0.75)),
-        borderRadius: BorderRadius.circular(6),
+        color: Theme.of(context).colorScheme.attentionSoft,
+        borderRadius: ConsoleStyle.control,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -986,15 +926,18 @@ class _PivPageState extends State<PivPage>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CustomizedText.bodyMedium(
+                Text(
                   S.of(context).pivModifyWithCaution,
-                  fontWeight: 700,
-                  color: warningColor,
+                  style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: warningColor,
+                  ),
                 ),
                 Spacing.height(4),
-                CustomizedText.bodySmall(
+                Text(
                   S.of(context).pivAlgorithmIdsWarning,
-                  color: contentTheme.onBackground,
+                  style: Theme.of(context).textTheme.bodySmall!
+                      .copyWith(color: Theme.of(context).colorScheme.onSurface),
                 ),
               ],
             ),
@@ -1051,7 +994,6 @@ class _PivPageState extends State<PivPage>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 AppDialogHeader(title: S.of(context).pivSetPinPukRetries),
-                Divider(height: 0, thickness: 1),
                 Padding(
                   padding: Spacing.all(24),
                   child: Form(
@@ -1059,9 +1001,12 @@ class _PivPageState extends State<PivPage>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        CustomizedText.bodySmall(
+                        Text(
                           S.of(context).pivSetPinPukRetriesPrompt,
-                          color: contentTheme.danger,
+                          style: Theme.of(context).textTheme.bodySmall!
+                              .copyWith(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
                         ),
                         Spacing.height(16),
                         _buildManagementKeyAuthentication(
@@ -1084,7 +1029,6 @@ class _PivPageState extends State<PivPage>
                                 keyboardType: TextInputType.number,
                                 decoration: InputDecoration(
                                   labelText: S.of(context).pivPinRetries,
-                                  border: outlineInputBorder,
                                 ),
                               ),
                             ),
@@ -1098,7 +1042,6 @@ class _PivPageState extends State<PivPage>
                                 keyboardType: TextInputType.number,
                                 decoration: InputDecoration(
                                   labelText: S.of(context).pivPukRetries,
-                                  border: outlineInputBorder,
                                 ),
                               ),
                             ),
@@ -1108,7 +1051,6 @@ class _PivPageState extends State<PivPage>
                     ),
                   ),
                 ),
-                Divider(height: 0, thickness: 1),
                 AppDialogActions(
                   children: [
                     AppDialogAction(
@@ -1118,7 +1060,7 @@ class _PivPageState extends State<PivPage>
                       destructive: false,
                     ),
                     AppDialogAction(
-                      label: S.of(context).save,
+                      label: S.of(context).pivRetryReset,
                       onPressed: () async {
                         if (!validator.validateForm()) return;
                         if (!_validateManagementKeyInput(
@@ -1145,7 +1087,7 @@ class _PivPageState extends State<PivPage>
                             if (result == PivPinRetryResetResult.failed) {
                               Prompts.showPrompt(
                                 S.current.pivSetRetriesFailed,
-                                ContentThemeColor.danger,
+                                PromptType.danger,
                               );
                               return;
                             }
@@ -1158,8 +1100,8 @@ class _PivPageState extends State<PivPage>
                                   ? S.current.pivSetRetriesMetadataFailed
                                   : S.current.pivSetRetriesSuccess,
                               metadataFailed
-                                  ? ContentThemeColor.warning
-                                  : ContentThemeColor.success,
+                                  ? PromptType.warning
+                                  : PromptType.success,
                             );
                             Get.back();
                           });
@@ -1168,7 +1110,7 @@ class _PivPageState extends State<PivPage>
                         }
                       },
                       secondary: false,
-                      destructive: false,
+                      destructive: true,
                     ),
                   ],
                 ),
@@ -1208,7 +1150,6 @@ class _PivPageState extends State<PivPage>
               AppDialogHeader(
                 title: S.of(context).pivEnablePinProtectedManagementKey,
               ),
-              Divider(height: 0, thickness: 1),
               Padding(
                 padding: Spacing.all(24),
                 child: Form(
@@ -1216,13 +1157,16 @@ class _PivPageState extends State<PivPage>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      CustomizedText.bodySmall(
+                      Text(
                         S.of(context).pivEnablePinProtectedManagementKeyPrompt,
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
                       Spacing.height(12),
-                      CustomizedText.bodySmall(
+                      Text(
                         S.of(context).pivPrintedDataWarning,
-                        color: contentTheme.danger,
+                        style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
                       ),
                       Spacing.height(16),
                       _buildManagementKeyAuthentication(
@@ -1237,7 +1181,6 @@ class _PivPageState extends State<PivPage>
                   ),
                 ),
               ),
-              Divider(height: 0, thickness: 1),
               AppDialogActions(
                 children: [
                   AppDialogAction(
@@ -1262,14 +1205,14 @@ class _PivPageState extends State<PivPage>
                               S
                                   .current
                                   .pivEnablePinProtectedManagementKeyFailed,
-                              ContentThemeColor.danger,
+                              PromptType.danger,
                             );
                             return;
                           }
                           await controller.refreshAfterMutation();
                           Prompts.showPrompt(
                             S.current.pivEnablePinProtectedManagementKeySuccess,
-                            ContentThemeColor.success,
+                            PromptType.success,
                           );
                           Get.back();
                         });
@@ -1328,7 +1271,6 @@ class _PivPageState extends State<PivPage>
                 AppDialogHeader(
                   title: S.of(context).pivDisablePinProtectedManagementKey,
                 ),
-                Divider(height: 0, thickness: 1),
                 Padding(
                   padding: Spacing.all(24),
                   child: Form(
@@ -1336,10 +1278,11 @@ class _PivPageState extends State<PivPage>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        CustomizedText.bodySmall(
+                        Text(
                           S
                               .of(context)
                               .pivDisablePinProtectedManagementKeyPrompt,
+                          style: Theme.of(context).textTheme.bodySmall,
                         ),
                         Spacing.height(16),
                         _buildManagementKeyAuthentication(
@@ -1353,51 +1296,37 @@ class _PivPageState extends State<PivPage>
                         Spacing.height(16),
                         const Divider(height: 1),
                         Spacing.height(16),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextFormField(
-                                onTap: SmartCard.eject,
-                                controller: validator.getController(
-                                  'newManagementKey',
+                        _secretField(
+                          validator,
+                          'newManagementKey',
+                          S.of(context).pivNewManagementKey,
+                          readOnly: controller.hasPendingManagementKeyChange,
+                        ),
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: FilledButton(
+                            onPressed: () {
+                              final random = Random.secure();
+                              validator
+                                  .getController('newManagementKey')!
+                                  .text = hex.encode(
+                                List<int>.generate(
+                                  24,
+                                  (_) => random.nextInt(256),
                                 ),
-                                validator: validator.getValidator(
-                                  'newManagementKey',
-                                ),
-                                decoration: InputDecoration(
-                                  labelText: S.of(context).pivNewManagementKey,
-                                  border: outlineInputBorder,
-                                ),
-                              ),
+                              );
+                            },
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(92, 48),
                             ),
-                            Spacing.width(8),
-                            CustomizedButton(
-                              onPressed: () {
-                                final random = Random.secure();
-                                validator
-                                    .getController('newManagementKey')!
-                                    .text = hex.encode(
-                                  List<int>.generate(
-                                    24,
-                                    (_) => random.nextInt(256),
-                                  ),
-                                );
-                              },
-                              elevation: 0,
-                              backgroundColor: ContentThemeColor.primary.color,
-                              minSize: WidgetStatePropertyAll(Size(92, 48)),
-                              child: CustomizedText.labelMedium(
-                                S.of(context).pivRandomManagementKey,
-                                color: ContentThemeColor.primary.onColor,
-                              ),
-                            ),
-                          ],
+                            child: Text(S.of(context).pivRandomManagementKey),
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ),
-                Divider(height: 0, thickness: 1),
                 AppDialogActions(
                   children: [
                     AppDialogAction(
@@ -1437,7 +1366,7 @@ class _PivPageState extends State<PivPage>
                                 S
                                     .current
                                     .pivDisablePinProtectedManagementKeyFailed,
-                                ContentThemeColor.danger,
+                                PromptType.danger,
                               );
                               return;
                             }
@@ -1446,7 +1375,7 @@ class _PivPageState extends State<PivPage>
                               S
                                   .current
                                   .pivDisablePinProtectedManagementKeySuccess,
-                              ContentThemeColor.success,
+                              PromptType.success,
                             );
                             Get.back();
                           });
@@ -1526,15 +1455,15 @@ class _PivPageState extends State<PivPage>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 AppDialogHeader(title: S.of(context).pivChangeManagementKey),
-                Divider(height: 0, thickness: 1),
                 Padding(
                   padding: Spacing.all(24),
                   child: Form(
                     key: validator.formKey,
                     child: Column(
                       children: [
-                        CustomizedText.bodyMedium(
+                        Text(
                           S.of(context).pivChangeManagementKeyPrompt,
+                          style: Theme.of(context).textTheme.bodyMedium,
                         ),
                         if (!controller.hasPendingManagementKeyChange)
                           _buildManagementKeyAuthentication(
@@ -1549,23 +1478,18 @@ class _PivPageState extends State<PivPage>
                             keyLabel: S.of(context).pivOldManagementKey,
                           ),
                         if (controller.hasPendingManagementKeyChange)
-                          TextFormField(
-                            controller: validator.getController('old'),
+                          _secretField(
+                            validator,
+                            'old',
+                            S.of(context).pivOldManagementKey,
                             readOnly: true,
-                            decoration: InputDecoration(
-                              labelText: S.of(context).pivOldManagementKey,
-                              border: outlineInputBorder,
-                            ),
                           ),
                         if (controller.pendingManagementKeyRequiresPin)
                           TextFormField(
                             controller: validator.getController('pin'),
                             validator: validator.getValidator('pin'),
                             obscureText: true,
-                            decoration: InputDecoration(
-                              labelText: 'PIN',
-                              border: outlineInputBorder,
-                            ),
+                            decoration: InputDecoration(labelText: 'PIN'),
                           ),
                         Spacing.height(12),
                         Text(S.of(context).pivManagementKeyChangeSafetyHint),
@@ -1579,53 +1503,42 @@ class _PivPageState extends State<PivPage>
                           ),
                         ],
                         const Divider(height: 32),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextFormField(
-                                onTap: SmartCard.eject,
-                                readOnly:
-                                    controller.hasPendingManagementKeyChange,
-                                controller: validator.getController('new'),
-                                validator: validator.getValidator('new'),
-                                decoration: InputDecoration(
-                                  labelText: S.of(context).pivNewManagementKey,
-                                  border: outlineInputBorder,
-                                ),
-                              ),
+                        _secretField(
+                          validator,
+                          'new',
+                          S.of(context).pivNewManagementKey,
+                          readOnly: controller.hasPendingManagementKeyChange,
+                        ),
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: FilledButton(
+                            onPressed: controller.hasPendingManagementKeyChange
+                                ? null
+                                : () {
+                                    final random = Random.secure();
+                                    final values = List<int>.generate(
+                                      24,
+                                      (i) => random.nextInt(256),
+                                    );
+                                    validator.getController('new')!.text = hex
+                                        .encode(values);
+                                  },
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(92, 48),
                             ),
-                            Spacing.width(8),
-                            CustomizedButton(
-                              onPressed:
-                                  controller.hasPendingManagementKeyChange
-                                  ? null
-                                  : () {
-                                      final random = Random.secure();
-                                      final values = List<int>.generate(
-                                        24,
-                                        (i) => random.nextInt(256),
-                                      );
-                                      validator.getController('new')!.text = hex
-                                          .encode(values);
-                                    },
-                              elevation: 0,
-                              backgroundColor: ContentThemeColor.primary.color,
-                              minSize: WidgetStatePropertyAll(Size(92, 48)),
-                              child: CustomizedText.labelMedium(
-                                S.of(context).pivRandomManagementKey,
-                                color: ContentThemeColor.primary.onColor,
-                              ),
-                            ),
-                          ],
+                            child: Text(S.of(context).pivRandomManagementKey),
+                          ),
                         ),
                         if (!controller.hasPendingManagementKeyChange &&
                             controller.supportsManagementKeyTouchPolicy) ...[
                           Spacing.height(16),
                           Align(
                             alignment: Alignment.centerLeft,
-                            child: CustomizedText.bodySmall(
+                            child: Text(
                               S.of(context).pivTouchPolicy,
-                              fontWeight: 600,
+                              style: Theme.of(context).textTheme.bodySmall!
+                                  .copyWith(fontWeight: FontWeight.w600),
                             ),
                           ),
                           Spacing.height(8),
@@ -1666,7 +1579,6 @@ class _PivPageState extends State<PivPage>
                     ),
                   ),
                 ),
-                Divider(height: 0, thickness: 1),
                 AppDialogActions(
                   children: [
                     AppDialogAction(
@@ -1727,14 +1639,14 @@ class _PivPageState extends State<PivPage>
                           if (result != PivManagementKeyChangeResult.success) {
                             Prompts.showPrompt(
                               _managementKeyChangeMessage(result),
-                              ContentThemeColor.danger,
+                              PromptType.danger,
                             );
                             return;
                           }
                           Navigator.pop(Get.context!);
                           Prompts.showPrompt(
                             S.of(Get.context!).successfullyChanged,
-                            ContentThemeColor.success,
+                            PromptType.success,
                           );
                         } finally {
                           AppLoaderOverlay.hide();
@@ -1778,121 +1690,39 @@ class _PivPageState extends State<PivPage>
         stackTrace: stack,
       );
       if (mounted) {
-        Prompts.showPrompt(S.current.operationFailed, ContentThemeColor.danger);
+        Prompts.showPrompt(S.current.operationFailed, PromptType.danger);
       }
       return false;
     }
   }
 
-  Widget _slotActionGroups(
-    List<(String, String, List<Widget>)> groups,
-  ) => LayoutBuilder(
-    builder: (context, constraints) {
-      final columns = ((constraints.maxWidth + 10) / 220).floor().clamp(
-        1,
-        groups.length,
-      );
-      final width = (constraints.maxWidth - 10 * (columns - 1)) / columns;
-      final textWidth = (width - 28 - 35).clamp(1.0, double.infinity);
-      double measure(String text, TextStyle style) {
-        final painter = TextPainter(
-          text: TextSpan(text: text, style: style),
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-        )..layout(maxWidth: textWidth);
-        final height = painter.height;
-        painter.dispose();
-        return height;
-      }
-
-      final headerHeight = groups
-          .map(
-            (group) =>
-                measure(group.$1, PivStyle.text(context, 14, bold: true)) +
-                5 +
-                measure(group.$2, PivStyle.text(context, 11, secondary: true)),
-          )
-          .reduce(max)
-          .ceilToDouble();
-      return ResponsiveGrid(
-        maxColumns: 4,
-        minWidth: 210,
-        children: [
-          for (final group in groups)
-            _slotActionSection(group.$1, group.$3, headerHeight: headerHeight),
-        ],
-      );
-    },
-  );
-
-  Widget _slotActionSection(
-    String title,
-    List<Widget> actions, {
-    required double headerHeight,
-  }) {
+  Widget _slotActionGroups(List<(String, List<Widget>)> groups) {
     final s = S.of(context);
-    final danger = title == s.pivDangerZone;
-    final (icon, description) = title == s.pivProvisioning
-        ? (Icons.description_outlined, s.pivProvisioningDescription)
-        : title == s.pivExport
-        ? (Icons.file_upload_outlined, s.pivExportDescription)
-        : danger
-        ? (Icons.delete_outline, s.pivDangerDescription)
-        : (Icons.key_outlined, s.pivKeyOperationsDescription);
-    return PivSurface(
-      danger: danger,
-      tinted: !danger,
-      padding: const EdgeInsets.all(14),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minHeight:
-              headerHeight + 18 + 2 * PivStyle.buttonHeight(context) + 10,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              height: headerHeight,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    icon,
-                    size: 23,
-                    color: danger ? const Color(0xffe73550) : PivStyle.primary,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: PivStyle.text(context, 14, bold: true)
-                              .copyWith(
-                                color: danger ? const Color(0xffe73550) : null,
-                              ),
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          description,
-                          style: PivStyle.text(context, 11, secondary: true),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+    return ResponsiveGrid(
+      minWidth: 190,
+      spacing: 16,
+      maxColumns: 4,
+      children: [
+        for (final (title, actions) in groups)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Divider(height: 24, color: PivStyle.border(context)),
+              Text(
+                title,
+                style: PivStyle.text(context, 13, bold: true).copyWith(
+                  color: title == s.pivDangerZone
+                      ? PivStyle.danger(context)
+                      : null,
+                ),
               ),
-            ),
-            const SizedBox(height: 18),
-            ResponsiveGrid(
-              minWidth: 85,
-              maxColumns: danger ? 1 : 2,
-              children: actions,
-            ),
-          ],
-        ),
-      ),
+              for (final action in actions) ...[
+                const SizedBox(height: 8),
+                action,
+              ],
+            ],
+          ),
+      ],
     );
   }
 
@@ -1910,62 +1740,77 @@ class _PivPageState extends State<PivPage>
   Future<void> _showSlotDetailDialog(
     String title,
     String slotNumber,
-    SlotInfo? _,
-  ) async {
+    SlotInfo? _, {
+    PivSlotReview? previous,
+  }) async {
     controller.log.t('Call _PivPageState._showSlotDetailDialog');
     final slotId = int.parse(slotNumber, radix: 16);
-    if (!await _loadSlotDetails(slotId) || !mounted) return;
+    if ((previous == null && !await _loadSlotDetails(slotId)) || !mounted) {
+      return;
+    }
     final slot = controller.slots[slotId];
     final certBytes = controller.certificateBytes[slotId];
     final certificate = controller.certificates[slotId];
-    final isX25519Slot = slot?.algorithm == AlgorithmType.x25519;
+    final isKeyAgreementSlot = slot?.algorithm.isKeyAgreement ?? false;
     final isMlDsaSlot = slot?.algorithm.isMlDsa ?? false;
     final isMlKemSlot = slot?.algorithm.isMlKem ?? false;
-    final canGenerateX25519Key =
-        controller.supportsAlgorithm(AlgorithmType.x25519) &&
-        slotNumber == '9D' &&
-        (slot == null || isX25519Slot);
-    final canGenerateStandaloneKey =
-        controller.supportsAlgorithm(AlgorithmType.mlkem768) ||
-        controller.supportsAlgorithm(AlgorithmType.mlkem512) ||
-        controller.supportsAlgorithm(AlgorithmType.mldsa44) ||
-        canGenerateX25519Key;
-    final hasKnownAlgorithm = slot?.algorithm != AlgorithmType.unknown;
+    final canGenerateStandaloneKey = controller
+        .standaloneAlgorithms(slotNumber)
+        .isNotEmpty;
+    final canUseKey =
+        slot == null || controller.canUseStoredKey(slot.algorithm);
     final canGenerateCsr =
-        hasKnownAlgorithm && !isX25519Slot && !isMlDsaSlot && !isMlKemSlot;
-    final canSelfSign = hasKnownAlgorithm && !isX25519Slot && !isMlKemSlot;
-    final provisioningActions = <Widget>[
+        canUseKey &&
+        !isKeyAgreementSlot &&
+        (!isMlDsaSlot || controller.supportsMlDsaCsr) &&
+        !isMlKemSlot;
+    final canSelfSign = canUseKey && !isKeyAgreementSlot && !isMlKemSlot;
+    final s = S.of(context);
+    final hasCert = controller.hasCertificate(slotId);
+    final empty = slot == null && !hasCert && certBytes == null;
+    final certificates = <(String, IconData, VoidCallback)>[
       if (canGenerateCsr)
-        _slotActionButton(
-          text: S.of(context).pivGenerateCsr,
-          onPressed: () {
+        (
+          s.pivGenerateCsr,
+          Icons.description_outlined,
+          () {
             Navigator.pop(Get.context!);
             _showGenerateDialog(slotNumber, selfSigned: false);
           },
         ),
       if (canSelfSign)
-        _slotActionButton(
-          text: S.of(context).pivSelfSign,
-          onPressed: () {
+        (
+          s.pivSelfSign,
+          Icons.workspace_premium_outlined,
+          () {
             Navigator.pop(Get.context!);
             _showGenerateDialog(slotNumber, selfSigned: true);
           },
         ),
+    ];
+    final keys = <(String, IconData, VoidCallback)>[
       if (canGenerateStandaloneKey)
-        _slotActionButton(
-          text: S.of(context).pivGenerateKey,
-          onPressed: () {
+        (
+          s.pivGenerateKey,
+          Icons.key_outlined,
+          () {
             Navigator.pop(Get.context!);
             _showGenerateKeyDialog(slotNumber);
           },
         ),
-      _slotActionButton(
-        text: S.of(context).pivImport,
-        onPressed: () {
+      (
+        s.pivImport,
+        Icons.file_upload_outlined,
+        () {
           Navigator.pop(Get.context!);
           _showImportDialog(slotNumber);
         },
       ),
+    ];
+    final provisioningActions = <Widget>[
+      if (!empty)
+        for (final (label, _, run) in [...certificates, ...keys])
+          _slotActionButton(text: label, onPressed: run),
     ];
     final exportActions = <Widget>[
       if (controller.publicKeyDerForSlot(slotId) != null)
@@ -1998,41 +1843,55 @@ class _PivPageState extends State<PivPage>
     ];
     final diagnosticActions = <Widget>[
       if (slot != null &&
-          isMlKemSlot &&
+          (isMlKemSlot || isKeyAgreementSlot) &&
           controller.supportsAlgorithm(slot.algorithm))
         _slotActionButton(
-          text: S.of(context).pivDecapsulateFile,
+          text: isKeyAgreementSlot
+              ? S.of(context).pivDeriveSecret
+              : S.of(context).pivDecapsulateFile,
           onPressed: () {
             Navigator.pop(Get.context!);
-            _decapsulateFile(slotNumber, slot.algorithm);
+            _sharedSecretFromFile(slotNumber, slot.algorithm);
           },
         ),
-      if (slot != null &&
-          hasKnownAlgorithm &&
-          slot.algorithm != AlgorithmType.x25519 &&
-          !isMlKemSlot) ...[
+      if (slot != null && canUseKey && !isKeyAgreementSlot && !isMlKemSlot) ...[
         Builder(
           builder: (dialogContext) => _slotActionButton(
             text: S.of(context).pivSignMessage,
-            onPressed: () =>
-                _showMessageSignDialog(dialogContext, slotNumber, slot),
+            onPressed: () => AppDialog.replace(
+              dialogContext,
+              PivSigningDialog.message(
+                sign: (pin, data) =>
+                    controller.signData(slotNumber, slot, pin, data),
+              ),
+              useSafeArea: false,
+            ),
           ),
         ),
         _slotActionButton(
           text: S.of(context).pivSignFile,
           onPressed: () {
             Navigator.pop(Get.context!);
-            _showFileSignDialog(slotNumber, slot);
+            AppDialog.show(
+              PivSigningDialog.file(
+                sign: (pin, data) =>
+                    controller.signData(slotNumber, slot, pin, data),
+                saveFile: (name, signature) => _savePivFile(
+                  name: name,
+                  extension: 'sig',
+                  bytes: signature,
+                ),
+              ),
+            );
           },
         ),
-        if (!isMlDsaSlot)
-          _slotActionButton(
-            text: S.of(context).pivVerifyFile,
-            onPressed: () {
-              Navigator.pop(Get.context!);
-              _showFileVerifyDialog(slot);
-            },
-          ),
+        _slotActionButton(
+          text: S.of(context).pivVerifyFile,
+          onPressed: () {
+            Navigator.pop(Get.context!);
+            _showFileVerifyDialog(slot);
+          },
+        ),
       ],
     ];
     final dangerActions = <Widget>[
@@ -2055,12 +1914,78 @@ class _PivPageState extends State<PivPage>
           },
         ),
     ];
-    final s = S.of(context);
+    final quick = <Widget>[];
+    void promote(List<Widget> actions, String label) {
+      final index = actions.indexWhere(
+        (widget) => widget is PivButton && widget.label == label,
+      );
+      if (index < 0) return;
+      final button = actions.removeAt(index) as PivButton;
+      quick.add(
+        PivButton(
+          width: null,
+          label: button.label,
+          onPressed: button.onPressed,
+          compact: true,
+          primary: quick.isEmpty,
+        ),
+      );
+    }
+
+    if (slotNumber == '9C') promote(diagnosticActions, s.pivSignFile);
+    if (isKeyAgreementSlot || isMlKemSlot) {
+      promote(
+        diagnosticActions,
+        isKeyAgreementSlot ? s.pivDeriveSecret : s.pivDecapsulateFile,
+      );
+    }
+    if (certBytes != null) promote(exportActions, s.pivExportCertificate);
+    if (!empty && slot == null) promote(provisioningActions, s.pivImport);
+    if (quick.isEmpty) promote(diagnosticActions, s.pivSignFile);
+    final groups = [
+      if (provisioningActions.isNotEmpty)
+        (s.pivProvisioning, provisioningActions),
+      if (exportActions.isNotEmpty) (s.pivExport, exportActions),
+      if (diagnosticActions.isNotEmpty) (s.pivDiagnostics, diagnosticActions),
+      if (dangerActions.isNotEmpty) (s.pivDangerZone, dangerActions),
+    ];
+    String comparison(bool same) => same ? s.pivUnchanged : s.pivChanged;
+    String keyComparison(PivSlotReview before) {
+      if (!before.metadataSupported ||
+          (slot != null && slot.public.isEmpty) ||
+          (before.hasKey && before.public.isEmpty)) {
+        return s.pivStatusUnknown;
+      }
+      return comparison(
+        listEquals(before.public, slot?.public ?? const <int>[]),
+      );
+    }
+
+    final spki = certificate == null || slot == null || slot.public.isEmpty
+        ? null
+        : controller.publicKeyForSlot(slot)?.encodedSubjectPublicKeyInfo;
+    final match = spki == null
+        ? null
+        : listEquals(spki, certificate?.subjectPublicKeyInfo);
+    DateTime? date(String? value) {
+      if (value == null) return null;
+      return DateTime.tryParse(value) ??
+          DateFormat('MMM d HH:mm:ss yyyy', 'en').tryParseUtc(
+            value.replaceAll(RegExp(r'\s+'), ' ').split(' +').first,
+          );
+    }
+
+    final now = DateTime.now();
+    final expiry = date(certificate?.notAfter);
+    final expired = expiry?.isBefore(now) ?? false;
+    final future = date(certificate?.notBefore)?.isAfter(now) ?? false;
     final scroll = ScrollController();
     await AppDialog.show(
-      PivDialog(
+      AppDialogSurface(
         child: SizedBox(
-          width: 1040,
+          width: empty
+              ? 420
+              : max(AppDialogWidth.medium, groups.length * 208.0 + 36),
           child: ConstrainedBox(
             constraints: BoxConstraints(
               maxHeight: MediaQuery.of(context).size.height * .90,
@@ -2070,76 +1995,38 @@ class _PivPageState extends State<PivPage>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 20, 16, 18),
+                  padding: const EdgeInsets.fromLTRB(18, 12, 8, 10),
                   child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 60,
-                        height: 60,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: PivStyle.dark(context)
-                              ? const Color(0xff19483e)
-                              : const Color(0xffd7faf0),
-                          borderRadius: BorderRadius.circular(13),
-                        ),
-                        child: Text(
-                          slotNumber,
-                          style: PivStyle.text(context, 24, bold: true),
-                        ),
-                      ),
-                      const SizedBox(width: 20),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Wrap(
+                          spacing: 12,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Wrap(
-                              spacing: 18,
-                              runSpacing: 8,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Text(
-                                  Localizations.localeOf(
-                                            context,
-                                          ).languageCode ==
-                                          'en'
-                                      ? title
-                                      : '${pivSlotDisplayName(title)}（${pivSlotEnglishName(slotNumber)}）',
-                                  style: PivStyle.text(context, 21, bold: true),
-                                ),
-                                PivStatus(
-                                  slot != null || certBytes != null
-                                      ? s.pivStatusConfigured
-                                      : (controller.supportsMetadata
-                                            ? s.pivStatusEmpty
-                                            : s.pivStatusUnknown),
-                                  active: slot != null || certBytes != null,
-                                ),
-                              ],
+                            Text(
+                              '$slotNumber · ${pivSlotDisplayName(title)}',
+                              style: PivStyle.text(context, 19, bold: true),
                             ),
-                            if (slot != null) ...[
-                              const SizedBox(height: 7),
-                              Text(
-                                _slotUsageHint(slotNumber, slot.algorithm),
-                                style: PivStyle.text(
-                                  context,
-                                  12,
-                                  secondary: true,
-                                ),
+                            Text(
+                              pivSlotStatus(
+                                s,
+                                slot,
+                                hasCert,
+                                controller.supportsMetadata,
                               ),
-                            ],
+                              style: PivStyle.text(
+                                context,
+                                13,
+                                secondary: true,
+                              ),
+                            ),
                           ],
                         ),
                       ),
                       IconButton(
                         tooltip: s.close,
                         onPressed: () => Navigator.pop(Get.context!),
-                        icon: Icon(
-                          Icons.close,
-                          size: 20,
-                          color: PivStyle.ink(context),
-                        ),
+                        icon: const Icon(Icons.close),
                       ),
                     ],
                   ),
@@ -2147,184 +2034,241 @@ class _PivPageState extends State<PivPage>
                 Flexible(
                   child: Scrollbar(
                     controller: scroll,
-                    thumbVisibility: true,
+                    thumbVisibility: !empty,
                     child: SingleChildScrollView(
                       controller: scroll,
-                      padding: const EdgeInsets.symmetric(horizontal: 22),
+                      padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (previous != null) ...[
+                            PivSurface(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    s.pivCompared,
+                                    style: PivStyle.text(
+                                      context,
+                                      14,
+                                      bold: true,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${s.pivPublicKey} · ${keyComparison(previous)}',
+                                  ),
+                                  Text(
+                                    '${s.pivCertificate} · ${hasCert && certBytes == null || previous.hasCertificate && previous.certificate == null ? s.pivStatusUnknown : comparison(listEquals(previous.certificate, certBytes))}',
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          if (slot == null ||
+                              (slotNumber == '9C' &&
+                                  !isKeyAgreementSlot &&
+                                  !isMlKemSlot)) ...[
+                            Text(
+                              slot == null
+                                  ? _slotUsageHint(
+                                      slotNumber,
+                                      AlgorithmType.eccp256,
+                                    )
+                                  : s.pivSelectForSigning,
+                              style: PivStyle.text(
+                                context,
+                                13,
+                                secondary: true,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                          ],
                           if (slot != null) ...[
                             PivSlotPolicies(
+                              supportsTouch: controller.supportsTouch,
                               slot: slot,
-                              hasCertificate: certBytes != null,
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 12),
                           ],
-                          PivSurface(
-                            padding: EdgeInsets.zero,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.all(16),
-                                  child: PivSectionHeader(
-                                    icon: Icons.description_outlined,
-                                    title: s.pivCertificateInfo,
-                                    description:
-                                        s.pivCertificateInfoDescription,
-                                    trailing: certBytes == null
-                                        ? null
-                                        : PivButton(
-                                            label: s.pivViewCertificate,
-                                            icon: Icons.description_outlined,
-                                            compact: true,
-                                            onPressed: () =>
-                                                _showCertificatePemDialog(
-                                                  certBytes,
-                                                ),
-                                          ),
+                          if (hasCert) ...[
+                            PivSurface(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    certificate?.subject ??
+                                        s.pivCertificatePresent,
+
+                                    style: PivStyle.text(
+                                      context,
+                                      14,
+                                      bold: true,
+                                    ),
                                   ),
-                                ),
-                                Divider(
-                                  height: 1,
-                                  color: PivStyle.border(context),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    18,
-                                    8,
-                                    18,
-                                    14,
-                                  ),
-                                  child:
-                                      certificate == null || certBytes == null
-                                      ? Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 12,
+                                  if (certificate != null) ...[
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      '${expired
+                                          ? s.pivExpired
+                                          : future
+                                          ? s.pivNotYetValid
+                                          : s.pivCertificateValidTo} · ${future ? certificate.notBefore : expiry?.toUtc().toIso8601String().split("T").first ?? certificate.notAfter}',
+                                      style: PivStyle.text(context, 13)
+                                          .copyWith(
+                                            color: expired || future
+                                                ? PivStyle.danger(context)
+                                                : null,
                                           ),
-                                          child: Text(
-                                            certBytes == null
-                                                ? s.pivNoCertificate
-                                                : s.pivCertificatePresent,
-                                            style: PivStyle.text(
-                                              context,
-                                              13,
-                                              secondary: true,
-                                            ),
-                                          ),
-                                        )
-                                      : ResponsiveGrid(
-                                          minWidth: 360,
-                                          maxColumns: 2,
-                                          children: [
-                                            Column(
-                                              children: [
-                                                _certificateDetail(
-                                                  s.pivCertificateSubject,
-                                                  certificate.subject,
-                                                ),
-                                                _certificateDetail(
-                                                  s.pivCertificateIssuer,
-                                                  certificate.issuer,
-                                                ),
-                                                _certificateDetail(
-                                                  s.pivCertificateSerial,
-                                                  certificate.serialNumber,
-                                                ),
-                                                _certificateDetail(
-                                                  s.pivCertificateValidFrom,
-                                                  certificate.notBefore,
-                                                ),
-                                                _certificateDetail(
-                                                  s.pivCertificateValidTo,
-                                                  certificate.notAfter,
-                                                ),
-                                              ],
-                                            ),
-                                            Column(
-                                              children: [
-                                                _certificateDetail(
-                                                  s.pivPublicKey,
-                                                  _certificateKeySummary(
-                                                    certificate,
-                                                  ),
-                                                ),
-                                                _certificateDetail(
-                                                  s.pivSignatureAlgorithm,
-                                                  certificate
-                                                      .signatureAlgorithmName,
-                                                ),
-                                                _certificateDetail(
-                                                  s.pivSha256Fingerprint,
-                                                  _sha256Fingerprint(certBytes),
-                                                ),
-                                                _certificateDetail(
-                                                  s.pivCertificateSize,
-                                                  _formatBytes(
-                                                    certBytes.length,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ],
+                                    ),
+                                  ],
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    match == null
+                                        ? s.pivNotChecked
+                                        : match
+                                        ? s.pivCertificateMatchesPrivateKey
+                                        : s.pivCertificateMismatchPrivateKey,
+                                    style:
+                                        PivStyle.text(
+                                          context,
+                                          13,
+                                          secondary: true,
+                                        ).copyWith(
+                                          color: match == false
+                                              ? PivStyle.danger(context)
+                                              : null,
                                         ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          PivSurface(
-                            padding: const EdgeInsets.all(14),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                PivSectionHeader(
-                                  icon: Icons.settings_outlined,
-                                  title: s.actions,
-                                  description: s.pivActionsDescription,
-                                ),
-                                const SizedBox(height: 14),
-                                _slotActionGroups([
-                                  (
-                                    s.pivProvisioning,
-                                    s.pivProvisioningDescription,
-                                    provisioningActions,
                                   ),
-                                  if (exportActions.isNotEmpty)
-                                    (
-                                      s.pivExport,
-                                      s.pivExportDescription,
-                                      exportActions,
-                                    ),
-                                  if (diagnosticActions.isNotEmpty)
-                                    (
-                                      s.pivDiagnostics,
-                                      s.pivKeyOperationsDescription,
-                                      diagnosticActions,
-                                    ),
-                                  if (dangerActions.isNotEmpty)
-                                    (
-                                      s.pivDangerZone,
-                                      s.pivDangerDescription,
-                                      dangerActions,
-                                    ),
-                                ]),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          if (quick.isNotEmpty) ...[
+                            Wrap(spacing: 8, runSpacing: 8, children: quick),
+                            const SizedBox(height: 12),
+                          ],
+                          if (slot?.algorithm == AlgorithmType.mldsa87) ...[
+                            Text(
+                              s.pivCertificateExportOnly,
+                              style: PivStyle.text(
+                                context,
+                                13,
+                                secondary: true,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          if (certBytes != null) ...[
+                            ExpansionTile(
+                              tilePadding: EdgeInsets.zero,
+                              title: Text(s.pivCertificateInfo),
+                              children: [
+                                PivButton(
+                                  width: null,
+                                  label: s.pivViewCertificate,
+                                  onPressed: () =>
+                                      _showCertificatePemDialog(certBytes),
+                                ),
+                                if (certificate != null)
+                                  ResponsiveGrid(
+                                    minWidth: 360,
+                                    maxColumns: 2,
+                                    children: [
+                                      Column(
+                                        children: [
+                                          _certificateDetail(
+                                            s.pivCertificateSubject,
+                                            certificate.subject,
+                                          ),
+                                          _certificateDetail(
+                                            s.pivCertificateIssuer,
+                                            certificate.issuer,
+                                          ),
+                                          _certificateDetail(
+                                            s.pivCertificateSerial,
+                                            serialNumberToDecimal(
+                                              certificate.serialNumber,
+                                            ),
+                                          ),
+                                          _certificateDetail(
+                                            s.pivCertificateValidFrom,
+                                            certificate.notBefore,
+                                          ),
+                                          _certificateDetail(
+                                            s.pivCertificateValidTo,
+                                            certificate.notAfter,
+                                          ),
+                                        ],
+                                      ),
+                                      Column(
+                                        children: [
+                                          _certificateDetail(
+                                            s.pivPublicKey,
+                                            _certificateKeySummary(certificate),
+                                          ),
+                                          _certificateDetail(
+                                            s.pivSignatureAlgorithm,
+                                            certificate.signatureAlgorithmName,
+                                          ),
+                                          _certificateDetail(
+                                            s.pivSha256Fingerprint,
+                                            _sha256Fingerprint(certBytes),
+                                          ),
+                                          _certificateDetail(
+                                            s.pivCertificateSize,
+                                            _formatBytes(certBytes.length),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
                               ],
                             ),
-                          ),
+                            const SizedBox(height: 12),
+                          ],
+                          if (empty)
+                            for (final (label, icon, run) in [
+                              ...keys,
+                              ...certificates,
+                            ]) ...[
+                              Divider(
+                                height: 1,
+                                color: PivStyle.border(context),
+                              ),
+                              Builder(
+                                builder: (dialogContext) => ListTile(
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                  ),
+                                  leading: Icon(
+                                    icon,
+                                    size: 20,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
+                                  ),
+                                  title: Text(
+                                    label,
+                                    style: PivStyle.text(context, 14),
+                                  ),
+                                  trailing: Icon(
+                                    Icons.chevron_right,
+                                    size: 18,
+                                    color: PivStyle.muted(context),
+                                  ),
+                                  onTap: () =>
+                                      AppDialogSurface.run(dialogContext, run),
+                                ),
+                              ),
+                            ]
+                          else
+                            _slotActionGroups(groups),
                         ],
                       ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: PivButton(
-                      label: s.close,
-                      onPressed: () => Navigator.pop(Get.context!),
                     ),
                   ),
                 ),
@@ -2388,7 +2332,7 @@ class _PivPageState extends State<PivPage>
     final s = S.of(context);
     final pem = _certificatePem(bytes);
     AppDialog.show(
-      PivDialog(
+      AppDialogSurface(
         child: SizedBox(
           width: 720,
           child: ConstrainedBox(
@@ -2423,9 +2367,8 @@ class _PivPageState extends State<PivPage>
                     runSpacing: 8,
                     children: [
                       PivButton(
-                        label: MaterialLocalizations.of(
-                          context,
-                        ).copyButtonLabel,
+                        label: MaterialLocalizations.of(context)
+                            .copyButtonLabel,
                         icon: Icons.copy_outlined,
                         onPressed: () => Prompts.copyText(pem),
                       ),
@@ -2455,7 +2398,6 @@ class _PivPageState extends State<PivPage>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AppDialogHeader(title: S.of(context).pivExportCertificate),
-              Divider(height: 0, thickness: 1),
               AppDialogActions(
                 children: [
                   AppDialogAction(
@@ -2506,7 +2448,7 @@ class _PivPageState extends State<PivPage>
     if (publicKey == null) {
       Prompts.showPrompt(
         S.of(context).pivNoPublicKeyAvailable,
-        ContentThemeColor.danger,
+        PromptType.danger,
       );
       return;
     }
@@ -2525,20 +2467,20 @@ class _PivPageState extends State<PivPage>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AppDialogHeader(title: S.of(context).pivExportPublicKey),
-              Divider(height: 0, thickness: 1),
               Padding(
                 padding: Spacing.all(24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    CustomizedText.bodySmall(
+                    Text(
                       S.of(context).pivAlgorithmValue(algorithm),
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                     Spacing.height(16),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        CustomizedButton.rounded(
+                        FilledButton(
                           onPressed: () async {
                             final saved = await _savePivFile(
                               name: 'public-key',
@@ -2549,16 +2491,10 @@ class _PivPageState extends State<PivPage>
                               Get.back();
                             }
                           },
-                          elevation: 0,
-                          padding: Spacing.xy(20, 16),
-                          backgroundColor: contentTheme.primary,
-                          child: CustomizedText.labelMedium(
-                            'DER',
-                            color: contentTheme.onPrimary,
-                          ),
+                          child: Text('DER'),
                         ),
                         Spacing.width(12),
-                        CustomizedButton.rounded(
+                        FilledButton(
                           onPressed: () async {
                             final saved = await _savePivFile(
                               name: 'public-key',
@@ -2570,13 +2506,7 @@ class _PivPageState extends State<PivPage>
                               Get.back();
                             }
                           },
-                          elevation: 0,
-                          padding: Spacing.xy(20, 16),
-                          backgroundColor: contentTheme.primary,
-                          child: CustomizedText.labelMedium(
-                            'PEM',
-                            color: contentTheme.onPrimary,
-                          ),
+                          child: Text('PEM'),
                         ),
                       ],
                     ),
@@ -2590,178 +2520,40 @@ class _PivPageState extends State<PivPage>
     );
   }
 
-  void _showMessageSignDialog(
-    BuildContext currentDialogContext,
-    String slotNumber,
-    SlotInfo slot,
-  ) {
-    controller.log.t('Call _PivPageState._showMessageSignDialog');
-    FormValidator validator = FormValidator();
-    validator.addField(
-      'pin',
-      required: true,
-      controller: TextEditingController(),
-      validators: [LengthValidator(min: 6, max: 8)],
-    );
-    validator.addField(
-      'message',
-      required: true,
-      controller: TextEditingController(text: 'hello canokey'),
-    );
-    final signature = ''.obs;
-
-    final dialog = KeyboardSafeDialog(
-      managesOwnScrolling: true,
-      useCompositedKeyboardMotion: true,
-      child: SizedBox(
-        width: AppDialogWidth.medium,
-        child: AppDialogColumn(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AppDialogHeader(title: S.of(context).pivSignMessage),
-            Divider(height: 0, thickness: 1),
-            Padding(
-              padding: Spacing.all(24),
-              child: Form(
-                key: validator.formKey,
-                child: Column(
-                  children: [
-                    TextFormField(
-                      onTap: SmartCard.eject,
-                      obscureText: true,
-                      controller: validator.getController('pin'),
-                      validator: validator.getValidator('pin'),
-                      decoration: InputDecoration(
-                        labelText: 'PIN',
-                        border: outlineInputBorder,
-                      ),
-                    ),
-                    Spacing.height(16),
-                    TextFormField(
-                      controller: validator.getController('message'),
-                      validator: validator.getValidator('message'),
-                      maxLines: 3,
-                      decoration: InputDecoration(
-                        labelText: S.of(context).pivMessage,
-                        border: outlineInputBorder,
-                      ),
-                    ),
-                    Obx(
-                      () => signature.value.isEmpty
-                          ? SizedBox.shrink()
-                          : Column(
-                              children: [
-                                Spacing.height(16),
-                                Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: CustomizedText.bodyMedium(
-                                    S.of(context).pivSignatureHex,
-                                    fontWeight: 600,
-                                  ),
-                                ),
-                                Spacing.height(8),
-                                Container(
-                                  width: double.infinity,
-                                  constraints: BoxConstraints(maxHeight: 120),
-                                  padding: Spacing.all(12),
-                                  decoration: BoxDecoration(
-                                    border: Border.all(
-                                      color: contentTheme.cardBorder,
-                                    ),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: SingleChildScrollView(
-                                    child: SelectableText(signature.value),
-                                  ),
-                                ),
-                              ],
-                            ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Divider(height: 0, thickness: 1),
-            AppDialogActions(
-              children: [
-                AppDialogAction(
-                  label: S.of(context).cancel,
-                  onPressed: () => Get.back(),
-                  secondary: true,
-                  destructive: false,
-                ),
-                AppDialogAction(
-                  label: S.of(context).pivSign,
-                  onPressed: () async {
-                    if (!validator.validateForm()) return;
-                    AppLoaderOverlay.show();
-                    try {
-                      final result = await controller.signData(
-                        slotNumber,
-                        slot,
-                        validator.getController('pin')!.text,
-                        Uint8List.fromList(
-                          utf8.encode(validator.getController('message')!.text),
-                        ),
-                      );
-                      if (result == null) {
-                        Prompts.showPrompt(
-                          S.current.pivMessageSigningFailed,
-                          ContentThemeColor.danger,
-                        );
-                        return;
-                      }
-                      signature.value = hex.encode(result);
-                    } finally {
-                      AppLoaderOverlay.hide();
-                    }
-                  },
-                  secondary: false,
-                  destructive: false,
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-    AppDialog.replace(currentDialogContext, dialog, useSafeArea: false);
-  }
-
-  Future<void> _decapsulateFile(
+  Future<void> _sharedSecretFromFile(
     String slotNumber,
     AlgorithmType algorithm,
   ) async {
     final files = await FilePicker.pickFiles();
     final file = files.firstOrNull;
     if (file == null || !mounted) return;
-    final ciphertext = await file.xFile.readAsBytes();
+    final input = await file.xFile.readAsBytes();
     if (!mounted) return;
     final s = S.of(context);
-    final length = algorithm.ciphertextLength!;
-    if (ciphertext.length != length) {
+    final length = algorithm.peerLength ?? algorithm.ciphertextLength!;
+    if (input.length != length) {
       Prompts.showPrompt(
-        s.pivInvalidCiphertextLength(length),
-        ContentThemeColor.danger,
+        algorithm.isKeyAgreement
+            ? s.pivInvalidPeerLength(length)
+            : s.pivInvalidCiphertextLength(length),
+        PromptType.danger,
       );
       return;
     }
     final navigator = Navigator.of(context);
     InputPinDialog.show(
-      title: s.pivDecapsulateFile,
+      title: algorithm.isKeyAgreement
+          ? s.pivDeriveSecret
+          : s.pivDecapsulateFile,
       label: 'PIN',
       prompt: s.pivOperationRequiresPin,
       validators: [LengthValidator(min: 6, max: 8)],
       onSubmit: (pin, _) async {
-        final secret = await controller.decapsulate(
-          slotNumber,
-          pin,
-          ciphertext,
-          algorithm,
-        );
+        final secret = algorithm.isKeyAgreement
+            ? await controller.deriveSecret(slotNumber, pin, input, algorithm)
+            : await controller.decapsulate(slotNumber, pin, input, algorithm);
         if (secret == null) {
-          Prompts.showPrompt(s.operationFailed, ContentThemeColor.danger);
+          Prompts.showPrompt(s.operationFailed, PromptType.danger);
           return;
         }
         try {
@@ -2779,147 +2571,6 @@ class _PivPageState extends State<PivPage>
           secret.fillRange(0, secret.length, 0);
         }
       },
-    );
-  }
-
-  void _showFileSignDialog(String slotNumber, SlotInfo slot) {
-    controller.log.t('Call _PivPageState._showFileSignDialog');
-    FormValidator validator = FormValidator();
-    validator.addField(
-      'pin',
-      required: true,
-      controller: TextEditingController(),
-      validators: [LengthValidator(min: 6, max: 8)],
-    );
-    final selectedFileName = ''.obs;
-    Uint8List? selectedBytes;
-
-    AppDialog.show(
-      KeyboardSafeDialog(
-        managesOwnScrolling: true,
-        child: Obx(
-          () => SizedBox(
-            width: AppDialogWidth.medium,
-            child: AppDialogColumn(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppDialogHeader(title: S.of(context).pivSignFile),
-                Divider(height: 0, thickness: 1),
-                Padding(
-                  padding: Spacing.all(24),
-                  child: Form(
-                    key: validator.formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        CustomizedText.bodySmall(
-                          S.of(context).pivSignFilePrompt,
-                        ),
-                        Spacing.height(16),
-                        TextFormField(
-                          autofocus: true,
-                          onTap: SmartCard.eject,
-                          obscureText: true,
-                          controller: validator.getController('pin'),
-                          validator: validator.getValidator('pin'),
-                          decoration: InputDecoration(
-                            labelText: 'PIN',
-                            border: outlineInputBorder,
-                          ),
-                        ),
-                        Spacing.height(16),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: CustomizedText.bodyMedium(
-                                selectedFileName.value.isEmpty
-                                    ? S.of(context).pivNoFileSelected
-                                    : selectedFileName.value,
-                              ),
-                            ),
-                            Spacing.width(12),
-                            CustomizedButton.rounded(
-                              onPressed: () async {
-                                final result = await FilePicker.pickFiles();
-                                final file = result.firstOrNull;
-                                if (file == null) return;
-                                selectedFileName.value = file.name;
-                                selectedBytes = await file.xFile.readAsBytes();
-                              },
-                              elevation: 0,
-                              backgroundColor: contentTheme.primary,
-                              child: CustomizedText.labelMedium(
-                                S.of(context).select,
-                                color: contentTheme.onPrimary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Divider(height: 0, thickness: 1),
-                AppDialogActions(
-                  children: [
-                    AppDialogAction(
-                      label: S.of(context).cancel,
-                      onPressed: () => Get.back(),
-                      secondary: true,
-                      destructive: false,
-                    ),
-                    AppDialogAction(
-                      label: S.of(context).pivSign,
-                      onPressed: () async {
-                        if (!validator.validateForm()) return;
-                        final data = selectedBytes;
-                        if (data == null) {
-                          Prompts.showPrompt(
-                            S.of(context).pivSelectFileFirst,
-                            ContentThemeColor.danger,
-                          );
-                          return;
-                        }
-                        AppLoaderOverlay.show();
-                        try {
-                          final signature = await controller.signData(
-                            slotNumber,
-                            slot,
-                            validator.getController('pin')!.text,
-                            data,
-                          );
-                          if (signature == null) {
-                            Prompts.showPrompt(
-                              S.current.pivFileSigningFailed,
-                              ContentThemeColor.danger,
-                            );
-                            return;
-                          }
-                          final saved = await _savePivFile(
-                            name: selectedFileName.value.isEmpty
-                                ? 'signature'
-                                : selectedFileName.value,
-                            extension: 'sig',
-                            bytes: signature,
-                          );
-                          if (saved) {
-                            Get.back();
-                          }
-                        } finally {
-                          AppLoaderOverlay.hide();
-                        }
-                      },
-                      secondary: false,
-                      destructive: false,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 
@@ -2941,14 +2592,14 @@ class _PivPageState extends State<PivPage>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 AppDialogHeader(title: S.of(context).pivVerifyFileSignature),
-                Divider(height: 0, thickness: 1),
                 Padding(
                   padding: Spacing.all(24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      CustomizedText.bodySmall(
+                      Text(
                         S.of(context).pivVerifyFileSignaturePrompt,
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
                       Spacing.height(16),
                       _buildFilePickerRow(
@@ -2978,19 +2629,21 @@ class _PivPageState extends State<PivPage>
                       ),
                       if (verifyResult.value.isNotEmpty) ...[
                         Spacing.height(16),
-                        CustomizedText.bodyMedium(
+                        Text(
                           verifyResult.value,
-                          color:
-                              verifyResult.value ==
-                                  S.current.pivSignatureVerified
-                              ? contentTheme.success
-                              : contentTheme.danger,
+                          style: Theme.of(context).textTheme.bodyMedium!
+                              .copyWith(
+                                color:
+                                    verifyResult.value ==
+                                        S.current.pivSignatureVerified
+                                    ? Theme.of(context).colorScheme.primary
+                                    : Theme.of(context).colorScheme.error,
+                              ),
                         ),
                       ],
                     ],
                   ),
                 ),
-                Divider(height: 0, thickness: 1),
                 AppDialogActions(
                   children: [
                     AppDialogAction(
@@ -3007,7 +2660,7 @@ class _PivPageState extends State<PivPage>
                         if (data == null || signature == null) {
                           Prompts.showPrompt(
                             S.of(context).pivSelectFileAndSignatureFirst,
-                            ContentThemeColor.danger,
+                            PromptType.danger,
                           );
                           return;
                         }
@@ -3044,30 +2697,28 @@ class _PivPageState extends State<PivPage>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CustomizedText.bodySmall(label, fontWeight: 600),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.bodySmall!
+                    .copyWith(fontWeight: FontWeight.w600),
+              ),
               Spacing.height(4),
-              CustomizedText.bodyMedium(
+              Text(
                 value.isEmpty ? S.of(context).pivNotSelected : value,
+                style: Theme.of(context).textTheme.bodyMedium,
               ),
             ],
           ),
         ),
         Spacing.width(12),
-        CustomizedButton.rounded(
-          onPressed: onPick,
-          elevation: 0,
-          backgroundColor: contentTheme.primary,
-          child: CustomizedText.labelMedium(
-            S.of(context).select,
-            color: contentTheme.onPrimary,
-          ),
-        ),
+        FilledButton(onPressed: onPick, child: Text(S.of(context).select)),
       ],
     );
   }
 
   void _showImportDialog(String slotNumber) {
     controller.log.t('Call _PivPageState._showImportDialog');
+    final review = controller.reviewSlot(slotNumber);
     Rx<int> step = 0.obs;
     Rx<bool> hasCert = false.obs;
     Rx<bool> hasKey = false.obs;
@@ -3109,6 +2760,18 @@ class _PivPageState extends State<PivPage>
     AlgorithmType? selectedAlgorithm() =>
         pqSeed?.$1 ?? _selectedImportAlgorithm(privateKey);
 
+    PivChangeSummary summary() => PivChangeSummary(
+      review: review,
+      pinPolicy: hasKey.value ? pinPolicy : null,
+      touchPolicy: hasKey.value && controller.supportsTouch
+          ? touchPolicy
+          : null,
+      importing: true,
+      writesKey: hasKey.value,
+      writesCert: hasCert.value,
+      algorithm: selectedAlgorithm(),
+    );
+
     bool certificateMatchesSelectedKey() {
       if (certBytes == null || privateKey == null) {
         return true;
@@ -3121,7 +2784,7 @@ class _PivPageState extends State<PivPage>
 
     bool validateSelectedImport() {
       if (importErrors.isNotEmpty) {
-        Prompts.showPrompt(importErrors.first, ContentThemeColor.danger);
+        Prompts.showPrompt(importErrors.first, PromptType.danger);
         return false;
       }
       return true;
@@ -3139,7 +2802,11 @@ class _PivPageState extends State<PivPage>
         );
       }
 
-      if (slotNumber != '9D' && algorithm == AlgorithmType.x25519) {
+      if (certBytes != null && !controller.certificateFits(certBytes!)) {
+        importErrors.add(S.of(context).pivCertificateTooLarge);
+      }
+      if (!controller.canProvisionAgreementKey(slotNumber) &&
+          algorithm?.isKeyAgreement == true) {
         importErrors.add(S.of(context).pivX25519OnlyIn9D);
       }
       if (certBytes != null &&
@@ -3147,7 +2814,7 @@ class _PivPageState extends State<PivPage>
           !certificateMatchesSelectedKey()) {
         importErrors.add(S.of(context).pivCertificateDoesNotMatchPrivateKey);
       }
-      if (certBytes != null && algorithm == AlgorithmType.x25519) {
+      if (certBytes != null && algorithm?.isKeyAgreement == true) {
         importErrors.add(S.of(context).pivX25519CannotUseCertificate);
       }
 
@@ -3158,7 +2825,19 @@ class _PivPageState extends State<PivPage>
         importWarnings.add(S.of(context).pivImportWillReplaceCertificate);
       }
       if (certBytes != null && !hasKey.value && _slotHasKey(slotNumber)) {
-        importWarnings.add(S.of(context).pivCertificateOnlyKeepsPrivateKey);
+        final key = controller.slots[review.id];
+        final spki = key == null || key.public.isEmpty
+            ? null
+            : controller.publicKeyForSlot(key)?.encodedSubjectPublicKeyInfo;
+        if (spki != null && !listEquals(spki, cert?.subjectPublicKeyInfo)) {
+          importErrors.add(S.of(context).pivCertificateDoesNotMatchPrivateKey);
+        } else {
+          importWarnings.add(
+            spki == null
+                ? S.of(context).pivNotChecked
+                : S.of(context).pivCertificateOnlyKeepsPrivateKey,
+          );
+        }
       }
       if (certBytes == null &&
           hasKey.value &&
@@ -3169,56 +2848,42 @@ class _PivPageState extends State<PivPage>
 
     Future<void> nextStep() async {
       if (step.value == 0) {
-        if (!authValidator.validateForm()) return;
-        if (!_validateManagementKeyInput(
-          authValidator,
-          'managementKey',
-          usePinOnly,
-        )) {
-          return;
-        }
-        setState(() => step.value++);
-        return;
-      }
-      if (step.value == 1) {
         if (!hasCert.value && !hasKey.value) {
           Prompts.showPrompt(
             S.of(context).pivSelectCertificateOrKeyFirst,
-            ContentThemeColor.danger,
+            PromptType.danger,
           );
           return;
         }
         if (!validateSelectedImport()) {
           return;
         }
-        setState(() => step.value++);
+        step.value = hasKey.value ? 1 : 2;
         return;
       }
-      if (step.value == 2) {
-        setState(() => step.value++);
+      if (step.value < 3) {
+        step.value++;
         return;
       }
-
-      if (!validateSelectedImport()) {
-        return;
-      }
-
-      if (hasKey.value &&
-          !await _confirmOverwriteKey(
-            slotNumber: slotNumber,
-            action: S.of(context).pivImportingPrivateKey,
+      if (!validateSelectedImport() ||
+          !authValidator.validateForm() ||
+          !_validateManagementKeyInput(
+            authValidator,
+            'managementKey',
+            usePinOnly,
           )) {
         return;
       }
-
-      AppLoaderOverlay.show();
+      if (!await _confirmChanges(summary())) return;
       final seed = pqSeed;
       final seedCopy = seed == null
           ? null
           : (seed.$1, Uint8List.fromList(seed.$2));
       try {
-        await SmartCard.processSequence(() async {
-          final importSuccess = await controller.importAuthenticated(
+        await _submitSlot<bool>(
+          review,
+          () => controller.importAuthenticated(
+            review: review,
             slot: slotNumber,
             pin: authValidator.getController('pin')!.text,
             managementKey: authValidator.getController('managementKey')!.text,
@@ -3228,25 +2893,12 @@ class _PivPageState extends State<PivPage>
             cert: certBytes,
             pinPolicy: pinPolicy,
             touchPolicy: touchPolicy,
-          );
-          if (!importSuccess) {
-            Prompts.showPrompt(
-              S.current.pivImportFailed,
-              ContentThemeColor.danger,
-            );
-            return;
-          }
-
-          await controller.refreshAfterMutation();
-          Prompts.showPrompt(
-            S.current.pivImportSucceeded,
-            ContentThemeColor.success,
-          );
-          Navigator.pop(Get.context!);
-        });
+          ),
+          S.current.pivImportFailed,
+          success: S.current.pivImportSucceeded,
+        );
       } finally {
         seedCopy?.$2.fillRange(0, seedCopy.$2.length, 0);
-        AppLoaderOverlay.hide();
       }
     }
 
@@ -3254,7 +2906,7 @@ class _PivPageState extends State<PivPage>
       if (step.value == 0) {
         Get.back();
       } else if (step.value > 0) {
-        setState(() => step.value--);
+        step.value = step.value == 2 && !hasKey.value ? 0 : step.value - 1;
       }
     }
 
@@ -3340,174 +2992,154 @@ class _PivPageState extends State<PivPage>
     AppDialog.show(
       AppDialogSurface(
         child: Obx(
-          () => SizedBox(
-            width: AppDialogWidth.medium,
-            child: Stepper(
-              currentStep: step.value,
-              onStepContinue: nextStep,
-              onStepCancel: prevStep,
-              controlsBuilder: (BuildContext context, ControlsDetails details) {
-                return Row(
-                  children: <Widget>[
-                    CustomizedButton.rounded(
-                      onPressed: () => AppDialogSurface.run(context, nextStep),
-                      elevation: 0,
-                      backgroundColor: ContentThemeColor.primary.color,
-                      child: CustomizedText.labelMedium(
-                        step.value == 3
-                            ? S.of(context).pivImport
-                            : S.of(context).next,
-                        color: ContentThemeColor.primary.onColor,
-                      ),
-                    ),
-                    Spacing.width(12),
-                    CustomizedButton.rounded(
-                      onPressed: details.onStepCancel,
-                      elevation: 0,
-                      backgroundColor: ContentThemeColor.secondary.color,
-                      child: CustomizedText.labelMedium(
-                        step.value == 0
-                            ? S.of(context).cancel
-                            : S.of(context).back,
-                        color: ContentThemeColor.secondary.onColor,
-                      ),
-                    ),
-                  ],
-                );
-              },
-              steps: [
-                Step(
-                  title: Text(S.of(context).pivVerifyPinAndManagementKey),
-                  content: StatefulBuilder(
-                    builder: (context, setDialogState) => Form(
-                      key: authValidator.formKey,
-                      child: Column(
-                        children: [
-                          _buildManagementKeyAuthentication(
-                            validator: authValidator,
-                            keyField: 'managementKey',
-                            usePinOnly: usePinOnly,
-                            onChanged: (value) =>
-                                setDialogState(() => usePinOnly = value),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Step(
-                  title: Text(S.of(context).pivSelectFile),
-                  content: InkWell(
-                    onTap: () async {
-                      final result = await FilePicker.pickFiles();
-                      final file = result.firstOrNull;
-                      if (file != null) {
-                        final bytes = await file.xFile.readAsBytes();
-                        if (importDialogClosed) {
-                          bytes.fillRange(0, bytes.length, 0);
-                          return;
-                        }
-                        selected.value = true;
-                        parseImportFile(bytes);
-                        if (hasKey.value && hasCert.value) {
-                          await nextStep();
-                        }
+          () => PivFormSteps(
+            title: '$slotNumber · ${S.of(context).pivImport}',
+            current: step.value == 0 || hasKey.value
+                ? step.value
+                : step.value - 1,
+            next: nextStep,
+            back: prevStep,
+            submit: S.of(context).pivImport,
+            steps: [
+              Step(
+                title: Text(S.of(context).pivSelectFile),
+                content: InkWell(
+                  onTap: () async {
+                    final result = await FilePicker.pickFiles();
+                    final file = result.firstOrNull;
+                    if (file != null) {
+                      final bytes = await file.xFile.readAsBytes();
+                      if (importDialogClosed) {
+                        bytes.fillRange(0, bytes.length, 0);
+                        return;
                       }
-                    },
-                    child: CustomizedContainer.bordered(
-                      child: Center(
-                        heightFactor: 1.2,
-                        child: Padding(
-                          padding: Spacing.all(8),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Icon(LucideIcons.uploadCloud, size: 24),
-                              CustomizedContainer(
-                                width: 340,
-                                alignment: Alignment.center,
-                                paddingAll: 0,
-                                child: CustomizedText.titleMedium(
-                                  S.of(context).pivSelectFilePrompt,
-                                  fontWeight: 600,
-                                  muted: true,
-                                  fontSize: 18,
+                      selected.value = true;
+                      parseImportFile(bytes);
+                      if (hasKey.value && hasCert.value) {
+                        await nextStep();
+                      }
+                    }
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      borderRadius: ConsoleStyle.control,
+                      border: Border.all(
+                        color: Theme.of(context).colorScheme.outline,
+                      ),
+                    ),
+                    child: Center(
+                      heightFactor: 1.2,
+                      child: Padding(
+                        padding: Spacing.all(8),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Icon(LucideIcons.uploadCloud, size: 24),
+                            SizedBox(
+                              width: 340,
+                              child: Text(
+                                S.of(context).pivSelectFilePrompt,
+                                style: Theme.of(context).textTheme.titleMedium!
+                                    .copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                    ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                            if (selected.value &&
+                                !hasCert.value &&
+                                !hasKey.value)
+                              Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Text(
+                                  parseMessage.value.isEmpty
+                                      ? S.of(context).pivSelectFileHint
+                                      : parseMessage.value,
+                                  style: Theme.of(context).textTheme.bodyMedium!
+                                      .copyWith(
+                                        fontWeight: FontWeight.w500,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .error,
+                                      ),
                                   textAlign: TextAlign.center,
                                 ),
                               ),
-                              if (selected.value &&
-                                  !hasCert.value &&
-                                  !hasKey.value)
-                                CustomizedContainer(
-                                  alignment: Alignment.center,
-                                  child: CustomizedText.titleMedium(
-                                    parseMessage.value.isEmpty
-                                        ? S.of(context).pivSelectFileHint
-                                        : parseMessage.value,
-                                    muted: true,
-                                    fontWeight: 500,
-                                    fontSize: 12,
-                                    textAlign: TextAlign.center,
-                                    color: contentTheme.danger,
-                                  ),
-                                ),
-                              if (importErrors.isNotEmpty) ...[
-                                Spacing.height(8),
-                                for (final message in importErrors)
-                                  CustomizedText.bodySmall(
-                                    message,
-                                    color: contentTheme.danger,
-                                    textAlign: TextAlign.center,
-                                  ),
-                              ],
-                              if (importErrors.isEmpty &&
-                                  importWarnings.isNotEmpty) ...[
-                                Spacing.height(8),
-                                for (final message in importWarnings)
-                                  CustomizedText.bodySmall(
-                                    message,
-                                    color: contentTheme.warning,
-                                    textAlign: TextAlign.center,
-                                  ),
-                              ],
-                              if (hasKey.value && pqSeed != null)
-                                Text(keySummary()),
-                              if (seedAlgorithms.isNotEmpty)
-                                PopupMenuButton<AlgorithmType>(
-                                  onSelected: pickSeed,
-                                  itemBuilder: (context) => [
-                                    for (final algorithm in seedAlgorithms)
-                                      PopupMenuItem(
-                                        value: algorithm,
-                                        child: Text(
-                                          '${algorithm.label} (${_formatBytes(algorithm.seedLength!)})',
-                                        ),
+                            if (importErrors.isNotEmpty) ...[
+                              Spacing.height(8),
+                              for (final message in importErrors)
+                                Text(
+                                  message,
+                                  style: Theme.of(context).textTheme.bodySmall!
+                                      .copyWith(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .error,
                                       ),
-                                  ],
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(8),
-                                    child: Text(
-                                      S.of(context).pivSelectSeedFile,
-                                    ),
-                                  ),
+                                  textAlign: TextAlign.center,
                                 ),
                             ],
-                          ),
+                            if (importErrors.isEmpty &&
+                                importWarnings.isNotEmpty) ...[
+                              Spacing.height(8),
+                              for (final message in importWarnings)
+                                Text(
+                                  message,
+                                  style: Theme.of(context).textTheme.bodySmall!
+                                      .copyWith(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .attention,
+                                      ),
+                                  textAlign: TextAlign.center,
+                                ),
+                            ],
+                            if (hasKey.value && pqSeed != null)
+                              Text(keySummary()),
+                            if (seedAlgorithms.isNotEmpty)
+                              PopupMenuButton<AlgorithmType>(
+                                onSelected: pickSeed,
+                                itemBuilder: (context) => [
+                                  for (final algorithm in seedAlgorithms)
+                                    PopupMenuItem(
+                                      value: algorithm,
+                                      child: Text(
+                                        '${algorithm.label} (${_formatBytes(algorithm.seedLength!)})',
+                                      ),
+                                    ),
+                                ],
+                                child: Padding(
+                                  padding: const EdgeInsets.all(8),
+                                  child: Text(S.of(context).pivSelectSeedFile),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ),
                   ),
                 ),
+              ),
+              if (hasKey.value)
                 Step(
-                  title: Text(S.of(context).pivPinAndTouchPolicy),
+                  title: Text(
+                    controller.supportsTouch
+                        ? S.of(context).pivPinAndTouchPolicy
+                        : S.of(context).pivPinPolicy,
+                  ),
                   content: Column(
                     children: [
-                      CustomizedText.bodySmall(
+                      Text(
                         _slotUsageHint(
                           slotNumber,
                           selectedAlgorithm() ?? AlgorithmType.eccp256,
                         ),
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
                       Spacing.height(12),
                       DropdownButtonFormField(
@@ -3526,87 +3158,93 @@ class _PivPageState extends State<PivPage>
                         decoration: InputDecoration(
                           labelText: S.of(context).pivPinPolicy,
                         ),
-                        dropdownColor: contentTheme.background,
+                        dropdownColor: Theme.of(context).colorScheme.surface,
                       ),
-                      Spacing.height(12),
-                      DropdownButtonFormField(
-                        initialValue: touchPolicy,
-                        items:
-                            [
-                                  TouchPolicy.never,
-                                  TouchPolicy.cached,
-                                  TouchPolicy.always,
-                                ]
-                                .map(
-                                  (e) => DropdownMenuItem(
-                                    value: e,
-                                    child: Text(e.toString()),
-                                  ),
-                                )
-                                .toList(),
-                        onChanged: (value) =>
-                            setState(() => touchPolicy = value!),
-                        decoration: InputDecoration(
-                          labelText: S.of(context).pivTouchPolicy,
-                        ),
-                        dropdownColor: contentTheme.background,
-                      ),
-                    ],
-                  ),
-                ),
-                Step(
-                  title: Text(S.of(context).pivReview),
-                  content: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      CustomizedText.bodyMedium(
-                        '${S.of(context).pivPrivateKey}: ${hasKey.value ? keySummary() : S.of(context).pivEmpty}',
-                      ),
-                      Spacing.height(8),
-                      if (cert != null)
-                        CustomizedText.bodyMedium(
-                          '${S.of(context).pivCertificate}: ${cert!.subject != "" ? cert!.subject : S.of(context).pivEmpty}',
-                        ),
-                      if (cert != null) ...[
-                        Spacing.height(8),
-                        CustomizedText.bodyMedium(
-                          '${S.of(context).pivCertificateKey}: ${_certificateKeySummary(cert!)}',
-                        ),
-                      ],
-                      if (certBytes != null && hasKey.value) ...[
-                        Spacing.height(8),
-                        CustomizedText.bodyMedium(
-                          certificateMatchesSelectedKey()
-                              ? S.of(context).pivCertificateMatchesPrivateKey
-                              : S.of(context).pivCertificateMismatchPrivateKey,
-                          color: certificateMatchesSelectedKey()
-                              ? contentTheme.success
-                              : contentTheme.danger,
-                        ),
-                      ],
-                      if (importWarnings.isNotEmpty) ...[
+                      if (controller.supportsTouch) ...[
                         Spacing.height(12),
-                        for (final message in importWarnings) ...[
-                          CustomizedText.bodySmall(
-                            message,
-                            color: contentTheme.warning,
+                        DropdownButtonFormField(
+                          initialValue: touchPolicy,
+                          items:
+                              [
+                                    TouchPolicy.never,
+                                    TouchPolicy.cached,
+                                    TouchPolicy.always,
+                                  ]
+                                  .map(
+                                    (e) => DropdownMenuItem(
+                                      value: e,
+                                      child: Text(e.toString()),
+                                    ),
+                                  )
+                                  .toList(),
+                          onChanged: (value) =>
+                              setState(() => touchPolicy = value!),
+                          decoration: InputDecoration(
+                            labelText: S.of(context).pivTouchPolicy,
                           ),
-                          Spacing.height(4),
-                        ],
+                          dropdownColor: Theme.of(context).colorScheme.surface,
+                        ),
                       ],
-                      Spacing.height(8),
-                      CustomizedText.bodyMedium(
-                        '${S.of(context).pivPinPolicy}: $pinPolicy',
-                      ),
-                      Spacing.height(8),
-                      CustomizedText.bodyMedium(
-                        '${S.of(context).pivTouchPolicy}: $touchPolicy',
-                      ),
                     ],
                   ),
                 ),
-              ],
-            ),
+              Step(
+                title: Text(S.of(context).pivReview),
+                content: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    summary(),
+                    Spacing.height(10),
+                    if (cert != null)
+                      Text(
+                        '${S.of(context).pivCertificate}: ${cert!.subject != "" ? cert!.subject : S.of(context).pivEmpty}',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    if (cert != null) ...[
+                      Spacing.height(8),
+                      Text(
+                        '${S.of(context).pivCertificateKey}: ${_certificateKeySummary(cert!)}',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ],
+                    if (certBytes != null && hasKey.value) ...[
+                      Spacing.height(8),
+                      Text(
+                        certificateMatchesSelectedKey()
+                            ? S.of(context).pivCertificateMatchesPrivateKey
+                            : S.of(context).pivCertificateMismatchPrivateKey,
+                        style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                          color: certificateMatchesSelectedKey()
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Step(
+                title: Text(S.of(context).pivVerifyManagementKey),
+                content: StatefulBuilder(
+                  builder: (context, setDialogState) => Form(
+                    key: authValidator.formKey,
+                    child: Column(
+                      children: [
+                        summary(),
+                        Spacing.height(14),
+                        _buildManagementKeyAuthentication(
+                          validator: authValidator,
+                          keyField: 'managementKey',
+                          usePinOnly: usePinOnly,
+                          onChanged: (value) =>
+                              setDialogState(() => usePinOnly = value),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -3624,6 +3262,37 @@ class _PivPageState extends State<PivPage>
       pinPolicy: recommendedPivPinPolicy(slotNumber),
     );
     late StateSetter updateOptions;
+    final review = controller.reviewSlot(slotNumber);
+    final algorithms = controller.provisioningAlgorithms
+        .where(
+          (a) =>
+              !a.isKeyAgreement &&
+              !a.isMlKem &&
+              (!a.isMlDsa || selfSigned || controller.supportsMlDsaCsr),
+        )
+        .toList();
+    final existing = controller.slots[review.id];
+    final canReuse =
+        existing != null &&
+        review.public.isNotEmpty &&
+        algorithms.contains(review.algorithm) &&
+        controller.publicKeyForSlot(existing) != null;
+    var reuse = canReuse;
+    if (reuse) options.algorithm = review.algorithm!;
+    AlgorithmType selected() => reuse ? review.algorithm! : options.algorithm;
+    bool writesCert() => selfSigned && selected() != AlgorithmType.mldsa87;
+    bool needsManagement() => !reuse || writesCert();
+    PivChangeSummary summary() => PivChangeSummary(
+      review: review,
+      pinPolicy: reuse ? review.pinPolicy : options.pinPolicy,
+      touchPolicy: controller.supportsTouch
+          ? (reuse ? review.touchPolicy : options.touchPolicy)
+          : null,
+      writesKey: !reuse,
+      writesCert: writesCert(),
+      algorithm: selected(),
+    );
+
     bool usePinOnly = controller.pinOnlyMode;
     FormValidator pinValidator = FormValidator();
     FormValidator subjectValidator = FormValidator();
@@ -3659,37 +3328,30 @@ class _PivPageState extends State<PivPage>
       'validityDays',
       required: true,
       controller: TextEditingController(text: '365'),
+      validators: [
+        IntValidator(
+          min: 1,
+          max: DateTime.utc(9999, 12, 31).difference(DateTime.now()).inDays,
+        ),
+      ],
     );
 
     Future<void> nextStep() async {
-      if (step == 0) {
-        if (!pinValidator.validateForm()) {
-          return;
-        }
+      if (step == 1 && !subjectValidator.validateForm()) return;
+      if (step < 2) {
         updateOptions(() => step++);
         return;
       }
-      if (step == 1) {
-        updateOptions(() => step++);
+      if (!pinValidator.validateForm()) return;
+      if (needsManagement() &&
+          !_validateManagementKeyInput(
+            pinValidator,
+            'managementKey',
+            usePinOnly,
+          )) {
         return;
       }
-      if (!subjectValidator.validateForm()) return;
-      if (!_validateManagementKeyInput(
-        pinValidator,
-        'managementKey',
-        usePinOnly,
-      )) {
-        return;
-      }
-      if (!await _confirmOverwriteKey(
-        slotNumber: slotNumber,
-        action: selfSigned
-            ? S.of(context).pivCreatingSelfSignedCertificate
-            : S.of(context).pivGeneratingCsr,
-      )) {
-        return;
-      }
-
+      if (!await _confirmChanges(summary())) return;
       final subject = <String, String>{};
       void addSubject(String key, String field) {
         final value = subjectValidator.getController(field)!.text.trim();
@@ -3708,72 +3370,59 @@ class _PivPageState extends State<PivPage>
           .where((e) => e.isNotEmpty)
           .toList();
 
-      AppLoaderOverlay.show();
-      try {
-        await SmartCard.processSequence(() async {
-          if (selfSigned) {
-            final validityDays =
-                int.tryParse(
-                  subjectValidator.getController('validityDays')!.text.trim(),
-                ) ??
-                365;
-            final cert = await controller.generateSelfSignedCertificate(
-              slotNumber,
-              options.algorithm,
-              options.pinPolicy,
-              options.touchPolicy,
-              pinValidator.getController('pin')!.text,
-              pinValidator.getController('managementKey')!.text,
-              subject,
-              sans,
-              validityDays,
-              usePinOnly,
-              keyUsage: options.keyUsage,
-              keyUsageCritical: options.keyUsageCritical,
-              extendedKeyUsage: options.extendedKeyUsage.toList(),
-              includeBasicConstraints: options.includeBasicConstraints,
-            );
-            if (cert == null) {
-              Prompts.showPrompt(
-                S.current.pivCreateCertificateFailed,
-                ContentThemeColor.danger,
-              );
-              return;
-            }
-            await controller.refreshAfterMutation();
-            Navigator.pop(Get.context!);
-            _showCertificateResultDialog(slotNumber, cert);
-          } else {
-            final csr = await controller.generateCsr(
-              slotNumber,
-              options.algorithm,
-              options.pinPolicy,
-              options.touchPolicy,
-              pinValidator.getController('pin')!.text,
-              pinValidator.getController('managementKey')!.text,
-              subject,
-              sans,
-              usePinOnly,
-            );
-            if (csr == null) {
-              Prompts.showPrompt(
-                S.current.pivGenerateCsrFailed,
-                ContentThemeColor.danger,
-              );
-              return;
-            }
-
-            await controller.refreshAfterMutation();
-            Prompts.showPrompt(
-              S.current.pivCsrGenerated,
-              ContentThemeColor.success,
-            );
-            Navigator.pop(Get.context!);
-            _showCsrResultDialog(slotNumber, csr);
-          }
-        });
-      } finally {
-        AppLoaderOverlay.hide();
+      final algorithm = selected();
+      final pin = pinValidator.getController('pin')!.text;
+      final key = needsManagement()
+          ? pinValidator.getController('managementKey')!.text
+          : '';
+      if (selfSigned) {
+        final cert = await _submitSlot<Uint8List>(
+          review,
+          () => controller.generateSelfSignedCertificate(
+            slotNumber,
+            algorithm,
+            options.pinPolicy,
+            options.touchPolicy,
+            pin,
+            key,
+            subject,
+            sans,
+            int.parse(subjectValidator.getController('validityDays')!.text),
+            usePinOnly,
+            reuseExistingKey: reuse,
+            review: review,
+            keyUsage: options.keyUsage,
+            keyUsageCritical: options.keyUsageCritical,
+            extendedKeyUsage: options.extendedKeyUsage.toList(),
+            includeBasicConstraints: options.includeBasicConstraints,
+          ),
+          S.current.pivCreateCertificateFailed,
+          mutates: needsManagement(),
+        );
+        if (cert != null && mounted) {
+          _showCertificateResultDialog(slotNumber, cert, algorithm);
+        }
+      } else {
+        final csr = await _submitSlot<String>(
+          review,
+          () => controller.generateCsr(
+            slotNumber,
+            algorithm,
+            options.pinPolicy,
+            options.touchPolicy,
+            pin,
+            key,
+            subject,
+            sans,
+            usePinOnly,
+            reuseExistingKey: reuse,
+            review: review,
+          ),
+          S.current.pivGenerateCsrFailed,
+          success: S.current.pivCsrGenerated,
+          mutates: !reuse,
+        );
+        if (csr != null && mounted) _showCsrResultDialog(slotNumber, csr);
       }
     }
 
@@ -3786,455 +3435,339 @@ class _PivPageState extends State<PivPage>
     }
 
     AppDialog.show(
-      PivDialog(
+      AppDialogSurface(
         child: StatefulBuilder(
           builder: (context, setDialogState) {
             updateOptions = setDialogState;
-            return SizedBox(
-              width: 720,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 12, 12),
-                    child: Row(
+            final s = S.of(context);
+            return PivFormSteps(
+              title:
+                  '$slotNumber · ${selfSigned ? s.pivSelfSignCertificate : s.pivGenerateCsr}',
+              current: step,
+              next: nextStep,
+              back: prevStep,
+              submit: selfSigned ? s.pivCreateCertificate : s.pivGenerateCsr,
+              steps: [
+                Step(
+                  title: Text(
+                    S.of(context).pivKeyOptions,
+                    style: PivStyle.text(context, 14, bold: true),
+                  ),
+                  content: Padding(
+                    padding: Spacing.top(10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Text(
-                            selfSigned
-                                ? S.of(context).pivSelfSignCertificate
-                                : S.of(context).pivGenerateCsr,
-                            style: PivStyle.text(context, 16, bold: true),
-                          ),
+                        Text(
+                          selfSigned
+                              ? s.pivSelfSignedCertificateWarning
+                              : s.pivCsrHint,
+                          style: PivStyle.text(context, 13, secondary: true),
                         ),
-                        IconButton(
-                          tooltip: S.of(context).close,
-                          onPressed: () => Get.back(),
-                          icon: Icon(
-                            Icons.close,
-                            size: 19,
-                            color: PivStyle.muted(context),
+                        const SizedBox(height: 12),
+                        if (canReuse)
+                          SwitchListTile.adaptive(
+                            value: reuse,
+                            onChanged: (v) => updateOptions(() => reuse = v),
+                            title: Text(s.pivReuse),
+                            subtitle: Text(
+                              reuse ? s.pivWillKeepKey : s.pivWriteKeyWarning,
+                            ),
                           ),
-                        ),
+                        if (reuse) ...[
+                          PivSlotPolicies(
+                            slot: existing!,
+                            supportsTouch: controller.supportsTouch,
+                          ),
+                          if (selected() == AlgorithmType.mldsa87)
+                            Text(s.pivCertificateExportOnly),
+                        ] else ...[
+                          if (!canReuse && review.hasKey)
+                            Text(
+                              s.pivKeyNotReadable,
+                              style: PivStyle.text(context, 13, bold: true),
+                            ),
+                          PivAlgorithmPicker(
+                            value: options.algorithm,
+                            algorithms: algorithms,
+                            limitHint: _algorithmLimit,
+                            onChanged: (a) =>
+                                updateOptions(() => options.algorithm = a),
+                          ),
+                          Spacing.height(18),
+                          DropdownButtonFormField(
+                            isExpanded: true,
+                            key: ValueKey(options.pinPolicy),
+                            initialValue: options.pinPolicy,
+                            items:
+                                [
+                                      PinPolicy.never,
+                                      PinPolicy.once,
+                                      PinPolicy.always,
+                                    ]
+                                    .map(
+                                      (e) => DropdownMenuItem(
+                                        value: e,
+                                        child: Text(e.toString()),
+                                      ),
+                                    )
+                                    .toList(),
+                            onChanged: (value) =>
+                                updateOptions(() => options.pinPolicy = value!),
+                            decoration: InputDecoration(
+                              labelText: S.of(context).pivPinPolicy,
+                            ),
+                            dropdownColor: Theme.of(context)
+                                .colorScheme
+                                .surface,
+                          ),
+                          if (controller.supportsTouch) ...[
+                            Spacing.height(18),
+                            DropdownButtonFormField(
+                              isExpanded: true,
+                              initialValue: options.touchPolicy,
+                              items:
+                                  [
+                                        TouchPolicy.never,
+                                        TouchPolicy.cached,
+                                        TouchPolicy.always,
+                                      ]
+                                      .map(
+                                        (e) => DropdownMenuItem(
+                                          value: e,
+                                          child: Text(e.toString()),
+                                        ),
+                                      )
+                                      .toList(),
+                              onChanged: (value) => updateOptions(
+                                () => options.touchPolicy = value!,
+                              ),
+                              decoration: InputDecoration(
+                                labelText: S.of(context).pivTouchPolicy,
+                              ),
+                              dropdownColor: Theme.of(context)
+                                  .colorScheme
+                                  .surface,
+                            ),
+                          ],
+                        ],
                       ],
                     ),
                   ),
-                  Divider(height: 0, thickness: 1),
-                  Flexible(
-                    child: Stepper(
-                      currentStep: step,
-                      margin: const EdgeInsets.symmetric(horizontal: 20),
-                      connectorThickness: 1,
-                      onStepContinue: nextStep,
-                      onStepCancel: prevStep,
-                      stepIconBuilder: (stepIndex, stepState) {
-                        final active = stepIndex == step;
-                        return Container(
-                          width: 32,
-                          height: 32,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: active
-                                ? ContentThemeColor.primary.color
-                                : AppTheme.theme.colorScheme.onSurface
-                                      .withAlpha(96),
-                            shape: BoxShape.circle,
+                ),
+                Step(
+                  title: Text(
+                    selfSigned
+                        ? S.of(context).pivCertificateSubjectAndExtensions
+                        : S.of(context).pivCsrSubject,
+                    style: PivStyle.text(context, 14, bold: true).copyWith(
+                      color: step == 1
+                          ? Theme.of(context).colorScheme.primary
+                          : null,
+                    ),
+                  ),
+                  content: Padding(
+                    padding: Spacing.top(10),
+                    child: Form(
+                      key: subjectValidator.formKey,
+                      child: Column(
+                        children: [
+                          PivSectionHeader(
+                            icon: Icons.person_outline,
+                            title: S.of(context).pivCertificateSubjectStep,
+                            description: S.of(context).pivSubjectDescription,
                           ),
-                          child: CustomizedText.labelMedium(
-                            '${stepIndex + 1}',
-                            color: active
-                                ? ContentThemeColor.primary.onColor
-                                : AppTheme.theme.colorScheme.surface,
-                            fontWeight: 600,
-                          ),
-                        );
-                      },
-                      controlsBuilder: (_, _) => const SizedBox.shrink(),
-                      steps: [
-                        Step(
-                          isActive: step == 0,
-                          state: step == 0
-                              ? StepState.editing
-                              : StepState.indexed,
-                          title: Text(
-                            S.of(context).pivVerifyPinAndManagementKey,
-                            style: PivStyle.text(context, 14, bold: true),
-                          ),
-                          content: Padding(
-                            padding: Spacing.top(10),
-                            child: Form(
-                              key: pinValidator.formKey,
-                              child: Column(
-                                children: [
-                                  _buildManagementKeyAuthentication(
-                                    validator: pinValidator,
-                                    keyField: 'managementKey',
-                                    usePinOnly: usePinOnly,
-                                    onChanged: (value) =>
-                                        updateOptions(() => usePinOnly = value),
-                                    requiresPin: true,
+                          const SizedBox(height: 16),
+                          ResponsiveGrid(
+                            minWidth: 240,
+                            maxColumns: 2,
+                            children: [
+                              TextFormField(
+                                style: PivStyle.text(context, 12),
+                                controller: subjectValidator.getController(
+                                  'cn',
+                                ),
+                                validator: (value) => subjectValidator
+                                    .getValidator<String>('cn')!(value?.trim()),
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 12,
                                   ),
-                                ],
+                                  labelStyle: PivStyle.text(
+                                    context,
+                                    12,
+                                    secondary: true,
+                                  ),
+                                  labelText: S.of(context).pivCommonName,
+                                ),
                               ),
-                            ),
+                              TextFormField(
+                                style: PivStyle.text(context, 12),
+                                controller: subjectValidator.getController('c'),
+                                validator: subjectValidator.getValidator('c'),
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 12,
+                                  ),
+                                  labelStyle: PivStyle.text(
+                                    context,
+                                    12,
+                                    secondary: true,
+                                  ),
+                                  labelText: S.of(context).pivCountryCode,
+                                ),
+                              ),
+                              TextFormField(
+                                style: PivStyle.text(context, 12),
+                                controller: subjectValidator.getController('o'),
+                                validator: subjectValidator.getValidator('o'),
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 12,
+                                  ),
+                                  labelStyle: PivStyle.text(
+                                    context,
+                                    12,
+                                    secondary: true,
+                                  ),
+                                  labelText: S.of(context).pivOrganization,
+                                ),
+                              ),
+                              TextFormField(
+                                style: PivStyle.text(context, 12),
+                                controller: subjectValidator.getController(
+                                  'sans',
+                                ),
+                                validator: subjectValidator.getValidator(
+                                  'sans',
+                                ),
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 12,
+                                  ),
+                                  labelStyle: PivStyle.text(
+                                    context,
+                                    12,
+                                    secondary: true,
+                                  ),
+                                  labelText: S.of(context).pivDnsSans,
+                                ),
+                              ),
+                              TextFormField(
+                                style: PivStyle.text(context, 12),
+                                controller: subjectValidator.getController(
+                                  'ou',
+                                ),
+                                validator: subjectValidator.getValidator('ou'),
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 12,
+                                  ),
+                                  labelStyle: PivStyle.text(
+                                    context,
+                                    12,
+                                    secondary: true,
+                                  ),
+                                  labelText: S
+                                      .of(context)
+                                      .pivOrganizationalUnit,
+                                ),
+                              ),
+                              if (selfSigned)
+                                TextFormField(
+                                  style: PivStyle.text(context, 12),
+                                  controller: subjectValidator.getController(
+                                    'validityDays',
+                                  ),
+                                  validator: subjectValidator.getValidator(
+                                    'validityDays',
+                                  ),
+                                  keyboardType: TextInputType.number,
+                                  decoration: InputDecoration(
+                                    isDense: true,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 12,
+                                    ),
+                                    labelStyle: PivStyle.text(
+                                      context,
+                                      12,
+                                      secondary: true,
+                                    ),
+                                    labelText: S.of(context).pivValidityDays,
+                                  ),
+                                ),
+                            ],
                           ),
-                        ),
-                        Step(
-                          isActive: step == 1,
-                          state: step == 1
-                              ? StepState.editing
-                              : StepState.indexed,
-                          title: Text(
-                            S.of(context).pivKeyOptions,
-                            style: PivStyle.text(context, 14, bold: true),
-                          ),
-                          content: Padding(
-                            padding: Spacing.top(10),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                          if (selfSigned)
+                            ExpansionTile(
+                              tilePadding: EdgeInsets.zero,
+                              shape: const Border(),
+                              title: Text(s.pivCertificateExtensions),
                               children: [
-                                CustomizedText.bodySmall(
-                                  selfSigned
-                                      ? S
-                                            .of(context)
-                                            .pivSelfSignedCertificateWarning
-                                      : S.of(context).pivCsrGenerationPrompt,
-                                  color: contentTheme.onBackground.withAlpha(
-                                    180,
-                                  ),
-                                ),
-                                Spacing.height(12),
-                                DropdownButtonFormField(
-                                  isExpanded: true,
-                                  key: ValueKey(options.algorithm),
-                                  initialValue: options.algorithm,
-                                  items:
-                                      [
-                                            AlgorithmType.eccp256,
-                                            AlgorithmType.eccp384,
-                                            AlgorithmType.eccp521,
-                                            AlgorithmType.secp256k1,
-                                            AlgorithmType.sm2,
-                                            AlgorithmType.ed25519,
-                                            if (selfSigned) ...[
-                                              AlgorithmType.mldsa65,
-                                              AlgorithmType.mldsa44,
-                                            ],
-                                            AlgorithmType.rsa2048,
-                                            AlgorithmType.rsa3072,
-                                            AlgorithmType.rsa4096,
-                                          ]
-                                          .where(controller.supportsAlgorithm)
-                                          .map(
-                                            (e) => DropdownMenuItem(
-                                              value: e,
-                                              child: Text(e.label),
-                                            ),
-                                          )
-                                          .toList(),
-                                  onChanged: (value) => updateOptions(
-                                    () => options.algorithm = value!,
-                                  ),
-                                  decoration: InputDecoration(
-                                    labelText: S.of(context).pivAlgorithm,
-                                  ),
-                                  dropdownColor: contentTheme.background,
-                                ),
-                                Spacing.height(18),
-                                DropdownButtonFormField(
-                                  isExpanded: true,
-                                  key: ValueKey(options.pinPolicy),
-                                  initialValue: options.pinPolicy,
-                                  items:
-                                      [
-                                            PinPolicy.never,
-                                            PinPolicy.once,
-                                            PinPolicy.always,
-                                          ]
-                                          .map(
-                                            (e) => DropdownMenuItem(
-                                              value: e,
-                                              child: Text(
-                                                e.toString(),
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                          )
-                                          .toList(),
-                                  onChanged: (value) => updateOptions(
-                                    () => options.pinPolicy = value!,
-                                  ),
-                                  decoration: InputDecoration(
-                                    labelText: S.of(context).pivPinPolicy,
-                                  ),
-                                  dropdownColor: contentTheme.background,
-                                ),
-                                Spacing.height(18),
-                                DropdownButtonFormField(
-                                  isExpanded: true,
-                                  initialValue: options.touchPolicy,
-                                  items:
-                                      [
-                                            TouchPolicy.never,
-                                            TouchPolicy.cached,
-                                            TouchPolicy.always,
-                                          ]
-                                          .map(
-                                            (e) => DropdownMenuItem(
-                                              value: e,
-                                              child: Text(
-                                                e.toString(),
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                          )
-                                          .toList(),
-                                  onChanged: (value) => updateOptions(
-                                    () => options.touchPolicy = value!,
-                                  ),
-                                  decoration: InputDecoration(
-                                    labelText: S.of(context).pivTouchPolicy,
-                                  ),
-                                  dropdownColor: contentTheme.background,
+                                PivCertificateExtensions(
+                                  showTitle: false,
+                                  options: options,
+                                  onChanged: updateOptions,
                                 ),
                               ],
                             ),
-                          ),
-                        ),
-                        Step(
-                          isActive: step == 2,
-                          state: step == 2
-                              ? StepState.editing
-                              : StepState.indexed,
-                          title: Text(
-                            selfSigned
-                                ? S
-                                      .of(context)
-                                      .pivCertificateSubjectAndExtensions
-                                : S.of(context).pivCsrSubject,
-                            style: PivStyle.text(context, 14, bold: true)
-                                .copyWith(
-                                  color: step == 2 ? PivStyle.primary : null,
-                                ),
-                          ),
-                          content: Padding(
-                            padding: Spacing.top(10),
-                            child: Form(
-                              key: subjectValidator.formKey,
-                              child: Column(
-                                children: [
-                                  if (selfSigned) ...[
-                                    StatefulBuilder(
-                                      builder: (context, setExtensionsState) =>
-                                          PivCertificateExtensions(
-                                            options: options,
-                                            onChanged: setExtensionsState,
-                                          ),
-                                    ),
-                                    const SizedBox(height: 16),
-                                  ],
-                                  PivSectionHeader(
-                                    icon: Icons.person_outline,
-                                    title: S
-                                        .of(context)
-                                        .pivCertificateSubjectStep,
-                                    description: S
-                                        .of(context)
-                                        .pivSubjectDescription,
-                                  ),
-                                  const SizedBox(height: 16),
-                                  ResponsiveGrid(
-                                    minWidth: 240,
-                                    maxColumns: 2,
-                                    children: [
-                                      TextFormField(
-                                        style: PivStyle.text(context, 12),
-                                        controller: subjectValidator
-                                            .getController('cn'),
-                                        validator: subjectValidator
-                                            .getValidator('cn'),
-                                        decoration: InputDecoration(
-                                          isDense: true,
-                                          contentPadding:
-                                              const EdgeInsets.symmetric(
-                                                horizontal: 12,
-                                                vertical: 12,
-                                              ),
-                                          labelStyle: PivStyle.text(
-                                            context,
-                                            12,
-                                            secondary: true,
-                                          ),
-                                          labelText: S
-                                              .of(context)
-                                              .pivCommonName,
-                                          border: outlineInputBorder,
-                                        ),
-                                      ),
-                                      TextFormField(
-                                        style: PivStyle.text(context, 12),
-                                        controller: subjectValidator
-                                            .getController('c'),
-                                        validator: subjectValidator
-                                            .getValidator('c'),
-                                        decoration: InputDecoration(
-                                          isDense: true,
-                                          contentPadding:
-                                              const EdgeInsets.symmetric(
-                                                horizontal: 12,
-                                                vertical: 12,
-                                              ),
-                                          labelStyle: PivStyle.text(
-                                            context,
-                                            12,
-                                            secondary: true,
-                                          ),
-                                          labelText: S
-                                              .of(context)
-                                              .pivCountryCode,
-                                          border: outlineInputBorder,
-                                        ),
-                                      ),
-                                      TextFormField(
-                                        style: PivStyle.text(context, 12),
-                                        controller: subjectValidator
-                                            .getController('o'),
-                                        validator: subjectValidator
-                                            .getValidator('o'),
-                                        decoration: InputDecoration(
-                                          isDense: true,
-                                          contentPadding:
-                                              const EdgeInsets.symmetric(
-                                                horizontal: 12,
-                                                vertical: 12,
-                                              ),
-                                          labelStyle: PivStyle.text(
-                                            context,
-                                            12,
-                                            secondary: true,
-                                          ),
-                                          labelText: S
-                                              .of(context)
-                                              .pivOrganization,
-                                          border: outlineInputBorder,
-                                        ),
-                                      ),
-                                      TextFormField(
-                                        style: PivStyle.text(context, 12),
-                                        controller: subjectValidator
-                                            .getController('sans'),
-                                        validator: subjectValidator
-                                            .getValidator('sans'),
-                                        decoration: InputDecoration(
-                                          isDense: true,
-                                          contentPadding:
-                                              const EdgeInsets.symmetric(
-                                                horizontal: 12,
-                                                vertical: 12,
-                                              ),
-                                          labelStyle: PivStyle.text(
-                                            context,
-                                            12,
-                                            secondary: true,
-                                          ),
-                                          labelText: S.of(context).pivDnsSans,
-                                          border: outlineInputBorder,
-                                        ),
-                                      ),
-                                      TextFormField(
-                                        style: PivStyle.text(context, 12),
-                                        controller: subjectValidator
-                                            .getController('ou'),
-                                        validator: subjectValidator
-                                            .getValidator('ou'),
-                                        decoration: InputDecoration(
-                                          isDense: true,
-                                          contentPadding:
-                                              const EdgeInsets.symmetric(
-                                                horizontal: 12,
-                                                vertical: 12,
-                                              ),
-                                          labelStyle: PivStyle.text(
-                                            context,
-                                            12,
-                                            secondary: true,
-                                          ),
-                                          labelText: S
-                                              .of(context)
-                                              .pivOrganizationalUnit,
-                                          border: outlineInputBorder,
-                                        ),
-                                      ),
-                                      if (selfSigned)
-                                        TextFormField(
-                                          style: PivStyle.text(context, 12),
-                                          controller: subjectValidator
-                                              .getController('validityDays'),
-                                          validator: subjectValidator
-                                              .getValidator('validityDays'),
-                                          keyboardType: TextInputType.number,
-                                          decoration: InputDecoration(
-                                            isDense: true,
-                                            contentPadding:
-                                                const EdgeInsets.symmetric(
-                                                  horizontal: 12,
-                                                  vertical: 12,
-                                                ),
-                                            labelStyle: PivStyle.text(
-                                              context,
-                                              12,
-                                              secondary: true,
-                                            ),
-                                            labelText: S
-                                                .of(context)
-                                                .pivValidityDays,
-                                            border: outlineInputBorder,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 20),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Divider(height: 1),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: Wrap(
-                        spacing: 12,
-                        runSpacing: 8,
-                        children: [
-                          PivButton(
-                            onPressed: () => Get.back(),
-                            label: S.of(context).cancel,
-                          ),
-                          if (step > 0)
-                            PivButton(
-                              onPressed: prevStep,
-                              label: S.of(context).back,
-                            ),
-                          PivButton(
-                            onPressed: nextStep,
-                            primary: true,
-                            label: step == 2
-                                ? (selfSigned
-                                      ? S.of(context).pivCreateCertificate
-                                      : S.of(context).pivGenerateCsr)
-                                : S.of(context).next,
-                          ),
                         ],
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+                Step(
+                  title: Text(
+                    s.pivReviewChanges,
+                    style: PivStyle.text(context, 14, bold: true),
+                  ),
+                  content: Padding(
+                    padding: Spacing.top(10),
+                    child: Form(
+                      key: pinValidator.formKey,
+                      child: Column(
+                        children: [
+                          summary(),
+                          const SizedBox(height: 12),
+                          Text(
+                            subjectValidator.getController('cn')!.text.trim(),
+                            style: PivStyle.text(context, 15, bold: true),
+                          ),
+                          if (selfSigned)
+                            Text(
+                              '${s.pivValidityDays} · ${subjectValidator.getController("validityDays")!.text}',
+                            ),
+                          if (selected() == AlgorithmType.mldsa87)
+                            Text(s.pivCertificateExportOnly),
+                          const SizedBox(height: 16),
+                          if (!needsManagement())
+                            _authPinField(pinValidator)
+                          else
+                            _buildManagementKeyAuthentication(
+                              validator: pinValidator,
+                              keyField: 'managementKey',
+                              usePinOnly: usePinOnly,
+                              onChanged: (value) =>
+                                  updateOptions(() => usePinOnly = value),
+                              requiresPin: true,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             );
           },
         ),
@@ -4244,13 +3777,11 @@ class _PivPageState extends State<PivPage>
 
   void _showGenerateKeyDialog(String slotNumber) {
     controller.log.t('Call _PivPageState._showGenerateKeyDialog');
-    final algorithms = <AlgorithmType>[
-      if (slotNumber == '9D') AlgorithmType.x25519,
-      AlgorithmType.mlkem768,
-      AlgorithmType.mlkem512,
-      AlgorithmType.mldsa44,
-    ].where(controller.supportsAlgorithm).toList();
-    AlgorithmType algorithm = algorithms.first;
+    final algorithms = controller.standaloneAlgorithms(slotNumber);
+    AlgorithmType algorithm =
+        slotNumber == '9D' && algorithms.contains(AlgorithmType.x25519)
+        ? AlgorithmType.x25519
+        : algorithms.first;
     PinPolicy pinPolicy = recommendedPivPinPolicy(slotNumber);
     TouchPolicy touchPolicy = TouchPolicy.never;
     bool usePinOnly = controller.pinOnlyMode;
@@ -4271,74 +3802,103 @@ class _PivPageState extends State<PivPage>
       ],
     );
 
+    final review = controller.reviewSlot(slotNumber);
+    var step = 0;
+    PivChangeSummary summary() => PivChangeSummary(
+      review: review,
+      pinPolicy: pinPolicy,
+      touchPolicy: controller.supportsTouch ? touchPolicy : null,
+      writesKey: true,
+      writesCert: false,
+      algorithm: algorithm,
+    );
     AppDialog.show(
-      KeyboardSafeDialog(
-        managesOwnScrolling: true,
+      AppDialogSurface(
         child: StatefulBuilder(
-          builder: (context, setDialogState) => SizedBox(
-            width: AppDialogWidth.medium,
-            child: AppDialogColumn(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppDialogHeader(title: S.of(context).pivGenerateKey),
-                Divider(height: 0, thickness: 1),
-                Padding(
-                  padding: Spacing.all(24),
-                  child: Form(
-                    key: validator.formKey,
-                    child: Column(
-                      children: [
-                        _buildManagementKeyAuthentication(
-                          validator: validator,
-                          keyField: 'managementKey',
-                          usePinOnly: usePinOnly,
-                          onChanged: (value) =>
-                              setDialogState(() => usePinOnly = value),
+          builder: (context, setDialogState) {
+            final s = S.of(context);
+            return PivFormSteps(
+              title: '$slotNumber · ${_slotTitle(slotNumber)}',
+              current: step,
+              submit: s.pivGenerate,
+              back: () {
+                if (step == 0) {
+                  Get.back();
+                } else {
+                  setDialogState(() => step = 0);
+                }
+              },
+              next: () async {
+                if (step == 0) {
+                  setDialogState(() => step = 1);
+                  return;
+                }
+                if (!validator.validateForm() ||
+                    !_validateManagementKeyInput(
+                      validator,
+                      'managementKey',
+                      usePinOnly,
+                    )) {
+                  return;
+                }
+                if (!await _confirmChanges(summary())) return;
+                await _submitSlot<bool>(
+                  review,
+                  () => controller.generateKey(
+                    slotNumber,
+                    algorithm,
+                    pinPolicy,
+                    touchPolicy,
+                    validator.getController('pin')!.text,
+                    validator.getController('managementKey')!.text,
+                    usePinOnly,
+                    review: review,
+                  ),
+                  s.pivGenerateKeyFailed,
+                  success: s.pivKeyGenerated,
+                );
+              },
+              steps: [
+                Step(
+                  title: Text(s.pivGenerateKey),
+                  content: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        _slotUsageHint(slotNumber, AlgorithmType.eccp256),
+                        style: PivStyle.text(context, 13, secondary: true),
+                      ),
+                      Spacing.height(16),
+                      PivAlgorithmPicker(
+                        value: algorithm,
+                        algorithms: algorithms,
+                        limitHint: _algorithmLimit,
+                        onChanged: (a) => setDialogState(() => algorithm = a),
+                      ),
+                      Spacing.height(18),
+                      DropdownButtonFormField(
+                        isExpanded: true,
+                        initialValue: pinPolicy,
+                        items:
+                            [PinPolicy.never, PinPolicy.once, PinPolicy.always]
+                                .map(
+                                  (e) => DropdownMenuItem(
+                                    value: e,
+                                    child: Text(e.toString()),
+                                  ),
+                                )
+                                .toList(),
+                        onChanged: (value) =>
+                            setDialogState(() => pinPolicy = value!),
+                        decoration: InputDecoration(
+                          labelText: S.of(context).pivPinPolicy,
                         ),
+                        dropdownColor: Theme.of(context).colorScheme.surface,
+                      ),
+                      if (controller.supportsTouch) ...[
                         Spacing.height(18),
                         DropdownButtonFormField(
-                          initialValue: algorithm,
-                          items: algorithms
-                              .map(
-                                (value) => DropdownMenuItem(
-                                  value: value,
-                                  child: Text(value.label),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (value) =>
-                              setDialogState(() => algorithm = value!),
-                          decoration: InputDecoration(
-                            labelText: S.of(context).pivAlgorithm,
-                          ),
-                          dropdownColor: contentTheme.background,
-                        ),
-                        Spacing.height(18),
-                        DropdownButtonFormField(
-                          initialValue: pinPolicy,
-                          items:
-                              [
-                                    PinPolicy.never,
-                                    PinPolicy.once,
-                                    PinPolicy.always,
-                                  ]
-                                  .map(
-                                    (e) => DropdownMenuItem(
-                                      value: e,
-                                      child: Text(e.toString()),
-                                    ),
-                                  )
-                                  .toList(),
-                          onChanged: (value) =>
-                              setDialogState(() => pinPolicy = value!),
-                          decoration: InputDecoration(
-                            labelText: S.of(context).pivPinPolicy,
-                          ),
-                          dropdownColor: contentTheme.background,
-                        ),
-                        Spacing.height(18),
-                        DropdownButtonFormField(
+                          isExpanded: true,
                           initialValue: touchPolicy,
                           items:
                               [
@@ -4358,78 +3918,35 @@ class _PivPageState extends State<PivPage>
                           decoration: InputDecoration(
                             labelText: S.of(context).pivTouchPolicy,
                           ),
-                          dropdownColor: contentTheme.background,
+                          dropdownColor: Theme.of(context).colorScheme.surface,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                Step(
+                  title: Text(s.pivReviewChanges),
+                  content: Form(
+                    key: validator.formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        summary(),
+                        Spacing.height(18),
+                        _buildManagementKeyAuthentication(
+                          validator: validator,
+                          keyField: 'managementKey',
+                          usePinOnly: usePinOnly,
+                          onChanged: (value) =>
+                              setDialogState(() => usePinOnly = value),
                         ),
                       ],
                     ),
                   ),
                 ),
-                Divider(height: 0, thickness: 1),
-                AppDialogActions(
-                  children: [
-                    AppDialogAction(
-                      label: S.of(context).cancel,
-                      onPressed: () => Get.back(),
-                      secondary: true,
-                      destructive: false,
-                    ),
-                    AppDialogAction(
-                      label: S.of(context).pivGenerate,
-                      onPressed: () async {
-                        if (!validator.validateForm()) return;
-                        if (!_validateManagementKeyInput(
-                          validator,
-                          'managementKey',
-                          usePinOnly,
-                        )) {
-                          return;
-                        }
-                        if (!await _confirmOverwriteKey(
-                          slotNumber: slotNumber,
-                          action: S
-                              .of(context)
-                              .pivGeneratingKey(algorithm.label),
-                        )) {
-                          return;
-                        }
-                        AppLoaderOverlay.show();
-                        try {
-                          await SmartCard.processSequence(() async {
-                            final ok = await controller.generateKey(
-                              slotNumber,
-                              algorithm,
-                              pinPolicy,
-                              touchPolicy,
-                              validator.getController('pin')!.text,
-                              validator.getController('managementKey')!.text,
-                              usePinOnly,
-                            );
-                            if (!ok) {
-                              Prompts.showPrompt(
-                                S.current.pivGenerateKeyFailed,
-                                ContentThemeColor.danger,
-                              );
-                              return;
-                            }
-                            await controller.refreshAfterMutation();
-                            Prompts.showPrompt(
-                              S.current.pivKeyGenerated,
-                              ContentThemeColor.success,
-                            );
-                            Navigator.pop(Get.context!);
-                          });
-                        } finally {
-                          AppLoaderOverlay.hide();
-                        }
-                      },
-                      secondary: false,
-                      destructive: false,
-                    ),
-                  ],
-                ),
               ],
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
@@ -4446,7 +3963,6 @@ class _PivPageState extends State<PivPage>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AppDialogHeader(title: S.current.pivCsrGenerated),
-              Divider(height: 0, thickness: 1),
               Padding(
                 padding: Spacing.all(24),
                 child: SizedBox(
@@ -4457,12 +3973,11 @@ class _PivPageState extends State<PivPage>
                     expands: true,
                     minLines: null,
                     maxLines: null,
-                    style: TextStyle(fontFamily: 'monospace', fontSize: 12),
-                    decoration: InputDecoration(border: outlineInputBorder),
+                    style: Theme.of(context).textTheme.bodyMedium!
+                        .copyWith(fontFamily: ConsoleStyle.mono),
                   ),
                 ),
               ),
-              Divider(height: 0, thickness: 1),
               AppDialogActions(
                 children: [
                   AppDialogAction(
@@ -4471,7 +3986,7 @@ class _PivPageState extends State<PivPage>
                       await Clipboard.setData(ClipboardData(text: csr));
                       Prompts.showPrompt(
                         S.current.pivCsrCopied,
-                        ContentThemeColor.success,
+                        PromptType.success,
                       );
                     },
                     secondary: false,
@@ -4505,7 +4020,11 @@ class _PivPageState extends State<PivPage>
     );
   }
 
-  void _showCertificateResultDialog(String slotNumber, Uint8List cert) {
+  void _showCertificateResultDialog(
+    String slotNumber,
+    Uint8List cert,
+    AlgorithmType algorithm,
+  ) {
     controller.log.t('Call _PivPageState._showCertificateResultDialog');
     final pem = _certificatePem(cert);
     AppDialog.show(
@@ -4517,14 +4036,15 @@ class _PivPageState extends State<PivPage>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AppDialogHeader(title: S.current.pivCertificateCreated),
-              Divider(height: 0, thickness: 1),
               Padding(
                 padding: Spacing.all(24),
-                child: CustomizedText.bodyMedium(
-                  S.of(context).pivCertificateWritten(slotNumber),
+                child: Text(
+                  algorithm == AlgorithmType.mldsa87
+                      ? S.of(context).pivCertificateExportOnly
+                      : S.of(context).pivCertificateWritten(slotNumber),
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
               ),
-              Divider(height: 0, thickness: 1),
               AppDialogActions(
                 children: [
                   AppDialogAction(
@@ -4533,7 +4053,7 @@ class _PivPageState extends State<PivPage>
                       await Clipboard.setData(ClipboardData(text: pem));
                       Prompts.showPrompt(
                         S.current.pivCertificateCopied,
-                        ContentThemeColor.success,
+                        PromptType.success,
                       );
                     },
                     secondary: false,
@@ -4575,7 +4095,7 @@ class _PivPageState extends State<PivPage>
       if (certificate == null || certificate.isEmpty) {
         Prompts.showPrompt(
           S.current.pivAttestationUnavailable,
-          ContentThemeColor.danger,
+          PromptType.danger,
         );
         return;
       }
@@ -4594,16 +4114,26 @@ class _PivPageState extends State<PivPage>
     final source = int.parse(sourceSlot, radix: 16);
     final candidateSlots = <int>[0x9A, 0x9C, 0x9D, 0x9E, ..._retiredSlots()];
     final targets = candidateSlots
-        .where((slot) => slot != source && controller.slots[slot] == null)
+        .where(
+          (slot) =>
+              slot != source &&
+              controller.slots[slot] == null &&
+              !controller.hasCertificate(slot),
+        )
         .toList(growable: false);
     if (targets.isEmpty) {
       Prompts.showPrompt(
         S.of(context).pivNoEmptyDestinationSlot,
-        ContentThemeColor.warning,
+        PromptType.warning,
       );
       return;
     }
 
+    final review = controller.reviewSlot(sourceSlot);
+    final destinations = {
+      for (final slot in targets)
+        slot: controller.reviewSlot(slot.toRadixString(16).toUpperCase()),
+    };
     bool usePinOnly = controller.pinOnlyMode;
     var targetSlot = targets.first;
     final validator = FormValidator();
@@ -4636,7 +4166,6 @@ class _PivPageState extends State<PivPage>
                 AppDialogHeader(
                   title: S.of(context).pivMoveKeyFrom(sourceSlot),
                 ),
-                Divider(height: 0, thickness: 1),
                 Padding(
                   padding: Spacing.all(24),
                   child: Form(
@@ -4644,16 +4173,20 @@ class _PivPageState extends State<PivPage>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        CustomizedText.bodySmall(
+                        Text(
                           S.of(context).pivMoveKeyPrompt,
-                          color: contentTheme.onBackground.withAlpha(190),
+                          style: Theme.of(context).textTheme.bodySmall!
+                              .copyWith(
+                                color: Theme.of(context).colorScheme.onSurface
+                                    .withAlpha(190),
+                              ),
                         ),
                         Spacing.height(16),
                         DropdownButtonFormField<int>(
                           initialValue: targetSlot,
                           isExpanded: true,
                           dropdownColor: Theme.of(context).colorScheme.surface,
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: ConsoleStyle.control,
                           menuMaxHeight: 320,
                           style: PivStyle.monospace(context, 14),
                           icon: Icon(
@@ -4667,7 +4200,6 @@ class _PivPageState extends State<PivPage>
                               14,
                               secondary: true,
                             ),
-                            border: outlineInputBorder,
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 12,
                               vertical: 14,
@@ -4703,7 +4235,6 @@ class _PivPageState extends State<PivPage>
                     ),
                   ),
                 ),
-                Divider(height: 0, thickness: 1),
                 AppDialogActions(
                   children: [
                     AppDialogAction(
@@ -4723,38 +4254,25 @@ class _PivPageState extends State<PivPage>
                             )) {
                           return;
                         }
-                        AppLoaderOverlay.show();
-                        try {
-                          await SmartCard.processSequence(() async {
-                            final ok = await controller.moveKeyAuthenticated(
-                              sourceSlot: sourceSlot,
-                              targetSlot: targetSlot
-                                  .toRadixString(16)
-                                  .padLeft(2, '0')
-                                  .toUpperCase(),
-                              pin: validator.getController('pin')!.text,
-                              managementKey: validator
-                                  .getController('managementKey')!
-                                  .text,
-                              usePinOnly: usePinOnly,
-                            );
-                            if (!ok) {
-                              Prompts.showPrompt(
-                                S.current.pivMoveKeyFailed,
-                                ContentThemeColor.danger,
-                              );
-                              return;
-                            }
-                            await controller.refreshAfterMutation();
-                            Get.back();
-                            Prompts.showPrompt(
-                              S.current.pivKeyMoved,
-                              ContentThemeColor.success,
-                            );
-                          });
-                        } finally {
-                          AppLoaderOverlay.hide();
-                        }
+                        await _submitSlot<bool>(
+                          review,
+                          () => controller.moveKeyAuthenticated(
+                            sourceSlot: sourceSlot,
+                            targetSlot: targetSlot
+                                .toRadixString(16)
+                                .padLeft(2, '0')
+                                .toUpperCase(),
+                            pin: validator.getController('pin')!.text,
+                            managementKey: validator
+                                .getController('managementKey')!
+                                .text,
+                            usePinOnly: usePinOnly,
+                            review: review,
+                            destination: destinations[targetSlot],
+                          ),
+                          S.current.pivMoveKeyFailed,
+                          success: S.current.pivKeyMoved,
+                        );
                       },
                       secondary: false,
                       destructive: false,
@@ -4771,6 +4289,7 @@ class _PivPageState extends State<PivPage>
 
   void _showDeleteDialog(String slotNumber) {
     controller.log.t('Call _PivPageState._showDeleteDialog');
+    final review = controller.reviewSlot(slotNumber);
     bool usePinOnly = controller.pinOnlyMode;
     FormValidator validator = FormValidator();
     validator.addField(
@@ -4802,7 +4321,6 @@ class _PivPageState extends State<PivPage>
                 AppDialogHeader(
                   title: S.of(context).pivClearSlotTitle(slotNumber),
                 ),
-                Divider(height: 0, thickness: 1),
                 Padding(
                   padding: Spacing.all(24),
                   child: Form(
@@ -4810,10 +4328,25 @@ class _PivPageState extends State<PivPage>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        CustomizedText.bodySmall(
-                          S.of(context).pivClearSlotPrompt,
-                          color: contentTheme.danger,
+                        Text(
+                          [
+                            S.of(context).pivClearSlotPrompt,
+                            if (review.algorithm != null)
+                              review.algorithm!.label,
+                            if (review.subject != null) review.subject!,
+                          ].join('\n'),
+                          style: Theme.of(context).textTheme.bodySmall!
+                              .copyWith(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
                         ),
+                        if (review.certificate != null)
+                          TextButton.icon(
+                            icon: const Icon(Icons.download),
+                            label: Text(S.of(context).pivExportCertificate),
+                            onPressed: () =>
+                                _showExportDialog(review.certificate!),
+                          ),
                         Spacing.height(16),
                         _buildManagementKeyAuthentication(
                           validator: validator,
@@ -4826,7 +4359,6 @@ class _PivPageState extends State<PivPage>
                     ),
                   ),
                 ),
-                Divider(height: 0, thickness: 1),
                 AppDialogActions(
                   children: [
                     AppDialogAction(
@@ -4846,34 +4378,20 @@ class _PivPageState extends State<PivPage>
                         )) {
                           return;
                         }
-                        AppLoaderOverlay.show();
-                        try {
-                          await SmartCard.processSequence(() async {
-                            final ok = await controller.clearSlotAuthenticated(
-                              slot: slotNumber,
-                              pin: validator.getController('pin')!.text,
-                              managementKey: validator
-                                  .getController('managementKey')!
-                                  .text,
-                              usePinOnly: usePinOnly,
-                            );
-                            if (!ok) {
-                              Prompts.showPrompt(
-                                S.current.pivClearSlotFailed,
-                                ContentThemeColor.danger,
-                              );
-                              return;
-                            }
-                            await controller.refreshAfterMutation();
-                            Get.back();
-                            Prompts.showPrompt(
-                              S.current.pivSlotCleared,
-                              ContentThemeColor.success,
-                            );
-                          });
-                        } finally {
-                          AppLoaderOverlay.hide();
-                        }
+                        await _submitSlot<bool>(
+                          review,
+                          () => controller.clearSlotAuthenticated(
+                            slot: slotNumber,
+                            pin: validator.getController('pin')!.text,
+                            managementKey: validator
+                                .getController('managementKey')!
+                                .text,
+                            usePinOnly: usePinOnly,
+                            review: review,
+                          ),
+                          S.current.pivClearSlotFailed,
+                          success: S.current.pivSlotCleared,
+                        );
                       },
                       secondary: false,
                       destructive: true,

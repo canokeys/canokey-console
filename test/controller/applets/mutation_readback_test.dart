@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:canokey_console/controller/base/polling_controller.dart';
 import 'package:canokey_console/controller/applets/oath/oath_controller.dart';
 import 'package:canokey_console/controller/applets/openpgp/openpgp_controller.dart';
 import 'package:canokey_console/controller/applets/pass/pass_controller.dart';
 import 'package:canokey_console/controller/applets/settings/settings_controller.dart';
+import 'package:canokey_console/controller/base/polling_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/utils/admin_card.dart';
 import 'package:canokey_console/helper/utils/card_session.dart';
@@ -22,6 +22,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+
+// The fake CCID session uses the empty serial for its loaded snapshot.
+mixin _LoadedSnapshot on PollingController {
+  @override
+  String get sourceSerial => '';
+}
+
+class _OathController extends OathController with _LoadedSnapshot {
+  _OathController({required super.client});
+}
+
+class _PgpController extends OpenPgpController with _LoadedSnapshot {
+  _PgpController({required super.client});
+}
 
 class _Writes {
   _Writes(this.reject);
@@ -110,7 +124,7 @@ class _Pass extends PassCardClient {
   Future<List<PassSlot>> readSlots({String? pin}) async => w.read();
 }
 
-class _PassController extends PassController {
+class _PassController extends PassController with _LoadedSnapshot {
   _PassController(_Pass client) : super(client: client);
   @override
   Future<bool> authenticate(String sn) async => true;
@@ -156,7 +170,7 @@ class _Admin extends AdminCardClient {
   Future<String> readFirmwareVersion() async => w.read();
 }
 
-class _Settings extends SettingsController {
+class _Settings extends SettingsController with _LoadedSnapshot {
   _Settings(_Admin client, {this.nfc = false}) : super(client: client);
   final bool nfc;
   @override
@@ -183,7 +197,7 @@ void main() {
     'concurrent HOTP taps share one calculation and one counter advance',
     () async {
       final client = _Oath(_Writes(false));
-      final c = OathController(client: client);
+      final c = _OathController(client: client);
       c.oathMap['entry'] = OathItem('', 'entry')..type = OathType.hotp;
       final first = c.calculate('entry', OathType.hotp);
       final second = c.calculate('entry', OathType.hotp);
@@ -256,11 +270,11 @@ void main() {
           late Future<void> Function() mutate;
           switch (applet) {
             case 'OATH':
-              final c = OathController(client: _Oath(w));
+              final c = _OathController(client: _Oath(w));
               controller = c;
               mutate = () => c.delete('entry');
             case 'OpenPGP':
-              final c = OpenPgpController(client: _Pgp(w));
+              final c = _PgpController(client: _Pgp(w));
               controller = c;
               mutate = () => c.changeUserPin('123456', '654321');
             case 'Pass':

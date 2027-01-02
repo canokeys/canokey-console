@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/utils/card_session.dart';
+import 'package:canokey_console/helper/utils/logging.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/src/rust/frb_generated.dart';
 import 'package:flutter/material.dart';
@@ -54,6 +55,7 @@ void main() {
 
       final polls = <Completer<String>>[];
       final commands = <String>[];
+      var readingPrompts = 0;
       var finishes = 0;
       messenger.setMockMethodCallHandler(audio, (_) async => null);
       messenger.setMockMethodCallHandler(channel, (call) async {
@@ -62,6 +64,9 @@ void main() {
             final tag = Completer<String>();
             polls.add(tag);
             return tag.future;
+          case 'setIosAlertMessage':
+            readingPrompts++;
+            return null;
           case 'transceive':
             final command = (call.arguments as Map)['data'] as String;
             commands.add(command);
@@ -113,11 +118,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(await sequence, 'done');
       expect(serials, ['01020304', '01020304', '01020304']);
+      expect(
+        Logging.store.text,
+        contains('CanoKey (NFC) Polled. SN: 16909060.'),
+      );
       expect(leases, hasLength(3));
       expect(leases.every((lease) => identical(lease, leases.first)), isTrue);
       expect(leases.first.check, throwsStateError);
       expect(commands.where((c) => c.startsWith('0032')), hasLength(1));
       expect(commands.where((c) => c.startsWith('00CA')), hasLength(3));
+      expect(readingPrompts, platform == TargetPlatform.iOS ? 1 : 0);
       expect(finishes, platform == TargetPlatform.iOS ? 1 : 0);
       // Let Android resume its one background poll, then leave it pending.
       await tester.pump(const Duration(milliseconds: 100));

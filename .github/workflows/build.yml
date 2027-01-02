@@ -10,7 +10,7 @@ on:
 env:
   CARGO_TERM_COLOR: always
   JAVA_VERSION: 17
-  FLUTTER_VERSION: 3.47.1
+  FLUTTER_VERSION: 3.50.4
   RUST_VERSION: 1.98.1
 
 jobs:
@@ -20,14 +20,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Set up Flutter
-        uses: flutter-actions/setup-flutter@v4
+        uses: flutter-actions/setup-flutter@v5
         with:
           channel: stable
           version: ${{ env.FLUTTER_VERSION }}
           cache: true
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Generate bundled CJK fonts
@@ -95,26 +95,38 @@ jobs:
     steps:
 
     # setup environment
-    - uses: actions/checkout@v6
-    - uses: actions/cache@v5
-      with:
-        key: apk-${{ hashFiles('rust/Cargo.toml') }}
-        path: |
-          ~/.gradle
-          rust/target
+    - uses: actions/checkout@v7
 
     # setup dependencies
-    - uses: actions-rust-lang/setup-rust-toolchain@v1
+    - uses: actions-rust-lang/setup-rust-toolchain@v2
       with:
         toolchain: ${{ env.RUST_VERSION }}
         components: rust-src
-    - uses: actions/setup-java@v5
+        rust-src-dir: rust
+    - uses: actions/setup-java@v6
       if: matrix.target == 'apk'
       with:
         distribution: 'temurin'
         java-version: ${{ env.JAVA_VERSION }}
+        cache: gradle
+        cache-dependency-path: |
+          android/**/*.gradle
+          android/gradle.properties
+          android/gradle/wrapper/gradle-wrapper.properties
+          pubspec.lock
+          .github/gradle/maven-central.gradle
+    - name: Prefer the Google-hosted Maven Central mirror
+      if: matrix.target == 'apk'
+      run: install -Dm644 .github/gradle/maven-central.gradle "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/maven-central.gradle"
+    - name: Ensure Flutter SDK archive support
+      if: runner.os == 'Windows'
+      run: |
+        if ! command -v unzip >/dev/null; then
+          choco install unzip --yes --no-progress
+        fi
+        unzip -v
     - name: Setup Flutter SDK
-      uses: flutter-actions/setup-flutter@v4
+      uses: flutter-actions/setup-flutter@v5
       with:
         channel: stable
         version: ${{ env.FLUTTER_VERSION }}
@@ -123,7 +135,7 @@ jobs:
       run: ${{ matrix.pre-build-script }}
 
     # basic format & linting check
-    - uses: actions/setup-python@v6
+    - uses: actions/setup-python@v7
       with:
         python-version: '3.12'
     - name: Generate bundled CJK fonts

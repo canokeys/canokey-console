@@ -1,11 +1,13 @@
 import 'package:canokey_console/controller/applets/webauthn/webauthn_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
-import 'package:canokey_console/helper/widgets/lucide_icons.dart';
+import 'package:canokey_console/helper/theme/console_style.dart';
+import 'package:canokey_console/helper/utils/prompts.dart';
 import 'package:canokey_console/models/webauthn.dart';
 import 'package:canokey_console/views/applets/webauthn/dialogs/delete_dialog.dart';
 import 'package:canokey_console/views/applets/webauthn/dialogs/view_user_id_dialog.dart';
+import 'package:canokey_console/views/layout/credential_list.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 enum _CredentialAction { viewUserId, delete }
 
@@ -19,164 +21,195 @@ class WebAuthnItemCard extends StatelessWidget {
     required this.controller,
   });
 
-  static const accent = Color(0xff009b83);
-
-  Widget _detail(BuildContext context, IconData icon, String value) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Icon(icon, size: 18, color: accent),
-      const SizedBox(width: 10),
-      Expanded(
-        child: Tooltip(
-          message: value,
-          child: CustomizedText.bodyMedium(
-            value,
-            fontSize: 14,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      ),
-    ],
-  );
-
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final t = Theme.of(context);
     final ink = Theme.of(context).colorScheme.onSurface;
     final danger = Theme.of(context).colorScheme.error;
-    final title = item.userDisplayName.isEmpty
-        ? S.of(context).passkey
-        : item.userDisplayName;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final compact = constraints.maxWidth < 420;
-        return Material(
-          color: dark ? const Color(0xff202b34) : Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-            side: BorderSide(
-              color: dark ? const Color(0xff35414c) : const Color(0xffe5edf2),
+    final serial = controller.sourceSerial;
+    final title = item.rpId.isEmpty ? S.of(context).passkey : item.rpId;
+    final duplicate =
+        controller.webAuthnItems
+            .where(
+              (other) =>
+                  other.rpId == item.rpId && other.userName == item.userName,
+            )
+            .length >
+        1;
+    final more = PopupMenuButton<_CredentialAction>(
+      tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
+      position: PopupMenuPosition.under,
+      offset: const Offset(0, 8),
+      onSelected: (action) {
+        if (serial != controller.sourceSerial) {
+          Prompts.showCardChanged();
+          return;
+        }
+        switch (action) {
+          case _CredentialAction.viewUserId:
+            WebAuthnViewUserIdDialog.show(item.userId);
+          case _CredentialAction.delete:
+            WebAuthnDeleteDialog.show(
+              item,
+              () => controller.delete(item.credentialId),
+              showId: duplicate,
+            );
+        }
+      },
+      itemBuilder: (context) => [
+        PopupMenuItem(
+          value: _CredentialAction.viewUserId,
+          child: Row(
+            children: [
+              Icon(LucideIcons.user, size: 20, color: ink),
+              const SizedBox(width: 14),
+              Flexible(
+                child: Text(
+                  S.of(context).viewUserId,
+                  style: Theme.of(context).textTheme.bodyMedium!
+                      .copyWith(color: ink),
+                ),
+              ),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: _CredentialAction.delete,
+          child: Row(
+            children: [
+              Icon(LucideIcons.trash2, size: 20, color: danger),
+              const SizedBox(width: 14),
+              Flexible(
+                child: Text(
+                  S.of(context).delete,
+                  style: Theme.of(context).textTheme.bodyMedium!
+                      .copyWith(color: danger),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+
+      icon: const Icon(LucideIcons.moreHorizontal),
+    );
+    final site = Text(title, style: t.textTheme.titleSmall);
+    final initial = ExcludeSemantics(
+      child: Container(
+        width: 34,
+        constraints: const BoxConstraints(minHeight: 34),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: t.colorScheme.infoSoft,
+          borderRadius: ConsoleStyle.control,
+        ),
+        child: Text(
+          title.characters.first.toUpperCase(),
+          style: t.textTheme.titleSmall!.copyWith(color: t.colorScheme.info),
+        ),
+      ),
+    );
+    final secondary = t.textTheme.bodyMedium!.copyWith(
+      fontSize: 14,
+      color: t.colorScheme.onSurfaceVariant,
+    );
+    final user = Column(
+      spacing: 3,
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (item.userDisplayName.isNotEmpty)
+          Text(item.userDisplayName, style: t.textTheme.labelLarge),
+        if (item.userName.isNotEmpty && item.userName != item.userDisplayName)
+          Text(
+            item.userName,
+            style: item.userDisplayName.isEmpty
+                ? t.textTheme.labelLarge
+                : secondary,
+          ),
+        if (duplicate)
+          Text(
+            item.credentialLabel,
+            style: t.textTheme.bodySmall!.copyWith(
+              fontFamily: ConsoleStyle.mono,
             ),
           ),
-          child: Padding(
-            padding: EdgeInsets.all(compact ? 16 : 24),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: compact ? 44 : 60,
-                  height: compact ? 44 : 60,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: .10),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    LucideIcons.user,
-                    color: accent,
-                    size: compact ? 26 : 32,
-                  ),
-                ),
-                SizedBox(width: compact ? 12 : 22),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Tooltip(
-                        message: title,
-                        child: CustomizedText.titleMedium(
-                          title,
-                          color: ink,
-                          fontSize: 18,
-                          fontWeight: 600,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      _detail(context, LucideIcons.user, item.userName),
-                      const SizedBox(height: 10),
-                      _detail(context, LucideIcons.globe, item.rpId),
-                      if (item.algorithmLabel case final algorithm?) ...[
-                        const SizedBox(height: 10),
-                        _detail(context, LucideIcons.key, algorithm),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                PopupMenuButton<_CredentialAction>(
-                  tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
-                  position: PopupMenuPosition.under,
-                  offset: const Offset(0, 8),
-                  color: dark ? const Color(0xff202b34) : Colors.white,
-                  surfaceTintColor: Colors.transparent,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(9),
-                  ),
-                  onSelected: (action) {
-                    switch (action) {
-                      case _CredentialAction.viewUserId:
-                        WebAuthnViewUserIdDialog.show(item.userId);
-                      case _CredentialAction.delete:
-                        WebAuthnDeleteDialog.show(
-                          item,
-                          () => controller.delete(item.credentialId),
-                        );
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    PopupMenuItem(
-                      value: _CredentialAction.viewUserId,
-                      child: Row(
-                        children: [
-                          Icon(LucideIcons.user, size: 20, color: ink),
-                          const SizedBox(width: 14),
-                          Flexible(
-                            child: CustomizedText.bodyMedium(
-                              S.of(context).viewUserId,
-                              color: ink,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: _CredentialAction.delete,
-                      child: Row(
-                        children: [
-                          Icon(LucideIcons.trash2, size: 20, color: danger),
-                          const SizedBox(width: 14),
-                          Flexible(
-                            child: CustomizedText.bodyMedium(
-                              S.of(context).delete,
-                              color: danger,
-                            ),
-                          ),
-                        ],
+      ],
+    );
+    final algorithm = item.algorithmLabel;
+    final label = algorithm == null || algorithm.isEmpty
+        ? null
+        : Text(
+            algorithm,
+            style: t.textTheme.bodySmall!.copyWith(
+              fontFamily: ConsoleStyle.mono,
+            ),
+          );
+    return LayoutBuilder(
+      builder: (context, box) => Container(
+        constraints: const BoxConstraints(minHeight: 60),
+        padding: credentialInset + const EdgeInsets.symmetric(vertical: 10),
+        child: wideCredentials(context, box.maxWidth)
+            ? CredentialColumns(
+                site: Row(
+                  children: [
+                    initial,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 4,
+                        children: [site, ?label],
                       ),
                     ),
                   ],
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: .10),
-                      borderRadius: BorderRadius.circular(7),
-                    ),
-                    child: const Icon(
-                      LucideIcons.moreHorizontal,
-                      size: 22,
-                      color: accent,
+                ),
+                user: user,
+
+                actions: more,
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (box.maxWidth >= 340 &&
+                      MediaQuery.textScalerOf(context).scale(14) <= 18) ...[
+                    initial,
+                    const SizedBox(width: 12),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [site, const SizedBox(height: 4), user, ?label],
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+                  more,
+                ],
+              ),
+      ),
     );
   }
+}
+
+class CredentialColumns extends StatelessWidget {
+  const CredentialColumns({
+    super.key,
+    required this.site,
+    required this.user,
+
+    required this.actions,
+  });
+  final Widget site, user, actions;
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Padding(padding: const EdgeInsets.only(right: 24), child: site),
+      ),
+      Expanded(
+        child: Padding(padding: const EdgeInsets.only(right: 24), child: user),
+      ),
+
+      SizedBox(width: 48, child: Center(child: actions)),
+    ],
+  );
 }

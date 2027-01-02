@@ -3,42 +3,44 @@ import 'dart:async';
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/localization/language.dart';
 import 'package:canokey_console/helper/localization/preserving_app_localization_delegate.dart';
-import 'package:canokey_console/helper/services/navigation_service.dart';
 import 'package:canokey_console/helper/services/log_navigation_observer.dart';
+import 'package:canokey_console/helper/services/navigation_service.dart';
 import 'package:canokey_console/helper/storage/local_storage.dart';
 import 'package:canokey_console/helper/theme/app_notifier.dart';
-import 'package:canokey_console/helper/theme/app_style.dart';
 import 'package:canokey_console/helper/theme/app_theme.dart';
+import 'package:canokey_console/helper/theme/console_style.dart';
 import 'package:canokey_console/helper/theme/theme_customizer.dart';
+import 'package:canokey_console/helper/utils/app_platform.dart';
 import 'package:canokey_console/helper/utils/apple_device.dart';
 import 'package:canokey_console/helper/utils/audio.dart';
-import 'package:canokey_console/helper/utils/smartcard.dart';
+import 'package:canokey_console/helper/utils/logging.dart';
 import 'package:canokey_console/helper/utils/rust_license.dart';
 import 'package:canokey_console/helper/utils/screenshot_mode.dart';
-import 'package:canokey_console/helper/utils/logging.dart';
+import 'package:canokey_console/helper/utils/smartcard.dart';
+import 'package:canokey_console/helper/webusb_dummy.dart'
+    if (dart.library.html) 'package:canokey_console/helper/webusb.dart';
+import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/routes.dart';
 import 'package:canokey_console/src/rust/frb_generated.dart';
 import 'package:canokey_console/views/layout/layout.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:canokey_console/helper/webusb_dummy.dart'
-    if (dart.library.html) 'package:canokey_console/helper/webusb.dart';
-import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:get/get.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:loader_overlay/loader_overlay.dart';
-import 'package:canokey_console/helper/utils/app_platform.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 Future<void> main() async {
+  LucideIcons.forceCompileTimeTreeShaking();
   final log = Logging.logger('Application');
-  // All fonts are bundled as assets; never fetch them at runtime.
-  GoogleFonts.config.allowRuntimeFetching = false;
   final previousErrorHandler = FlutterError.onError;
   FlutterError.onError = (details) {
-    log.e('Flutter framework error',
-        error: details.exception, stackTrace: details.stack);
+    log.e(
+      'Flutter framework error',
+      error: details.exception,
+      stackTrace: details.stack,
+    );
     previousErrorHandler?.call(details);
   };
   log.i('CanoKey Console started');
@@ -47,7 +49,6 @@ Future<void> main() async {
     await RustLib.init();
     await LocalStorage.init();
     ThemeCustomizer.instance.theme = ThemeMode.light;
-    AppStyle.init();
     ThemeCustomizer.instance.currentLanguage = Language.languages[1];
     runApp(
       ChangeNotifierProvider<AppNotifier>(
@@ -58,40 +59,45 @@ Future<void> main() async {
     return;
   }
 
-  await runZonedGuarded(() async {
-    WidgetsFlutterBinding.ensureInitialized();
+  await runZonedGuarded(
+    () async {
+      WidgetsFlutterBinding.ensureInitialized();
 
-    await RustLib.init();
-    await LocalStorage.init();
-    ThemeCustomizer.instance.theme = LocalStorage.getThemeMode();
-    AppStyle.init();
-    Language.init();
-    LicenseRegistry.addLicense(() => parseRustLicenses());
-    await AppleDevice.initialize();
+      await RustLib.init();
+      await LocalStorage.init();
+      ThemeCustomizer.instance.theme = LocalStorage.getThemeMode();
+      Language.init();
+      LicenseRegistry.addLicense(() => parseRustLicenses());
+      await AppleDevice.initialize();
 
-    if (!isWeb()) {
-      SmartCard.pollCcid();
-      if (isAndroidApp()) {
-        SmartCard.startAndroidNfcHandler();
-        Audio.init();
+      if (!isWeb()) {
+        SmartCard.startReaders();
+        if (isAndroidApp()) {
+          SmartCard.startAndroidNfcHandler();
+          Audio.init();
+        }
+      } else {
+        Layout.notSupported = !await isWebUsbAvailable();
+        if (!Layout.notSupported) {
+          WebUSB.onDisconnect = SmartCard.onWebUSBDisconnected;
+        }
       }
-    } else {
-      Layout.notSupported = !await isWebUsbAvailable();
-      if (!Layout.notSupported) {
-        WebUSB.onDisconnect = SmartCard.onWebUSBDisconnected;
-      }
-    }
 
-    Widget app = ChangeNotifierProvider<AppNotifier>(
-      create: (context) => AppNotifier(),
-      child: MyApp(),
-    );
+      Widget app = ChangeNotifierProvider<AppNotifier>(
+        create: (context) => AppNotifier(),
+        child: MyApp(),
+      );
 
-    runApp(app);
-  }, (exception, stackTrace) {
-    log.e('Unhandled application error',
-        error: exception, stackTrace: stackTrace);
-  });
+      runApp(app);
+    },
+    (exception, stackTrace) {
+      log.e(
+        'Unhandled application error',
+        error: exception,
+        stackTrace: stackTrace,
+      );
+    },
+  );
 }
 
 class MyApp extends StatelessWidget {
@@ -102,17 +108,22 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Consumer<AppNotifier>(
-      builder: (_, notifier, ___) {
+      builder: (_, notifier, _) {
+        final colors = ThemeCustomizer.instance.brightness == Brightness.dark
+            ? AppTheme.darkTheme.colorScheme
+            : AppTheme.lightTheme.colorScheme;
         return GlobalLoaderOverlay(
-          overlayWidgetBuilder: (_) {
-            //ignored progress for the moment
-            return Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: const [
-                SpinKitRotatingPlain(color: Colors.red, size: 25.0),
-              ],
-            );
-          },
+          overlayColor: AppDialog.barrierColor,
+          overlayWidgetBuilder: (_) => Center(
+            child: SizedBox.square(
+              dimension: 32,
+              child: CircularProgressIndicator(
+                color: colors.brand,
+                backgroundColor: colors.surface,
+                strokeWidth: 3,
+              ),
+            ),
+          ),
           child: GetMaterialApp(
             title: 'CanoKey Console',
             debugShowCheckedModeBanner: false,

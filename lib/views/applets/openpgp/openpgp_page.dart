@@ -1,20 +1,17 @@
-import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:canokey_console/controller/applets/openpgp/openpgp_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/utils/ui_mixins.dart';
+import 'package:canokey_console/helper/theme/console_style.dart';
+import 'package:canokey_console/helper/utils/app_platform.dart';
 import 'package:canokey_console/helper/widgets/applet_disabled_screen.dart';
 import 'package:canokey_console/helper/widgets/change_pin_dialog.dart';
-import 'package:canokey_console/helper/widgets/lucide_icons.dart';
 import 'package:canokey_console/helper/widgets/poll_canokey_screen.dart';
-import 'package:canokey_console/helper/widgets/responsive.dart';
-import 'package:canokey_console/helper/widgets/spacing.dart';
 import 'package:canokey_console/helper/widgets/validators.dart';
+import 'package:canokey_console/views/applets/openpgp/dialogs/openpgp_pin_retries_dialog.dart';
 import 'package:canokey_console/views/applets/openpgp/dialogs/openpgp_reset_code_dialog.dart';
 import 'package:canokey_console/views/applets/openpgp/dialogs/openpgp_signature_pin_policy_dialog.dart';
 import 'package:canokey_console/views/applets/openpgp/dialogs/openpgp_touch_cache_time_dialog.dart';
 import 'package:canokey_console/views/applets/openpgp/dialogs/openpgp_touch_policy_dialog.dart';
 import 'package:canokey_console/views/applets/openpgp/dialogs/openpgp_unblock_pin_dialog.dart';
-import 'package:canokey_console/views/applets/openpgp/dialogs/openpgp_pin_retries_dialog.dart';
 import 'package:canokey_console/views/applets/openpgp/widgets/openpgp_card_info_card.dart';
 import 'package:canokey_console/views/applets/openpgp/widgets/openpgp_key_slots_card.dart';
 import 'package:canokey_console/views/applets/openpgp/widgets/openpgp_pin_management_card.dart';
@@ -22,7 +19,7 @@ import 'package:canokey_console/views/applets/openpgp/widgets/openpgp_touch_poli
 import 'package:canokey_console/views/layout/layout.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:canokey_console/helper/utils/app_platform.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class OpenPgpPage extends StatefulWidget {
   const OpenPgpPage({super.key});
@@ -31,157 +28,139 @@ class OpenPgpPage extends StatefulWidget {
   State<OpenPgpPage> createState() => _OpenPgpPageState();
 }
 
-class _OpenPgpPageState extends State<OpenPgpPage> with UIMixin {
+class _OpenPgpPageState extends State<OpenPgpPage> {
   final OpenPgpController controller = Get.put(OpenPgpController());
 
   @override
-  Widget build(BuildContext context) {
-    final mobile = ScreenMedia.getTypeFromWidth(
-      MediaQuery.sizeOf(context).width,
-    ).isMobile;
+  Widget build(BuildContext context) =>
+      GetBuilder(init: controller, builder: (_) => _buildLayout(context));
+
+  Widget _buildLayout(BuildContext context) {
+    final available = controller.polled && controller.disabledMessage == null;
+    final cardWidth = MediaQuery.textScalerOf(context).scale(14) > 17
+        ? PageWidth.standard
+        : PageWidth.workspace;
     return Layout(
+      pageWidth: available && controller.cardInfo != null
+          ? cardWidth
+          : PageWidth.status,
       title: 'OpenPGP',
       onRefresh: controller.refreshData,
-      topActions: isWeb() || isIOSApp()
+      topActions: available && (isWeb() || isIOSApp())
           ? IconButton(
               tooltip: S.of(context).refresh,
               icon: Icon(
                 LucideIcons.refreshCw,
-                color: topBarTheme.onBackground,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
               onPressed: controller.refreshData,
             )
-          : null,
-      child: GetBuilder(
-        init: controller,
-        builder: (_) {
-          if (controller.disabledMessage != null) {
-            return AppletDisabledScreen(message: controller.disabledMessage!);
-          }
-          final info = controller.cardInfo;
-          if (!controller.polled || info == null) {
-            return PollCanoKeyScreen();
-          }
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-              flexSpacing,
-              ScreenMedia.getTypeFromWidth(
-                    MediaQuery.sizeOf(context).width,
-                  ).isMobile
-                  ? 16
-                  : 0,
-              flexSpacing,
-              24,
+          : const SizedBox.shrink(),
+      child: _buildBody(),
+    );
+  }
+
+  Widget _buildBody() {
+    if (controller.disabledMessage != null) {
+      return AppletDisabledScreen(
+        message: controller.disabledMessage!,
+        onRead: controller.refreshData,
+      );
+    }
+    final info = controller.cardInfo;
+    if (!controller.polled || info == null) {
+      return PollCanoKeyScreen(
+        previouslyRead: controller.sourceSerial != null,
+        onRead: controller.refreshData,
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final pinCard = OpenPgpPinManagementCard(
+          pinState: info.pinState,
+          supportsPinRetryConfig: controller.supportsPinRetryConfig,
+          onChangeUserPin: _showChangeUserPin,
+          onChangeAdminPin: _showChangeAdminPin,
+          onUnblockPin: () => OpenPgpUnblockPinDialog.show(
+            adminAvailable: info.pinState.adminRetries != 0,
+            resetAvailable: info.pinState.resetRetries != 0,
+            onSubmitWithAdmin: controller.unblockUserPinWithAdmin,
+            onSubmitWithResetCode: controller.unblockUserPinWithResetCode,
+          ),
+          onSetResetCode: () =>
+              OpenPgpResetCodeDialog.show(onSubmit: controller.setResetCode),
+          onSetPinRetries: () =>
+              OpenPgpPinRetriesDialog.show(onSubmit: controller.setPinRetries),
+          onSetSignaturePinPolicy: () => OpenPgpSignaturePinPolicyDialog.show(
+            pinState: info.pinState,
+            onSubmit: controller.setSignaturePinPolicy,
+          ),
+        );
+        final fields = [
+          info.version,
+          info.manufacturer,
+          info.serialNumber,
+          info.cardHolder,
+          info.publicKeyUrl,
+        ].where((field) => field.isNotEmpty);
+        final identity = [
+          if (fields.isNotEmpty) OpenPgpCardInfoCard(info: info),
+          OpenPgpKeySlotsCard(
+            info: info,
+            supportsTouch: controller.supportsTouch,
+          ),
+        ];
+        final policies = [
+          pinCard,
+          if (controller.supportsTouch)
+            OpenPgpTouchPolicyCard(
+              info: info,
+              onChange: (slot) => OpenPgpTouchPolicyDialog.show(
+                slot: slot,
+                onSubmit: controller.setTouchPolicy,
+              ),
+              onChangeCacheTime: () => OpenPgpTouchCacheTimeDialog.show(
+                currentSeconds: info.touchCacheTime,
+                onSubmit: controller.setTouchCacheTime,
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (!mobile) ...[
-                  Row(
-                    children: [
-                      Container(
-                        width: 72,
-                        height: 72,
-                        decoration: BoxDecoration(
-                          color: const Color(0xff009b83).withValues(alpha: .14),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: const Icon(
-                          LucideIcons.lock,
-                          size: 36,
-                          color: Color(0xff009b83),
-                        ),
-                      ),
-                      const SizedBox(width: 22),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            CustomizedText.headlineMedium(
-                              'OpenPGP',
-                              fontWeight: 700,
-                              color: Theme.of(context).colorScheme.onSurface,
-                            ),
-                            const SizedBox(height: 6),
-                            CustomizedText.bodyMedium(
-                              S.of(context).openpgpDescription,
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurfaceVariant,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 26),
-                ],
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final pinCard = OpenPgpPinManagementCard(
-                      pinState: info.pinState,
-                      supportsPinRetryConfig: controller.supportsPinRetryConfig,
-                      onChangeUserPin: _showChangeUserPin,
-                      onChangeAdminPin: _showChangeAdminPin,
-                      onUnblockPin: () => OpenPgpUnblockPinDialog.show(
-                        onSubmitWithAdmin: controller.unblockUserPinWithAdmin,
-                        onSubmitWithResetCode:
-                            controller.unblockUserPinWithResetCode,
-                      ),
-                      onSetResetCode: () => OpenPgpResetCodeDialog.show(
-                        onSubmit: controller.setResetCode,
-                      ),
-                      onSetPinRetries: () => OpenPgpPinRetriesDialog.show(
-                        pinState: info.pinState,
-                        onSubmit: controller.setPinRetries,
-                      ),
-                      onSetSignaturePinPolicy: () =>
-                          OpenPgpSignaturePinPolicyDialog.show(
-                            pinState: info.pinState,
-                            onSubmit: controller.setSignaturePinPolicy,
-                          ),
-                    );
-                    final infoCard = OpenPgpCardInfoCard(info: info);
-                    if (constraints.maxWidth < 1000) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          infoCard,
-                          const SizedBox(height: 20),
-                          pinCard,
-                        ],
-                      );
-                    }
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(flex: 5, child: infoCard),
-                        const SizedBox(width: 20),
-                        Expanded(flex: 6, child: pinCard),
-                      ],
-                    );
-                  },
-                ),
-                const SizedBox(height: 20),
-                OpenPgpKeySlotsCard(info: info),
-                Spacing.height(20),
-                OpenPgpTouchPolicyCard(
-                  info: info,
-                  onChange: (slot) => OpenPgpTouchPolicyDialog.show(
-                    slot: slot,
-                    onSubmit: controller.setTouchPolicy,
-                  ),
-                  onChangeCacheTime: () => OpenPgpTouchCacheTimeDialog.show(
-                    currentSeconds: info.touchCacheTime,
-                    onSubmit: controller.setTouchCacheTime,
-                  ),
-                ),
-                Spacing.height(20),
-              ],
-            ),
+        ];
+        Widget groups(List<Widget> children) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: ConsoleStyle.section,
+          children: children,
+        );
+        if (constraints.maxWidth < 856 ||
+            MediaQuery.textScalerOf(context).scale(14) > 17) {
+          return groups(
+            info.pinState.userRetries == 0
+                ? [pinCard, ...identity, ...policies.skip(1)]
+                : [...identity, ...policies],
           );
-        },
-      ),
+        }
+        Widget pair(Widget left, Widget right) => Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: ConsoleStyle.gutter,
+          children: [
+            Expanded(child: left),
+            SizedBox(
+              width: (constraints.maxWidth * .49).clamp(425.0, 570.0),
+              child: right,
+            ),
+          ],
+        );
+        // Full card metadata and PIN controls are comparable in height.
+        // Sparse and legacy cards can flow independently in each column.
+        if (identity.length == 2 &&
+            policies.length == 2 &&
+            fields.length >= 4) {
+          return groups([
+            pair(identity.first, pinCard),
+            pair(identity.last, policies.last),
+          ]);
+        }
+        return pair(groups(identity), groups(policies));
+      },
     );
   }
 

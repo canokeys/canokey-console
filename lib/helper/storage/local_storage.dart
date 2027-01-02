@@ -25,6 +25,10 @@ class LocalStorage {
 
   static Future<void> init() async {
     _preferencesInstance = await SharedPreferences.getInstance();
+    // Reader selection is session-only. Drop the preference from older builds.
+    if (preferences.containsKey('external_reader')) {
+      await preferences.remove('external_reader');
+    }
   }
 
   static Future<bool> setLanguage(Language language) {

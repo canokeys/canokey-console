@@ -39,8 +39,7 @@ void main() {
     expect(directory.entries[0].origin, Origin.generated);
     expect(directory.entries[0].pinPolicy, PinPolicy.once);
     expect(directory.entries[0].touchPolicy, TouchPolicy.never);
-    final slot =
-        directory.entries[0].toSlotInfo(PivAlgorithmExtensionConfig.defaults);
+    final slot = directory.entries[0].toSlotInfo(AlgorithmType.fromValue);
     expect(slot.algorithm, AlgorithmType.eccp256);
     expect(slot.public, isEmpty);
     expect(directory.entries[1].hasKey, isFalse);
@@ -62,8 +61,14 @@ void main() {
       entries.addAll([slot, 0x02, 0x00, 0x00, 0x00, 0x00]);
     }
 
-    final directory =
-        PivMetadataDirectory.parse([0x01, 0x01, 0x01, 0x02, 0x90, ...entries]);
+    final directory = PivMetadataDirectory.parse([
+      0x01,
+      0x01,
+      0x01,
+      0x02,
+      0x90,
+      ...entries,
+    ]);
 
     expect(directory.entries, hasLength(24));
   });
@@ -73,37 +78,6 @@ void main() {
       () => PivMetadataDirectory.parse([0x01, 0x01, 0x02, 0x02, 0x00]),
       throwsUnsupportedError,
     );
-  });
-
-  test('maps configured extension algorithm IDs in lightweight slots', () {
-    const config = PivAlgorithmExtensionConfig(
-      enabled: true,
-      ed25519: 0x40,
-      rsa3072: 0x41,
-      rsa4096: 0x42,
-      x25519: 0x43,
-      secp256k1: 0x44,
-      secp521r1: 0x45,
-      sm2: 0x46,
-      mldsa65: 0x56,
-      mlkem768: 0x57,
-    );
-    final directory = PivMetadataDirectory.parse([
-      0x01,
-      0x01,
-      0x01,
-      0x02,
-      0x06,
-      0x9A,
-      0x01,
-      0x56,
-      0x01,
-      0x02,
-      0x01,
-    ]);
-
-    expect(directory.entries.single.toSlotInfo(config).algorithm,
-        AlgorithmType.mldsa65);
   });
 
   test('rejects malformed directory entries', () {

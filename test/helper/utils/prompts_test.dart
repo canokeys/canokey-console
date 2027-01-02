@@ -1,6 +1,5 @@
-import 'package:canokey_console/helper/theme/admin_theme.dart';
-import 'package:canokey_console/helper/utils/prompts.dart';
 import 'package:canokey_console/generated/l10n.dart';
+import 'package:canokey_console/helper/utils/prompts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -23,7 +22,7 @@ void main() {
       const GetMaterialApp(home: Scaffold(body: SizedBox.shrink())),
     );
 
-    Prompts.showPrompt('Previous NFC read failed', ContentThemeColor.danger);
+    Prompts.showPrompt('Previous NFC read failed', PromptType.danger);
     await tester.pump();
     expect(find.text('Previous NFC read failed'), findsOneWidget);
 
@@ -39,9 +38,9 @@ void main() {
       const GetMaterialApp(home: Scaffold(body: SizedBox.shrink())),
     );
 
-    Prompts.showPrompt('First error', ContentThemeColor.danger);
+    Prompts.showPrompt('First error', PromptType.danger);
     await tester.pump(const Duration(seconds: 2));
-    Prompts.showPrompt('Second error', ContentThemeColor.danger);
+    Prompts.showPrompt('Second error', PromptType.danger);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
@@ -69,7 +68,7 @@ void main() {
       expect(find.text(S.current.nfcWaitingMessage), findsNothing);
       expect(find.text(S.current.readingAlertMessage), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      Prompts.showPrompt('Read failed', ContentThemeColor.danger);
+      Prompts.showPrompt('Read failed', PromptType.danger);
       await tester.pump();
       expect(Prompts.cardReadPhase.value, isNull);
       expect(find.text(S.current.readingAlertMessage), findsNothing);

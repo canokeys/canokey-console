@@ -1,12 +1,9 @@
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/theme/app_theme.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:canokey_console/helper/widgets/field_validator.dart';
 import 'package:canokey_console/helper/widgets/form_validator.dart';
 import 'package:canokey_console/helper/widgets/keyboard_safe_dialog.dart';
-import 'package:canokey_console/helper/widgets/spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -14,6 +11,7 @@ class ChangePinDialog extends StatefulWidget {
   final String title;
   final String oldValueLabel;
   final String newValueLabel;
+  final bool confirmNewPin;
   final String prompt;
   final List<FieldValidatorRule> validators;
   final Future<void> Function(String oldValue, String newValue) onSubmit;
@@ -23,6 +21,7 @@ class ChangePinDialog extends StatefulWidget {
     required this.title,
     required this.oldValueLabel,
     required this.newValueLabel,
+    this.confirmNewPin = false,
     required this.prompt,
     required this.validators,
     required this.onSubmit,
@@ -32,6 +31,7 @@ class ChangePinDialog extends StatefulWidget {
     required String title,
     required String oldValueLabel,
     required String newValueLabel,
+    bool confirmNewPin = false,
     required String prompt,
     List<FieldValidatorRule> validators = const [],
     required Future<void> Function(String oldValue, String newValue) onSubmit,
@@ -41,6 +41,7 @@ class ChangePinDialog extends StatefulWidget {
         title: title,
         oldValueLabel: oldValueLabel,
         newValueLabel: newValueLabel,
+        confirmNewPin: confirmNewPin,
         prompt: prompt,
         validators: validators,
         onSubmit: onSubmit,
@@ -53,25 +54,24 @@ class ChangePinDialog extends StatefulWidget {
 }
 
 class _ChangePinDialogState extends State<ChangePinDialog> {
-  final showOldPin = false.obs;
-  final showNewPin = false.obs;
+  final _showOldPin = false.obs;
+  final _showNewPin = false.obs;
+  final _showConfirmation = false.obs;
+  final _newPinFocus = FocusNode();
+  final _confirmPinFocus = FocusNode();
   final _validator = FormValidator();
 
   @override
   void initState() {
     super.initState();
-    _validator.addField(
-      'old',
-      required: true,
-      controller: TextEditingController(),
-      validators: widget.validators,
-    );
-    _validator.addField(
-      'new',
-      required: true,
-      controller: TextEditingController(),
-      validators: widget.validators,
-    );
+    for (final name in ['old', 'new']) {
+      _validator.addField(
+        name,
+        required: true,
+        controller: TextEditingController(),
+        validators: widget.validators,
+      );
+    }
   }
 
   Future<void> _submit() async {
@@ -85,111 +85,118 @@ class _ChangePinDialogState extends State<ChangePinDialog> {
 
   @override
   void dispose() {
-    _validator.getController('old')?.dispose();
-    _validator.getController('new')?.dispose();
+    _validator.dispose();
+    _newPinFocus.dispose();
+    _confirmPinFocus.dispose();
     super.dispose();
   }
 
+  Widget _pinField(
+    BuildContext context, {
+    required String label,
+    required RxBool visible,
+    required FormFieldValidator<String>? validator,
+    TextEditingController? controller,
+    FocusNode? focus,
+    FocusNode? next,
+    bool autofocus = false,
+  }) => Obx(
+    () => TextFormField(
+      autofocus: autofocus,
+      focusNode: focus,
+      onTap: SmartCard.eject,
+      obscureText: !visible.value,
+      autocorrect: false,
+      enableSuggestions: false,
+      controller: controller,
+      validator: validator,
+      textInputAction: next == null
+          ? TextInputAction.done
+          : TextInputAction.next,
+      onFieldSubmitted: (_) {
+        if (next == null) {
+          AppDialogSurface.run(context, _submit);
+        } else {
+          next.requestFocus();
+        }
+      },
+      decoration: InputDecoration(
+        labelText: label,
+        errorMaxLines: 3,
+        suffixIcon: SecretVisibilityButton(
+          visible: visible.value,
+          onPressed: () => visible.toggle(),
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
+    final s = S.of(context);
     return KeyboardSafeDialog(
       managesOwnScrolling: true,
       child: SizedBox(
         width: AppDialogWidth.compact,
-        child: Builder(
-          builder: (context) => AppDialogColumn(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AppDialogHeader(title: widget.title),
-              Divider(height: 0, thickness: 1),
-              Padding(
-                padding: Spacing.all(24),
-                child: CustomizedText.bodyMedium(widget.prompt),
-              ),
-              Divider(height: 0, thickness: 1),
-              Padding(
-                padding: Spacing.all(24),
-                child: Form(
-                  key: _validator.formKey,
-                  child: Obx(
-                    () => Column(
-                      children: [
-                        TextFormField(
-                          autofocus: true,
-                          onTap: SmartCard.eject,
-                          obscureText: !showOldPin.value,
-                          controller: _validator.getController('old'),
-                          validator: _validator.getValidator('old'),
-                          decoration: InputDecoration(
-                            labelText: widget.oldValueLabel,
-                            border: _outlineInputBorder,
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                showOldPin.value
-                                    ? Icons.visibility
-                                    : Icons.visibility_off,
-                              ),
-                              onPressed: () => showOldPin.toggle(),
-                            ),
-                          ),
-                        ),
-                        Spacing.height(16),
-                        TextFormField(
-                          onTap: SmartCard.eject,
-                          obscureText: !showNewPin.value,
-                          controller: _validator.getController('new'),
-                          onFieldSubmitted: (_) =>
-                              AppDialogSurface.run(context, _submit),
-                          validator: _validator.getValidator('new'),
-                          decoration: InputDecoration(
-                            labelText: widget.newValueLabel,
-                            border: _outlineInputBorder,
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                showNewPin.value
-                                    ? Icons.visibility
-                                    : Icons.visibility_off,
-                              ),
-                              onPressed: () => showNewPin.toggle(),
-                            ),
-                          ),
-                        ),
-                      ],
+        child: AppDialogLayout(
+          header: AppDialogHeader(title: widget.title),
+          body: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 10, 24, 10),
+            child: Form(
+              key: _validator.formKey,
+              child: Builder(
+                builder: (context) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 16,
+                  children: [
+                    Text(
+                      widget.prompt,
+                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
-                  ),
+                    _pinField(
+                      context,
+                      label: widget.oldValueLabel,
+                      visible: _showOldPin,
+                      controller: _validator.getController('old'),
+                      validator: _validator.getValidator('old'),
+                      autofocus: true,
+                      next: _newPinFocus,
+                    ),
+                    _pinField(
+                      context,
+                      label: widget.newValueLabel,
+                      visible: _showNewPin,
+                      controller: _validator.getController('new'),
+                      validator: _validator.getValidator('new'),
+                      focus: _newPinFocus,
+                      next: widget.confirmNewPin ? _confirmPinFocus : null,
+                    ),
+                    if (widget.confirmNewPin)
+                      _pinField(
+                        context,
+                        label: s.confirmNewPin,
+                        visible: _showConfirmation,
+                        focus: _confirmPinFocus,
+                        validator: (value) =>
+                            value == _validator.getController('new')!.text
+                            ? null
+                            : s.pinConfirmationMismatch,
+                      ),
+                  ],
                 ),
               ),
-              Divider(height: 0, thickness: 1),
-              AppDialogActions(
-                children: [
-                  AppDialogAction(
-                    label: S.of(Get.context!).cancel,
-                    onPressed: () => Navigator.pop(Get.context!),
-                    secondary: true,
-                    destructive: false,
-                  ),
-                  AppDialogAction(
-                    label: S.of(Get.context!).save,
-                    onPressed: _submit,
-                    secondary: false,
-                    destructive: false,
-                  ),
-                ],
-              ),
-            ],
+            ),
           ),
+          actions: [
+            AppDialogAction(
+              label: s.cancel,
+              onPressed: () => Navigator.pop(context),
+              secondary: true,
+            ),
+            AppDialogAction(label: s.save, onPressed: _submit),
+          ],
         ),
       ),
     );
   }
-
-  final _outlineInputBorder = OutlineInputBorder(
-    borderRadius: BorderRadius.all(Radius.circular(4)),
-    borderSide: BorderSide(
-      width: 1,
-      strokeAlign: 0,
-      color: AppTheme.theme.colorScheme.onSurface.withAlpha(80),
-    ),
-  );
 }

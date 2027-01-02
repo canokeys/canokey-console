@@ -693,19 +693,23 @@ class ConsoleSmoke {
       'PIV management authentication failed',
     );
     final original = await _pivClient.readAlgorithmExtensions();
-    _expect(original != null && original.enabled, 'Extensions are disabled');
+    if (original == null || !original.enabled) {
+      throw StateError('PIV extensions are missing or disabled');
+    }
     final firmware = FirmwareVersion.parse(expectedVersion);
     final modern = firmware.compareTo(const FirmwareVersion(3, 1, 0)) >= 0;
-    final hasNewAlgorithms =
-        firmware.major == 4 && firmware.minor == 0 && original!.mldsa44 != null;
-    final configureThroughClient =
-        modern && (firmware.major < 4 || hasNewAlgorithms);
+    final isV4 = firmware.major == 4 && firmware.minor == 0;
+    _expect(
+      !isV4 || original.hasFullV4Map,
+      'Firmware $expectedVersion requires a 16-byte PIV algorithm map. '
+      'Check the USB/IP core revision before generating keys.',
+    );
     final raw = Uint8List.fromList(
       modern
-          ? original!.encode()
+          ? original.encode()
           : [
               1,
-              original!.ed25519,
+              original.ed25519,
               original.rsa3072,
               original.rsa4096,
               original.x25519,
@@ -714,21 +718,18 @@ class ConsoleSmoke {
             ],
     );
     try {
-      await _generatePivExtensionKeys('default', hasNewAlgorithms);
+      await _generatePivExtensionKeys('default', isV4);
       final custom = Uint8List.fromList(raw);
       custom[1] = 0x61; // Ed25519
       custom[4] = 0x64; // X25519
       custom[5] = 0x65; // secp256k1
       custom[raw.length == 7 ? 6 : 7] = 0x66; // SM2
-      if (hasNewAlgorithms) {
+      if (isV4) {
         custom[10] = 0x67; // ML-DSA-44
         custom[11] = 0x68; // ML-KEM-512
       }
-      await _setPivTestAlgorithmConfig(
-        custom,
-        throughClient: configureThroughClient,
-      );
-      await _generatePivExtensionKeys('custom', hasNewAlgorithms);
+      await _setPivTestAlgorithmConfig(custom, throughClient: modern);
+      await _generatePivExtensionKeys('custom', isV4);
     } finally {
       await _pivClient.prepare();
       _expect(
@@ -738,10 +739,7 @@ class ConsoleSmoke {
         ),
         'PIV authentication failed while restoring configuration',
       );
-      await _setPivTestAlgorithmConfig(
-        raw,
-        throughClient: configureThroughClient,
-      );
+      await _setPivTestAlgorithmConfig(raw, throughClient: modern);
     }
   }
 
@@ -753,8 +751,7 @@ class ConsoleSmoke {
       await _pivClient.setAlgorithmConfig(raw);
       return;
     }
-    // 3.0.x and the early 4.0.0 snapshot accept shorter layouts than libcanokey
-    // permits for writes. Configure only the disposable fixture directly.
+    // Only the 3.0.x fixture needs a seven-byte layout that the client cannot write.
     final binding = _pivClient.preparedBinding;
     try {
       final response = await _clientTransport('piv.fixture').transceive(
@@ -772,14 +769,14 @@ class ConsoleSmoke {
 
   Future<void> _generatePivExtensionKeys(
     String mapping,
-    bool hasNewAlgorithms,
+    bool isV4,
   ) async {
     for (final algorithm in [
       AlgorithmType.secp256k1,
       AlgorithmType.ed25519,
       AlgorithmType.x25519,
       AlgorithmType.sm2,
-      if (hasNewAlgorithms) ...[AlgorithmType.mldsa44, AlgorithmType.mlkem512],
+      if (isV4) ...[AlgorithmType.mldsa44, AlgorithmType.mlkem512],
     ]) {
       await _pivClient.prepare();
       _expect(

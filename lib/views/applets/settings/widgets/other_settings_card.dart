@@ -1,28 +1,24 @@
-import 'package:canokey_console/helper/widgets/applet_section_card.dart';
-import 'package:canokey_console/views/applets/settings/widgets/settings_surface.dart';
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/utils/logging.dart';
 import 'package:canokey_console/helper/storage/local_storage.dart';
 import 'package:canokey_console/helper/theme/app_notifier.dart';
 import 'package:canokey_console/helper/theme/theme_customizer.dart';
+import 'package:canokey_console/helper/utils/app_platform.dart';
 import 'package:canokey_console/helper/utils/build_info.dart';
 import 'package:canokey_console/helper/utils/icp_filing.dart';
-import 'package:canokey_console/helper/utils/ui_mixins.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
-import 'package:canokey_console/helper/widgets/customized_text_style.dart';
+import 'package:canokey_console/helper/utils/logging.dart';
+import 'package:canokey_console/helper/widgets/applet_section_card.dart';
 import 'package:canokey_console/helper/widgets/spacing.dart';
+import 'package:canokey_console/views/applets/settings/dialogs/clear_pin_cache_dialog.dart';
 import 'package:canokey_console/views/applets/settings/dialogs/language_dialog.dart';
 import 'package:canokey_console/views/applets/settings/dialogs/nfc_sound_dialog.dart';
 import 'package:canokey_console/views/applets/settings/dialogs/start_page_dialog.dart';
 import 'package:canokey_console/views/applets/settings/dialogs/theme_mode_dialog.dart';
-import 'package:canokey_console/views/applets/settings/dialogs/clear_pin_cache_dialog.dart';
 import 'package:canokey_console/views/applets/settings/widgets/info_item.dart';
-import 'package:canokey_console/helper/widgets/lucide_icons.dart';
+import 'package:canokey_console/views/applets/settings/widgets/settings_surface.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:canokey_console/helper/utils/app_platform.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -35,7 +31,7 @@ class OtherSettingsCard extends StatefulWidget {
   State<OtherSettingsCard> createState() => _OtherSettingsCardState();
 }
 
-class _OtherSettingsCardState extends State<OtherSettingsCard> with UIMixin {
+class _OtherSettingsCardState extends State<OtherSettingsCard> {
   PackageInfo _packageInfo = PackageInfo(
     appName: 'Unknown',
     packageName: 'Unknown',
@@ -55,14 +51,12 @@ class _OtherSettingsCardState extends State<OtherSettingsCard> with UIMixin {
   void initState() {
     super.initState();
     _repoRecognizer = TapGestureRecognizer()
-      ..onTap = () => _launchUrl(
-        Uri.parse('https://github.com/canokeys/canokey-console'),
-      );
+      ..onTap = () =>
+          _launchUrl(Uri.parse('https://github.com/canokeys/canokey-console'));
     _privacyPolicyRecognizer = TapGestureRecognizer()
       ..onTap = () => _launchUrl(Uri.parse(_privacyPolicyUrl));
     _feedbackEmailRecognizer = TapGestureRecognizer()
-      ..onTap = () =>
-          _launchUrl(Uri(scheme: 'mailto', path: _feedbackEmail));
+      ..onTap = () => _launchUrl(Uri(scheme: 'mailto', path: _feedbackEmail));
     _icpFilingRecognizer = TapGestureRecognizer()
       ..onTap = () => _launchUrl(Uri.parse(icpFilingUrl));
     _commitRecognizer = TapGestureRecognizer()
@@ -80,8 +74,7 @@ class _OtherSettingsCardState extends State<OtherSettingsCard> with UIMixin {
     super.dispose();
   }
 
-  bool get _isChinese =>
-      Localizations.localeOf(context).languageCode == 'zh';
+  bool get _isChinese => Localizations.localeOf(context).languageCode == 'zh';
 
   String get _privacyPolicyUrl => _isChinese
       ? 'https://www.canokeys.com/privacy/'
@@ -99,16 +92,16 @@ class _OtherSettingsCardState extends State<OtherSettingsCard> with UIMixin {
   }
 
   Future<void> _launchUrl(Uri url) async {
-    Logging.logger(
-      'Settings:Page',
-    ).t('Call _OtherSettingsCardState._launchUrl');
+    Logging.logger('Settings:Page')
+        .t('Call _OtherSettingsCardState._launchUrl');
     await launchUrl(url, mode: LaunchMode.externalApplication);
   }
 
   @override
   Widget build(BuildContext context) {
     final languageName = ThemeCustomizer.instance.currentLanguage.languageName;
-    final themeMode = context.watch<AppNotifier?>()?.themeMode ??
+    final themeMode =
+        context.watch<AppNotifier?>()?.themeMode ??
         ThemeCustomizer.instance.theme;
     final startPage = StartPageDialog.pageName(
       context,
@@ -116,50 +109,45 @@ class _OtherSettingsCardState extends State<OtherSettingsCard> with UIMixin {
     );
     final icpFiling = icpFilingNumber();
     return AppletSectionCard(
-      icon: LucideIcons.settings2,
       title: S.of(context).settingsOtherSettings,
       child: SettingsRows(
         children: [
           InfoItem(
-            iconData: LucideIcons.languages,
             title: S.of(context).settingsLanguage,
             value: languageName,
             onTap: LanguageDialog.show,
           ),
           InfoItem(
-            iconData: Icons.brightness_6_outlined,
             title: S.of(context).settingsAppearance,
             value: ThemeModeDialog.modeLabel(context, themeMode),
             onTap: ThemeModeDialog.show,
           ),
           InfoItem(
-            iconData: LucideIcons.home,
             title: S.of(context).settingsStartPage,
             value: startPage,
-            onTap: StartPageDialog.show,
+            onTap: () async {
+              await StartPageDialog.show();
+              if (mounted) setState(() {});
+            },
           ),
           InfoItem(
-            iconData: LucideIcons.pin,
             title: S.of(context).settingsClearPinCache,
             value: '',
             onTap: () => ClearPinCacheDialog.show(),
           ),
           if (widget.showNfcSound) ...{
             InfoItem(
-              iconData: LucideIcons.bellRing,
               title: S.of(context).nfcSound,
               value: '',
               onTap: () => NfcSoundDialog.show(),
             ),
           },
           InfoItem(
-            iconData: LucideIcons.fileText,
             title: S.of(context).logsTitle,
             value: '',
             onTap: () => Get.toNamed('/logs'),
           ),
           InfoItem(
-            iconData: LucideIcons.info,
             title: S.of(context).about,
             value: '',
             onTap: () => showAboutDialog(
@@ -186,13 +174,13 @@ class _OtherSettingsCardState extends State<OtherSettingsCard> with UIMixin {
                           TextSpan(
                             text: BuildInfo.shortCommit,
                             style: TextStyle(
-                              color: contentTheme.primary,
+                              color: Theme.of(context).colorScheme.primary,
                               decoration: TextDecoration.underline,
                             ),
                             recognizer: _commitRecognizer,
                           ),
                         ],
-                        style: CustomizedTextStyle.bodySmall(),
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ),
                   ),
@@ -200,14 +188,16 @@ class _OtherSettingsCardState extends State<OtherSettingsCard> with UIMixin {
                 if (BuildInfo.localTime.isNotEmpty)
                   Padding(
                     padding: Spacing.y(8),
-                    child: CustomizedText.bodySmall(
+                    child: Text(
                       '${S.of(context).buildTime}  ${BuildInfo.localTime}',
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
                 Padding(
                   padding: Spacing.y(8),
-                  child: CustomizedText.bodyMedium(
+                  child: Text(
                     S.of(context).appDescription,
+                    style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),
                 RichText(
@@ -217,13 +207,13 @@ class _OtherSettingsCardState extends State<OtherSettingsCard> with UIMixin {
                       TextSpan(
                         text: 'canokeys/canokey-console',
                         style: TextStyle(
-                          color: contentTheme.primary,
+                          color: Theme.of(context).colorScheme.primary,
                           decoration: TextDecoration.underline,
                         ),
                         recognizer: _repoRecognizer,
                       ),
                     ],
-                    style: CustomizedTextStyle.bodyMedium(),
+                    style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),
                 if (isIOSApp() || isAndroidApp()) ...[
@@ -234,13 +224,13 @@ class _OtherSettingsCardState extends State<OtherSettingsCard> with UIMixin {
                         TextSpan(
                           text: S.of(context).privacyPolicy,
                           style: TextStyle(
-                            color: contentTheme.primary,
+                            color: Theme.of(context).colorScheme.primary,
                             decoration: TextDecoration.underline,
                           ),
                           recognizer: _privacyPolicyRecognizer,
                         ),
                       ],
-                      style: CustomizedTextStyle.bodyMedium(),
+                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
                   ),
                 ],
@@ -252,18 +242,21 @@ class _OtherSettingsCardState extends State<OtherSettingsCard> with UIMixin {
                       TextSpan(
                         text: _feedbackEmail,
                         style: TextStyle(
-                          color: contentTheme.primary,
+                          color: Theme.of(context).colorScheme.primary,
                           decoration: TextDecoration.underline,
                         ),
                         recognizer: _feedbackEmailRecognizer,
                       ),
                     ],
-                    style: CustomizedTextStyle.bodyMedium(),
+                    style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),
                 if (widget.showNfcSound) ...[
                   Spacing.height(12),
-                  CustomizedText.bodySmall(S.of(context).soundCredit),
+                  Text(
+                    S.of(context).soundCredit,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ],
                 if (icpFiling != null) ...[
                   Spacing.height(12),
@@ -273,13 +266,13 @@ class _OtherSettingsCardState extends State<OtherSettingsCard> with UIMixin {
                         TextSpan(
                           text: icpFiling,
                           style: TextStyle(
-                            color: contentTheme.primary,
+                            color: Theme.of(context).colorScheme.primary,
                             decoration: TextDecoration.underline,
                           ),
                           recognizer: _icpFilingRecognizer,
                         ),
                       ],
-                      style: CustomizedTextStyle.bodyMedium(),
+                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
                   ),
                 ],

@@ -1,6 +1,7 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:canokey_console/generated/l10n.dart';
@@ -33,6 +34,8 @@ String _tag() =>
 
 void main() {
   const channel = MethodChannel('flutter_nfc_kit/method');
+  const haptics = MethodChannel('org.canokeys.console/nfcHaptics');
+  final feedback = <String>[];
   TestWidgetsFlutterBinding.ensureInitialized();
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -40,32 +43,69 @@ void main() {
   setUp(() {
     Get.testMode = true;
     SmartCard.connectionType = ConnectionType.none;
+    feedback.clear();
+    messenger.setMockMethodCallHandler(haptics, (call) async {
+      feedback.add(call.method);
+      return null;
+    });
   });
 
   tearDown(() {
     messenger.setMockMethodCallHandler(channel, null);
+    messenger.setMockMethodCallHandler(haptics, null);
     SmartCard.connectionType = ConnectionType.none;
     Get.reset();
   });
 
-  testWidgets('iOS connection polls only ISO 14443 without NDEF discovery', (
+  testWidgets('iOS switches from positioning to holding only after detection', (
     tester,
   ) async {
     await _pumpApp(tester);
     final calls = <MethodCall>[];
+    final tag = Completer<String>();
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
-      return call.method == 'poll' ? _tag() : null;
+      return call.method == 'poll' ? tag.future : null;
     });
 
-    expect(await SmartCard.pollNfcOrWebUsb(), isTrue);
+    final scan = SmartCard.pollNfcOrWebUsb();
+    await tester.pump();
+    expect(feedback, isEmpty);
     final arguments = calls.single.arguments as Map;
     // 0x80 is Android's NDEF skip bit; iOS ignores it.
     expect(arguments['technologies'], 0x83);
     expect(arguments['checkNDEF'], isFalse);
     expect(arguments['iosAlertMessage'], S.current.iosAlertMessage);
+    tag.complete(_tag());
+    expect(await scan, isTrue);
+    expect(feedback, ['start']);
+    expect(calls.last.method, 'setIosAlertMessage');
+    expect(calls.last.arguments, S.current.iosReadingAlertMessage);
     await SmartCard.stopPollingNfc();
-    expect(calls.map((call) => call.method), ['poll', 'finish']);
+    expect(feedback, ['start', 'stop']);
+    expect(calls.last.method, 'finish');
+    expect(
+      (calls.last.arguments as Map)['iosAlertMessage'],
+      S.current.iosRemoveCardMessage,
+    );
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('iOS prompt update failure does not abort a scan', (
+    tester,
+  ) async {
+    await _pumpApp(tester);
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      if (call.method == 'setIosAlertMessage') {
+        throw PlatformException(code: '500');
+      }
+      return call.method == 'poll' ? _tag() : null;
+    });
+
+    expect(await SmartCard.pollNfcOrWebUsb(), isTrue);
+    await SmartCard.stopPollingNfc();
+    expect(calls, ['poll', 'setIosAlertMessage', 'finish']);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('failed iOS setup finishes before the next scan', (tester) async {
@@ -74,7 +114,7 @@ void main() {
     var failed = false;
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call.method);
-      if (call.method == 'finish') return null;
+      if (call.method != 'poll') return null;
       if (!failed) {
         failed = true;
         throw PlatformException(
@@ -89,9 +129,10 @@ void main() {
       SmartCard.pollNfcOrWebUsb(),
       throwsA(isA<PlatformException>()),
     );
+    expect(feedback, isEmpty);
     expect(await SmartCard.pollNfcOrWebUsb(), isTrue);
     await SmartCard.stopPollingNfc();
-    expect(calls, ['poll', 'finish', 'poll', 'finish']);
+    expect(calls, ['poll', 'finish', 'poll', 'setIosAlertMessage', 'finish']);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('iOS cleanup failure preserves the original setup error', (
@@ -128,6 +169,7 @@ void main() {
     expect(arguments['technologies'], 0x0b);
     expect(arguments['checkNDEF'], isTrue);
     await SmartCard.stopPollingNfc();
+    expect(feedback, isEmpty);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('non-iOS poll failure leaves backend cleanup to its caller', (

@@ -14,7 +14,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _Controller extends WebAuthnController {
   _Controller(WebAuthnCardClient client) : super(client: client);
   @override
+  String get sourceSerial => ''; // Synthetic CCID session.
+  @override
   bool get supportsConfig => true;
+  @override
+  Future<bool> canEnableLongTouch() async => true;
   @override
   Future<void> doRefreshData() async {
     // Reproduce the real refresh entry point's non-reentrant session boundary.

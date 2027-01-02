@@ -1,14 +1,12 @@
 import 'package:canokey_console/controller/base/admin.dart';
 import 'package:canokey_console/controller/base/polling_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
-import 'package:canokey_console/helper/utils/logging.dart';
 import 'package:canokey_console/helper/utils/applet_switches.dart';
+import 'package:canokey_console/helper/utils/logging.dart';
 import 'package:canokey_console/helper/utils/pass_card.dart';
 import 'package:canokey_console/helper/utils/prompts.dart';
 import 'package:canokey_console/helper/utils/protocol_operation.dart';
 import 'package:canokey_console/helper/utils/screenshot_mode.dart';
-import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/models/canokey.dart';
 import 'package:canokey_console/models/pass.dart';
 import 'package:flutter/material.dart';
@@ -19,6 +17,8 @@ class PassController extends PollingController with AdminApplet {
   PassController({PassCardClient? client})
     : _client = client ?? PassCardClient();
   final PassCardClient _client;
+  @override
+  PassCardClient get adminCardClient => _client;
   List<PassSlot> slots = [PassSlot.empty(), PassSlot.empty()];
   PassSlot get slotShort => slots[0];
   PassSlot get slotLong => slots[1];
@@ -27,12 +27,6 @@ class PassController extends PollingController with AdminApplet {
 
   @override
   Logger get log => Logging.logger('Pass:Controller');
-
-  @override
-  void onClose() {
-    _client.cancelPendingOperations();
-    super.onClose();
-  }
 
   @override
   Future<void> doRefreshData() async {
@@ -46,18 +40,14 @@ class PassController extends PollingController with AdminApplet {
       return;
     }
 
-    await SmartCard.process((String sn) async {
-      final switchStatus = await AppletSwitches.readStatus();
+    await readCard((String sn) async {
+      final switchStatus = await AppletSwitches.readStatus(client: _client);
       final functionSet = switchStatus.functionSet;
-      if (!functionSet.contains(Func.pass)) {
-        Prompts.showPrompt(
-          S.current.passNotSupported,
-          ContentThemeColor.danger,
-        );
-        return;
-      }
-      if (!switchStatus.passEnabled) {
-        disabledMessage = AppletSwitches.disabledMessage('Pass');
+      final supportsPass = functionSet.contains(Func.pass);
+      if (!supportsPass || !switchStatus.passEnabled) {
+        disabledMessage = supportsPass
+            ? AppletSwitches.disabledMessage('Pass')
+            : S.current.passNotSupported;
         polled = false;
         slots = [PassSlot.empty(), PassSlot.empty()];
         update();
@@ -70,7 +60,6 @@ class PassController extends PollingController with AdminApplet {
         return;
       }
 
-      await _client.prepare();
       await _refresh();
     });
   }
@@ -82,8 +71,8 @@ class PassController extends PollingController with AdminApplet {
     bool withEnter,
   ) async {
     log.t('Call PassController.setSlot');
-    await SmartCard.process((String sn) async {
-      if (!await authenticate(sn)) {
+    await processForCard((String sn) async {
+      if (!await authenticateFor(sn, [Func.pass])) {
         return;
       }
 
@@ -91,7 +80,7 @@ class PassController extends PollingController with AdminApplet {
         if (!hmacSha1Supported) {
           Prompts.showPrompt(
             S.of(Get.context!).notSupported,
-            ContentThemeColor.danger,
+            PromptType.danger,
           );
           return;
         }
@@ -100,7 +89,6 @@ class PassController extends PollingController with AdminApplet {
         return;
       }
       final pin = adminPinForCurrentLease;
-      await _client.prepare();
       final bool success;
       try {
         success = await _client.setSlot(
@@ -112,10 +100,7 @@ class PassController extends PollingController with AdminApplet {
         );
       } on ProtocolException {
         if (Prompts.isStorageFull(_client.lastStatusWord ?? '')) {
-          Prompts.showPrompt(
-            S.of(Get.context!).storageFull,
-            ContentThemeColor.danger,
-          );
+          Prompts.showPrompt(S.of(Get.context!).storageFull, PromptType.danger);
           return;
         }
         rethrow;
@@ -129,8 +114,7 @@ class PassController extends PollingController with AdminApplet {
       Navigator.pop(Get.context!);
       Prompts.showPrompt(
         S.of(Get.context!).successfullyChanged,
-        ContentThemeColor.success,
-        forceSnackBar: true,
+        PromptType.success,
       );
 
       // A slot write invalidates profile evidence; explicitly re-probe before

@@ -342,7 +342,8 @@ impl ProtocolProfile {
 
     /// Firmware streaming signature modes: 0 = ML-DSA-65 with the empty context,
     /// 1 = randomized Ed25519 (wire mode FF), 2 = SM2 full message with an
-    /// optional user ID, 3 = ML-DSA-44 with the empty context.
+    /// optional user ID, 3 = ML-DSA-44, 4 = ML-DSA-87, 5 = randomized Ed448.
+    /// ML-DSA and Ed448 use the empty context.
     /// Classic digest/padded signing stays with `piv_sign`.
     #[flutter_rust_bridge::frb(sync)]
     pub fn piv_sign_streaming(
@@ -359,6 +360,8 @@ impl ProtocolProfile {
                 1 => piv::StreamingSignInput::Ed25519Randomized(message),
                 2 => piv::StreamingSignInput::Sm2 { message, user_id },
                 3 => piv::StreamingSignInput::MlDsa44(message),
+                4 => piv::StreamingSignInput::MlDsa87(message),
+                5 => piv::StreamingSignInput::Ed448Randomized(message),
                 _ => return Err(Error::new(ErrorKind::InvalidArgument)),
             };
             piv::sign_streaming(
@@ -406,7 +409,8 @@ impl ProtocolProfile {
 
     /// Import a post-quantum seed (INS FE): kind 0 = ML-DSA-65 (32-byte seed),
     /// 1 = ML-KEM-768 (64 bytes), 2 = ML-DSA-44 (32 bytes),
-    /// 3 = ML-KEM-512 (64 bytes). The caller supplies management access.
+    /// 3 = ML-KEM-512 (64 bytes), 4 = ML-DSA-87 (32 bytes), 5 = ML-KEM-1024
+    /// (64 bytes). The caller supplies management access.
     #[flutter_rust_bridge::frb(sync)]
     pub fn piv_import_pq_seed(
         &self,
@@ -423,6 +427,8 @@ impl ProtocolProfile {
                 1 => piv::PrivateKeyMaterial::mlkem768_seed(seed.as_bytes())?,
                 2 => piv::PrivateKeyMaterial::mldsa44_seed(seed.as_bytes())?,
                 3 => piv::PrivateKeyMaterial::mlkem512_seed(seed.as_bytes())?,
+                4 => piv::PrivateKeyMaterial::mldsa87_seed(seed.as_bytes())?,
+                5 => piv::PrivateKeyMaterial::mlkem1024_seed(seed.as_bytes())?,
                 _ => return Err(Error::new(ErrorKind::InvalidArgument)),
             };
             let parameters = piv::KeyParameters {
@@ -496,6 +502,10 @@ impl ProtocolProfile {
                 Algorithm::MlKem768 => 0xe3,
                 Algorithm::MlDsa44 => 0xe4,
                 Algorithm::MlKem512 => 0xe5,
+                Algorithm::MlDsa87 => 0xe6,
+                Algorithm::MlKem1024 => 0xe7,
+                Algorithm::Ed448 => 0xe8,
+                Algorithm::X448 => 0xe9,
             },
         )
     }
@@ -552,6 +562,10 @@ fn piv_display_algorithm(id: u8) -> Result<piv::Algorithm, Error> {
         0xe3 => MlKem768,
         0xe4 => MlDsa44,
         0xe5 => MlKem512,
+        0xe6 => MlDsa87,
+        0xe7 => MlKem1024,
+        0xe8 => Ed448,
+        0xe9 => X448,
         _ => return Err(Error::new(ErrorKind::UnsupportedAlgorithm)),
     })
 }

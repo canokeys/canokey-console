@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/utils/ui_mixins.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -20,7 +19,7 @@ class QrScannerDialog extends StatefulWidget {
 }
 
 class _QrScannerDialogState extends State<QrScannerDialog>
-    with UIMixin, WidgetsBindingObserver {
+    with WidgetsBindingObserver {
   final MobileScannerController scannerController = MobileScannerController(
     formats: [BarcodeFormat.qrCode],
   );
@@ -80,7 +79,6 @@ class _QrScannerDialogState extends State<QrScannerDialog>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AppDialogHeader(title: S.of(context).oathAddAccount),
-            Divider(height: 0, thickness: 1),
             Flexible(
               child: SizedBox(
                 height: 400,
@@ -90,7 +88,6 @@ class _QrScannerDialogState extends State<QrScannerDialog>
                 ),
               ),
             ),
-            Divider(height: 0, thickness: 1),
             AppDialogActions(
               children: [
                 AppDialogAction(

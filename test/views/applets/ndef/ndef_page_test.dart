@@ -1,17 +1,20 @@
-import 'package:canokey_console/helper/theme/app_theme.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:canokey_console/controller/applets/ndef/ndef_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
+import 'package:canokey_console/helper/theme/app_theme.dart';
+import 'package:canokey_console/helper/theme/theme_customizer.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/widgets/lucide_icons.dart';
 import 'package:canokey_console/models/ndef.dart';
 import 'package:canokey_console/views/applets/ndef/ndef_page.dart';
+import 'package:canokey_console/views/layout/left_bar.dart';
+import 'package:canokey_console/views/layout/top_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:ndef/ndef.dart';
 
 void main() {
@@ -22,6 +25,131 @@ void main() {
   tearDown(() {
     Get.reset();
   });
+
+  testWidgets('NFC editor stays centered as the sidebar and window resize', (
+    tester,
+  ) async {
+    _setTestSize(tester, const Size(2048, 1200));
+    final prefs = ThemeCustomizer.instance;
+    final condensed = prefs.leftBarCondensed;
+    addTearDown(() => prefs.leftBarCondensed = condensed);
+    prefs.leftBarCondensed = false;
+    final controller = _TestNdefController();
+    Get.put<NdefController>(controller);
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    Rect header() {
+      final bar = tester.getRect(find.byType(TopBar));
+      final sidebar = tester.getRect(find.byType(LeftBar));
+      expect(
+        bar.left - sidebar.right,
+        closeTo(tester.view.physicalSize.width - bar.right, 1),
+      );
+      return bar;
+    }
+
+    final prompt = header();
+    controller.polled = true;
+    controller.addRecord(NdefDocument.textRecord('Draft', language: 'en'));
+    await tester.pumpAndSettle();
+
+    Rect editor() {
+      final bar = header();
+      final capacity = tester.getRect(find.byType(LinearProgressIndicator));
+      final footer = tester.getRect(find.text(S.current.ndefUnsavedChanges));
+      expect(capacity.left, bar.left);
+      expect(capacity.right, bar.right);
+      expect(footer.left, bar.left);
+      return bar;
+    }
+
+    final expanded = editor();
+    expect(expanded.width, greaterThan(prompt.width));
+    await tester.tap(find.byIcon(LucideIcons.panelLeft));
+    await tester.pumpAndSettle();
+    final collapsed = editor();
+    expect(collapsed.left, lessThan(expanded.left));
+    expect(collapsed.width, expanded.width);
+    await tester.tap(find.byIcon(LucideIcons.panelLeft));
+    tester.view.physicalSize = const Size(1024, 768);
+    await tester.pumpAndSettle();
+    expect(editor().width, lessThan(expanded.width));
+    await _disposePage(tester);
+  });
+
+  for (final mobile in [true, false]) {
+    testWidgets(
+      'dirty tag keeps a reachable save action and guards navigation (mobile $mobile)',
+      (tester) async {
+        _setTestSize(
+          tester,
+          mobile ? const Size(390, 844) : const Size(1440, 960),
+        );
+        final controller = _configuredController();
+        Get.put<NdefController>(controller);
+        await tester.pumpWidget(_app());
+        await tester.pumpAndSettle();
+        controller.addRecord(
+          NdefDocument.uriRecord('https://draft.example.org'),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text(S.current.ndefSaveToKey).hitTestable(),
+          findsOneWidget,
+        );
+        expect(
+          find.text(S.current.ndefAddRecord).hitTestable(),
+          findsOneWidget,
+        );
+        if (mobile) {
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(S.current.keepEditing));
+          await tester.pumpAndSettle();
+          expect(controller.dirty, isTrue);
+          tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.text('OTP').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(S.current.keepEditing));
+        await tester.pumpAndSettle();
+        expect(controller.dirty, isTrue);
+        expect(controller.records, hasLength(4));
+        await tester.tap(find.text('OTP').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(S.current.discardChanges));
+        await tester.pumpAndSettle();
+        expect(Get.currentRoute, '/applets/oath');
+        await _disposePage(tester);
+      },
+    );
+  }
+
+  testWidgets('disabled NFC Tag centers the iPhone refresh action', (
+    tester,
+  ) async {
+    const size = Size(390, 844);
+    _setTestSize(tester, size);
+    final controller = _TestNdefController()
+      ..disabledMessage = 'NFC Tag is disabled';
+    Get.put<NdefController>(controller);
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    final refresh = find.ancestor(
+      of: find.text(S.current.refresh),
+      matching: find.bySubtype<ButtonStyleButton>(),
+    );
+    final bounds = tester.getRect(refresh);
+    expect(bounds.center.dx, closeTo(size.width / 2, 1));
+    expect(bounds.height, greaterThanOrEqualTo(48));
+    await tester.tap(refresh);
+    await tester.pumpAndSettle();
+    expect(controller.refreshCount, 1);
+    await _disposePage(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('opens NFC Tag read-only settings from the iPhone toolbar', (
     tester,
@@ -39,7 +167,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.descendant(of: find.byType(AppBar), matching: setting),
+      find.descendant(of: find.byType(TopBar), matching: setting),
       findsOneWidget,
     );
     expect(find.text(S.current.settingsNDEFReadonly), findsNothing);
@@ -201,6 +329,12 @@ NdefController _configuredController() {
 
 class _TestNdefController extends NdefController {
   final readOnlyChanges = <(bool, String)>[];
+  int refreshCount = 0;
+
+  @override
+  Future<void> refreshData() async {
+    refreshCount++;
+  }
 
   @override
   String get cardSerial => '01020304';
@@ -230,9 +364,8 @@ Widget _app({bool dark = false, double scale = 1}) {
     locale: const Locale('en'),
     theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
     builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(
-        context,
-      ).copyWith(textScaler: TextScaler.linear(scale)),
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(scale)),
       child: child!,
     ),
     localizationsDelegates: const [
@@ -242,6 +375,7 @@ Widget _app({bool dark = false, double scale = 1}) {
       GlobalCupertinoLocalizations.delegate,
     ],
     supportedLocales: S.delegate.supportedLocales,
+    getPages: [GetPage(name: '/applets/oath', page: () => const Scaffold())],
     home: const NdefPage(),
   );
 }

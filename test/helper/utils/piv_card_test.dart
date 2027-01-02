@@ -1,15 +1,24 @@
 @Tags(['native'])
 library;
 
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:canokey_console/src/rust/frb_generated.dart';
-import 'package:canokey_console/src/rust/api/piv_crypto.dart';
-import 'package:canokey_console/helper/utils/protocol_operation.dart';
-import 'package:convert/convert.dart';
+
+import 'package:canokey_console/controller/applets/piv/piv_controller.dart';
 import 'package:canokey_console/helper/utils/apdu_transport.dart';
 import 'package:canokey_console/helper/utils/piv_card.dart';
+import 'package:canokey_console/helper/utils/piv_metadata_directory.dart';
+import 'package:canokey_console/helper/utils/protocol_operation.dart';
+import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/models/piv.dart';
+import 'package:canokey_console/models/piv_signing_result.dart';
+import 'package:canokey_console/src/rust/api/piv_crypto.dart';
+import 'package:canokey_console/src/rust/frb_generated.dart';
+import 'package:convert/convert.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform;
+import 'package:flutter/services.dart' show MethodChannel, PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -124,6 +133,133 @@ void main() {
       });
     },
   );
+
+  test('signing distinguishes failed VERIFY from a later slot rejection without retrying', () async {
+    final connection = SmartCard.connectionType;
+    SmartCard.connectionType = ConnectionType.ccid;
+    addTearDown(() => SmartCard.connectionType = connection);
+    final slot = _signingSlot();
+    Future<PivSigningResult?> run(List<String> responses) async {
+      final transport = _QueueApduTransport([..._probeResponses, ...responses]);
+      final client = PivCardClient(transport: transport);
+      final controller = PivController(client: client);
+      final result = await client.withSession(
+        () => controller.signData(
+          '9C',
+          slot,
+          '123456',
+          Uint8List.fromList([1, 2, 3]),
+        ),
+      );
+      expect(
+        transport.commands
+            .skip(_probeResponses.length)
+            .map((command) => command.substring(2, 4)),
+        ['20', if (responses.length > 1) '87'],
+      );
+      return result;
+    }
+
+    expect(
+      await run(['63CA']),
+      isA<PivPinRejected>().having((e) => e.remaining, 'remaining', 10),
+    );
+    for (final status in ['63C0', '6983']) {
+      expect(
+        await run([status]),
+        isA<PivPinRejected>().having((e) => e.blocked, 'blocked', true),
+      );
+    }
+    expect(await run(['9000', '6982']), PivSigningError.authorization);
+    expect(await run(['9000', '6985']), PivSigningError.conditions);
+    expect(await run(['9000', '6A88']), PivSigningError.noKey);
+    expect(await run(['9000', '9000']), PivSigningError.invalidResponse);
+    expect(
+      await run(['9000', '7C0A820830060201010201019000']),
+      isA<PivSigned>(),
+    );
+  });
+
+  testWidgets('Android PIV signing plays one result tone per dialog scan', (
+    tester,
+  ) async {
+    const nfc = MethodChannel('flutter_nfc_kit/method');
+    const audio = MethodChannel('org.canokeys.console/audio');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final tones = <String>[];
+    final replies = <String>[];
+    final polls = <Completer<String>>[];
+    final connection = SmartCard.connectionType;
+    final state = SmartCard.nfcState;
+    SmartCard.connectionType = ConnectionType.none;
+    SmartCard.nfcState = NfcState.idle;
+    SmartCard.beginDialogInputScope();
+    addTearDown(() {
+      SmartCard.endDialogInputScope();
+      SmartCard.nfcState = state;
+      SmartCard.connectionType = connection;
+      messenger.setMockMethodCallHandler(nfc, null);
+      messenger.setMockMethodCallHandler(audio, null);
+    });
+    messenger.setMockMethodCallHandler(audio, (call) async {
+      tones.add(call.arguments['kind'] as String);
+      return null;
+    });
+    messenger.setMockMethodCallHandler(nfc, (call) async {
+      if (call.method == 'poll') {
+        final tag = Completer<String>();
+        polls.add(tag);
+        return tag.future;
+      }
+      if (call.method == 'transceive') {
+        if (replies.isEmpty) {
+          throw PlatformException(code: '500', message: 'Tag lost');
+        }
+        return replies.removeAt(0);
+      }
+      if (call.method == 'finish') return null;
+      throw StateError('Unexpected ${call.method}');
+    });
+    unawaited(SmartCard.startAndroidNfcHandler());
+    await tester.pump();
+    final controller = PivController();
+    Future<PivSigningResult?> sign(List<String> responses) async {
+      // The NFC bootstrap already supplied the serial before the PIV probe.
+      replies.addAll([
+        '9000',
+        '010203049000',
+        ..._probeResponses.take(3),
+        ..._probeResponses.skip(4),
+        ...responses,
+      ]);
+      final result = controller.signData(
+        '9C',
+        _signingSlot(),
+        '123456',
+        Uint8List.fromList([1, 2, 3]),
+      );
+      await tester.pump();
+      polls.last.complete(
+        jsonEncode({'type': 'iso7816', 'id': '00', 'standard': 'ISO 14443'}),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(SmartCard.nfcState, NfcState.input);
+      return result;
+    }
+
+    expect(
+      await sign(['9000', '7C0A820830060201010201019000']),
+      isA<PivSigned>(),
+    );
+    expect(tones, ['poll', 'finish']);
+    expect(await sign(['63C2']), isA<PivPinRejected>());
+    expect(tones, ['poll', 'finish', 'poll', 'error']);
+    tones.clear();
+    expect(await sign(['9000']), PivSigningError.connection);
+    expect(tones, ['poll', 'error']);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   test('management authentication succeeds for TDES and AES keys', () async {
     for (final vector in [
@@ -247,9 +383,8 @@ void main() {
   test(
     'reads the reported four-part certificate without PIV metadata',
     () async {
-      final responses = File(
-        'test/fixtures/piv/certificate_response.txt',
-      ).readAsLinesSync();
+      final responses = File('test/fixtures/piv/certificate_response.txt')
+          .readAsLinesSync();
       final transport = _QueueApduTransport(responses);
       final certificate = await _withPreparedClient(
         transport,
@@ -368,18 +503,15 @@ void main() {
     expect(transport.commands, hasLength(257));
   });
 
-  test(
-    'the 3.0.x management-key gate falls back to defaults and keeps the profile',
-    () async {
-      // The 6982 gate answer leaves card state untouched; dependent reads
-      // continue on the same prepared profile.
-      final transport = _QueueApduTransport(['6982', '9000']);
-      await _withPreparedClient(transport, (client) async {
-        expect(await client.readAlgorithmExtensions(), isNull);
-        expect(await client.readPinRetries(), '9000');
-      });
-    },
-  );
+  test('the 3.0.x management-key gate falls back to defaults and keeps the profile', () async {
+    // The 6982 gate answer leaves card state untouched; dependent reads
+    // continue on the same prepared profile.
+    final transport = _QueueApduTransport(['6982', '9000']);
+    await _withPreparedClient(transport, (client) async {
+      expect(await client.readAlgorithmExtensions(), isNull);
+      expect(await client.readPinRetries(), '9000');
+    });
+  });
 
   test(
     'algorithm configuration authenticates the management key when supplied',
@@ -442,6 +574,66 @@ void main() {
     }
   });
 
+  for (final enabled in [true, false]) {
+    test(
+      '4.0 directory and metadata agree with extensions enabled=$enabled',
+      () async {
+        const expected = {
+          0xe2: AlgorithmType.mldsa44,
+          0xe3: AlgorithmType.mldsa65,
+          0xe4: AlgorithmType.mldsa87,
+          0xe6: AlgorithmType.mlkem768,
+          0xe7: AlgorithmType.mlkem1024,
+          0xe8: AlgorithmType.ed448,
+          0xe9: AlgorithmType.x448,
+          0x56: AlgorithmType.ed25519,
+          0xe0: AlgorithmType.unknown,
+        };
+        final directoryBytes = [
+          1,
+          1,
+          1,
+          2,
+          expected.length * 6,
+          for (final (index, id) in expected.keys.indexed) ...[
+            0x82 + index,
+            1,
+            id,
+            1,
+            2,
+            1,
+          ],
+        ];
+        final transport = _QueueApduTransport([
+          '9000',
+          '342E302E309000',
+          '43616E6F4B6579204169729000',
+          ..._probeResponses.skip(3).take(3),
+          '${enabled ? '01' : '00'}560516E1531554E3E6E2E5E8E9E4E79000',
+          '${hex.encode(directoryBytes)}9000',
+          for (final id in expected.keys)
+            '0101${id.toRadixString(16)}020202010301019000',
+        ]);
+        final client = PivCardClient(transport: transport);
+        await client.withSession(() async {
+          await client.prepare();
+          final directory = PivMetadataDirectory.parse(
+            await client.readMetadataDirectory(),
+          );
+          for (final entry in directory.entries) {
+            final slot = entry.toSlotInfo(client.resolveKeyAlgorithm);
+            expect(slot.wireAlgorithm, entry.algorithmId);
+            expect(slot.algorithm, expected[entry.algorithmId]);
+            expect(
+              (await client.readMetadata(slot.number))!.algorithm,
+              slot.algorithm,
+            );
+          }
+        });
+      },
+    );
+  }
+
   test('metadata algorithms resolve through this device profile', () async {
     final responses = [..._probeResponses.take(6)];
     responses[1] = '322E302E309000';
@@ -458,6 +650,22 @@ void main() {
     });
   });
 }
+
+SlotInfo _signingSlot() => SlotInfo(
+  0x9c,
+  AlgorithmType.eccp256,
+  PinPolicy.always,
+  TouchPolicy.never,
+  Origin.generated,
+  hex.decode(
+    '864104'
+    '6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'
+    '4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5',
+  ),
+  false,
+  0,
+  0,
+);
 
 const _probeResponses = [
   '9000',

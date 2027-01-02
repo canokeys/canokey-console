@@ -1,0 +1,21 @@
+// Flutter's included Gradle build resolves Kotlin before the Android project
+// is configured. Keep the normal repositories for artifacts absent on the mirror.
+def centralMirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+beforeSettings { settings ->
+    settings.pluginManagement.repositories.maven { url = centralMirror }
+    settings.dependencyResolutionManagement.repositories.maven { url = centralMirror }
+}
+
+settingsEvaluated { settings ->
+    // Adding a repository disables Gradle's implicit plugin portal.
+    def plugins = settings.pluginManagement.repositories
+    if (plugins.size() == 1) plugins.gradlePluginPortal()
+}
+
+beforeProject { project ->
+    project.buildscript.repositories.maven { url = centralMirror }
+    if (project.gradle.settings.dependencyResolutionManagement.repositoriesMode.get() == RepositoriesMode.PREFER_PROJECT) {
+        project.repositories.maven { url = centralMirror }
+    }
+}

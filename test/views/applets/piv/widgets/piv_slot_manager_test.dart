@@ -23,7 +23,6 @@ void main() {
     Locale locale = const Locale('en'),
     Brightness brightness = Brightness.light,
     void Function(String, String, SlotInfo?)? onOpen,
-    VoidCallback? onSetupMac,
     void Function(String)? onImport,
     void Function(String)? onExport,
     void Function(String)? onGenerate,
@@ -46,7 +45,6 @@ void main() {
             retiredSlots: [for (var i = 0x82; i <= 0x95; i++) i],
             hasCertificate: (id) => {0x9A, 0x9D, 0x95}.contains(id),
             onOpenSlot: onOpen ?? (_, _, _) {},
-            onSetupMac: onSetupMac,
             onImportSlot: onImport,
             onExportSlot: onExport,
             onGenerateSlot: onGenerate,
@@ -54,6 +52,52 @@ void main() {
         ),
       ),
     ),
+  );
+
+  testWidgets(
+    'desktop history expands, selects an empty slot and survives resize without reading it',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1500, 850);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      String? opened;
+      await tester.pumpWidget(
+        app(width: 1480, onOpen: (_, id, _) => opened = id),
+      );
+      await tester.pumpAndSettle();
+      final s = S.current;
+      await tester.tap(find.text(s.pivRetiredSlots));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text(s.pivAllRetired));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.byIcon(Icons.chevron_right));
+        await tester.pumpAndSettle();
+      }
+      final lastEmpty = find.text('94');
+      await tester.ensureVisible(lastEmpty);
+      await tester.pumpAndSettle();
+      await tester.tap(lastEmpty);
+      await tester.pumpAndSettle();
+      expect(find.text(s.pivOpenSlot).hitTestable(), findsOneWidget);
+      for (final width in [1040.0, 760.0, 1440.0]) {
+        tester.view.physicalSize = Size(width, 850);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(
+          find.byType(PivSlotListItem),
+          findsNWidgets(width < 880 ? 24 : 9),
+        );
+      }
+      await tester.tap(find.text(s.pivRetiredSlots));
+      await tester.pumpAndSettle();
+      expect(find.byType(PivSlotListItem), findsNWidgets(4));
+      expect(opened, isNull);
+      await tester.tap(find.text(s.pivOpenSlot));
+      expect(opened, '94');
+    },
   );
 
   testWidgets('desktop slot actions target their own slot', (tester) async {
@@ -75,39 +119,33 @@ void main() {
     Finder row(String slot) => find.byWidgetPredicate(
       (widget) => widget is PivSlotListItem && widget.slotNumber == slot,
     );
-    await tester.tap(
-      find.descendant(
-        of: row('9A'),
-        matching: find.text(S.current.pivTransfer),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(S.current.pivExportCertificate));
-    await tester.pumpAndSettle();
+    Future<void> choose(String slot, String label) async {
+      await tester.tap(
+        find.descendant(
+          of: row(slot),
+          matching: find.byTooltip(S.current.actions),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(PopupMenuItem<VoidCallback>, label));
+      await tester.pumpAndSettle();
+    }
+
+    await choose('9A', S.current.pivExportCertificate);
     expect(exported, '9A');
-    await tester.tap(
-      find.descendant(
-        of: row('9A'),
-        matching: find.text(S.current.pivTransfer),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.widgetWithText(PopupMenuItem<String>, S.current.pivImport),
-    );
-    await tester.pumpAndSettle();
+    await choose('9A', S.current.pivImportMaterial);
     expect(imported, '9A');
-    await tester.tap(
-      find.descendant(
-        of: row('9E'),
-        matching: find.text(S.current.pivCreateCertificate),
-      ),
-    );
+    await choose('9E', S.current.pivCreateCertificate);
     expect(generated, '9E');
-    await tester.tap(
-      find.descendant(of: row('9C'), matching: find.text(S.current.pivManage)),
-    );
+    await tester.tap(row('9C'));
+    await tester.pumpAndSettle();
+    expect(opened, isNull);
+    expect(tester.widget<PivSlotListItem>(row('9C')).selected, isTrue);
+    expect(tester.widget<PivSlotListItem>(row('9A')).selected, isFalse);
+    await tester.tap(find.text(S.current.pivOpenSlot));
     expect(opened, '9C');
+    await choose('9A', S.current.pivOpenSlot);
+    expect(opened, '9A');
     expect(tester.takeException(), isNull);
   });
 
@@ -120,6 +158,10 @@ void main() {
       expect(find.byType(PivSlotListItem), findsNWidgets(4));
       expect(find.text('2 occupied'), findsOneWidget);
       await tester.tap(find.text(S.current.pivRetiredSlots));
+      await tester.pumpAndSettle();
+      expect(find.byType(PivSlotListItem), findsNWidgets(6));
+      await tester.ensureVisible(find.text(S.current.pivAllRetired));
+      await tester.tap(find.text(S.current.pivAllRetired));
       await tester.pumpAndSettle();
       expect(find.byType(PivSlotListItem), findsNWidgets(24));
       await tester.ensureVisible(find.text('95'));
@@ -145,17 +187,6 @@ void main() {
       expect(find.text(S.current.pivSlotCertificateOnly), findsOneWidget);
       expect(find.text(S.current.pivEmpty), findsOneWidget);
       expect(tester.takeException(), isNull);
-    },
-  );
-  testWidgets(
-    'independent Mac setup button is visible without expanding slots',
-    (tester) async {
-      var opened = false;
-      await tester.pumpWidget(app(onSetupMac: () => opened = true));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(S.current.pivMacSetupTitle));
-      expect(opened, isTrue);
-      expect(find.byType(PivSlotListItem), findsNWidgets(4));
     },
   );
 }

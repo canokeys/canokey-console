@@ -1,13 +1,11 @@
 import 'dart:async';
 
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
-import 'package:canokey_console/helper/theme/app_theme.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
+import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/widgets/base_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:canokey_console/helper/widgets/spacing.dart';
+import 'package:canokey_console/helper/widgets/validators.dart';
 import 'package:flutter/material.dart';
 
 class ForcePinChangeDialog extends BaseDialog {
@@ -63,6 +61,7 @@ class _ForcePinChangeDialogState extends BaseDialogState<ForcePinChangeDialog> {
   bool _showNewPin = false;
   bool _savePin = false;
   bool _submitting = false;
+  String _confirmationError = '';
 
   @override
   void dispose() {
@@ -72,29 +71,19 @@ class _ForcePinChangeDialogState extends BaseDialogState<ForcePinChangeDialog> {
     super.dispose();
   }
 
-  String? _validatePin(String? value, {required int minLength}) {
-    if (value == null || value.length < minLength) {
-      return S.of(context).validationAtLeastCharacters(minLength);
-    }
-    if (value.length > 63) {
-      return S.of(context).validationAtMostCharacters(63);
-    }
-    return null;
-  }
-
   Future<void> _submit() async {
     if (_submitting || !_formKey.currentState!.validate()) {
       return;
     }
     if (_newPin.text != _confirmPin.text) {
       setState(
-        () => errorMessage.value = S.of(context).pinConfirmationMismatch,
+        () => _confirmationError = S.of(context).pinConfirmationMismatch,
       );
       return;
     }
     setState(() {
       _submitting = true;
-      errorMessage.value = '';
+      _confirmationError = '';
     });
     try {
       final changed = await widget.onSubmit(
@@ -127,7 +116,6 @@ class _ForcePinChangeDialogState extends BaseDialogState<ForcePinChangeDialog> {
           title: S.of(context).changePin,
           closeEnabled: !_submitting,
         ),
-        Divider(height: 0, thickness: 1),
         Padding(
           padding: Spacing.all(24),
           child: Form(
@@ -167,23 +155,24 @@ class _ForcePinChangeDialogState extends BaseDialogState<ForcePinChangeDialog> {
                   onChanged: _submitting
                       ? null
                       : (value) => setState(() => _savePin = value ?? false),
-                  title: CustomizedText.bodyMedium(
+                  title: Text(
                     S.of(context).savePinOnDevice,
+                    style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),
-                if (errorMessage.value.isNotEmpty)
+                if (_confirmationError.isNotEmpty)
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: CustomizedText.bodyMedium(
-                      errorMessage.value,
-                      color: ContentThemeColor.danger.color,
+                    child: Text(
+                      _confirmationError,
+                      style: Theme.of(context).textTheme.bodyMedium!
+                          .copyWith(color: Theme.of(context).colorScheme.error),
                     ),
                   ),
               ],
             ),
           ),
         ),
-        Divider(height: 0, thickness: 1),
         AppDialogActions(
           children: [
             AppDialogAction(
@@ -217,22 +206,19 @@ class _ForcePinChangeDialogState extends BaseDialogState<ForcePinChangeDialog> {
       enabled: !_submitting,
       autofocus: controller == _currentPin,
       obscureText: obscureText,
-      validator: (value) => _validatePin(value, minLength: minLength),
+      validator: WebAuthnPinValidator(minLength: minLength).check,
       onTap: widget.onFocus,
       onFieldSubmitted: onFieldSubmitted,
       decoration: InputDecoration(
         labelText: label,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(4)),
-          borderSide: BorderSide(
-            width: 1,
-            strokeAlign: 0,
-            color: AppTheme.theme.colorScheme.onSurface.withAlpha(80),
-          ),
-        ),
-        suffixIcon: IconButton(
+        errorMaxLines: 3,
+        helperText: controller == _newPin
+            ? S.of(context).webauthnSetPinPrompt(minLength)
+            : null,
+        helperMaxLines: 3,
+        suffixIcon: SecretVisibilityButton(
+          visible: !obscureText,
           onPressed: onToggleVisibility,
-          icon: Icon(obscureText ? Icons.visibility_off : Icons.visibility),
         ),
       ),
     );

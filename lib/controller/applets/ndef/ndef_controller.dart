@@ -1,7 +1,6 @@
 import 'package:canokey_console/controller/base/admin.dart';
 import 'package:canokey_console/controller/base/polling_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
 import 'package:canokey_console/helper/utils/admin_card.dart';
 import 'package:canokey_console/helper/utils/applet_switches.dart';
 import 'package:canokey_console/helper/utils/logging.dart';
@@ -9,6 +8,7 @@ import 'package:canokey_console/helper/utils/ndef_card.dart';
 import 'package:canokey_console/helper/utils/prompts.dart';
 import 'package:canokey_console/helper/utils/screenshot_mode.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
+import 'package:canokey_console/models/canokey.dart';
 import 'package:canokey_console/models/ndef.dart';
 import 'package:logger/logger.dart';
 import 'package:ndef/ndef.dart';
@@ -74,6 +74,15 @@ class NdefController extends PollingController with AdminApplet {
     }
   }
 
+  Future<bool> _supportsNdef() async {
+    await adminCardClient.prepareIfStale();
+    if (adminCardClient.lease.features?.ndef != false) return true;
+    disabledMessage = S.current.notSupported;
+    polled = false;
+    update();
+    return false;
+  }
+
   Future<void> _readData({bool discardDraft = false}) async {
     log.t('Call NdefController.doRefreshData');
     if (ScreenshotMode.enabled) {
@@ -92,6 +101,7 @@ class NdefController extends PollingController with AdminApplet {
     await SmartCard.process((String sn) async {
       if (dirty && !discardDraft && !_matchesCard(sn, _cardSerial)) return;
 
+      if (!await _supportsNdef()) return;
       final cardData = await _client.read();
       if (cardData == null) {
         disabledMessage = AppletSwitches.disabledMessage('NFC Tag');
@@ -126,10 +136,7 @@ class NdefController extends PollingController with AdminApplet {
 
   bool _matchesCard(String serial, String? expectedSerial) {
     if (serial.isNotEmpty && serial == expectedSerial) return true;
-    Prompts.showPrompt(
-      S.current.ndefUseOriginalCard,
-      ContentThemeColor.warning,
-    );
+    Prompts.showCardChanged();
     return false;
   }
 
@@ -149,7 +156,7 @@ class NdefController extends PollingController with AdminApplet {
       await SmartCard.process((String sn) async {
         if (!_matchesCard(sn, expectedSerial) ||
             !_matchesCard(sn, _cardSerial) ||
-            !await authenticate(sn)) {
+            !await authenticateFor(sn, [Func.ndefReadonly])) {
           return;
         }
 
@@ -159,10 +166,7 @@ class NdefController extends PollingController with AdminApplet {
         );
         saved = true;
         readOnly = value;
-        Prompts.showPrompt(
-          S.current.successfullyChanged,
-          ContentThemeColor.success,
-        );
+        Prompts.showPrompt(S.current.successfullyChanged, PromptType.success);
         await refreshAfterWrite(() async {
           final cardData = await _client.read();
           if (cardData == null) throw StateError('NDEF applet unavailable');
@@ -211,10 +215,7 @@ class NdefController extends PollingController with AdminApplet {
     final expectedSerial = _cardSerial;
     final message = NdefDocument(records).encode();
     if (message.length > maxMessageLength) {
-      Prompts.showPrompt(
-        S.current.ndefCapacityExceeded,
-        ContentThemeColor.danger,
-      );
+      Prompts.showPrompt(S.current.ndefCapacityExceeded, PromptType.danger);
       return;
     }
 
@@ -222,7 +223,7 @@ class NdefController extends PollingController with AdminApplet {
     update();
     try {
       await SmartCard.process((String sn) async {
-        if (!_matchesCard(sn, expectedSerial)) return;
+        if (!_matchesCard(sn, expectedSerial) || !await _supportsNdef()) return;
         if (!await _client.write(message)) {
           disabledMessage = AppletSwitches.disabledMessage('NFC Tag');
           polled = false;
@@ -231,16 +232,14 @@ class NdefController extends PollingController with AdminApplet {
         }
 
         dirty = false;
-        Prompts.showPrompt(
-          S.current.ndefSaved,
-          ContentThemeColor.success,
-          forceSnackBar: true,
-        );
+        Prompts.showPrompt(S.current.ndefSaved, PromptType.success);
         log.i('Successfully wrote ${message.length} bytes of NDEF data');
       });
+    } on CardChangedError {
+      Prompts.showCardChanged();
     } on NdefReadOnlyException {
       readOnly = true;
-      Prompts.showPrompt(S.current.ndefReadOnly, ContentThemeColor.danger);
+      Prompts.showPrompt(S.current.ndefReadOnly, PromptType.danger);
     } finally {
       writing = false;
       update();

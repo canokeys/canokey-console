@@ -1,9 +1,7 @@
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/widgets/app_dialog.dart';
-import 'package:canokey_console/helper/theme/app_theme.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
+import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/widgets/base_dialog.dart';
-import 'package:canokey_console/helper/widgets/customized_text.dart';
 import 'package:canokey_console/helper/widgets/form_validator.dart';
 import 'package:canokey_console/helper/widgets/spacing.dart';
 import 'package:canokey_console/helper/widgets/validators.dart';
@@ -52,11 +50,18 @@ class _OpenPgpResetCodeDialogState
   }
 
   @override
+  void dispose() {
+    _validator.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget buildDialogContent() => Obx(
     () => buildFormContent(
       title: S.of(context).openpgpSetResetCode,
-      description: CustomizedText.bodyMedium(
+      description: Text(
         S.of(context).openpgpSetResetCodePrompt,
+        style: Theme.of(context).textTheme.bodyMedium,
       ),
       form: Form(
         key: _validator.formKey,
@@ -93,9 +98,8 @@ class _OpenPgpResetCodeDialogState
       validator: _validator.getValidator(name),
       decoration: InputDecoration(
         labelText: label,
-        border: _outlineInputBorder,
-        suffixIcon: IconButton(
-          icon: Icon(showValue.value ? Icons.visibility : Icons.visibility_off),
+        suffixIcon: SecretVisibilityButton(
+          visible: showValue.value,
           onPressed: () => showValue.toggle(),
         ),
       ),
@@ -111,13 +115,4 @@ class _OpenPgpResetCodeDialogState
       _validator.getController('reset')!.text,
     );
   }
-
-  final _outlineInputBorder = OutlineInputBorder(
-    borderRadius: BorderRadius.all(Radius.circular(4)),
-    borderSide: BorderSide(
-      width: 1,
-      strokeAlign: 0,
-      color: AppTheme.theme.colorScheme.onSurface.withAlpha(80),
-    ),
-  );
 }

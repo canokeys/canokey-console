@@ -1,0 +1,3 @@
+- Improved the user interface.
+- Improved hardware compatibility.
+- Your phone vibrates continuously during NFC reads so you know when to remove your CanoKey.

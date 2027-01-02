@@ -2,6 +2,12 @@
 
 set -e
 
+# rustc invokes this script as its Android linker. Bootstrapping Dart here
+# would send pub output to rustc as linker diagnostics on every invocation.
+if [[ -n "${_CARGOKIT_NDK_LINK_TARGET:-}" ]]; then
+  exec "${_CARGOKIT_NDK_LINK_CLANG:?Missing NDK clang}" "$_CARGOKIT_NDK_LINK_TARGET" "$@"
+fi
+
 BASEDIR=$(dirname "$0")
 
 mkdir -p "$CARGOKIT_TOOL_TEMP_DIR"
@@ -72,7 +78,7 @@ fi
 
 # Run pub get if needed.
 if [ ! -f "$PACKAGE_HASH_FILE" ]; then
-    "$DART" pub get --no-precompile
+    "$DART" pub get
     "$DART" compile kernel bin/build_tool_runner.dart
     echo "$PACKAGE_HASH" > "$PACKAGE_HASH_FILE"
 fi
@@ -85,7 +91,7 @@ exit_code=$?
 
 # 253 means invalid snapshot version.
 if [ $exit_code == 253 ]; then
-  "$DART" pub get --no-precompile
+  "$DART" pub get
   "$DART" compile kernel bin/build_tool_runner.dart
   "$DART" bin/build_tool_runner.dill "$@"
   exit_code=$?

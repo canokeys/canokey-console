@@ -1,6 +1,5 @@
 import 'package:canokey_console/helper/localization/language.dart';
 import 'package:canokey_console/helper/utils/logging.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
 import 'package:flutter/material.dart';
 
 class ThemeCustomizer {
@@ -20,6 +19,7 @@ class ThemeCustomizer {
   };
 
   bool leftBarCondensed = false;
+  bool tabletExpanded = false;
 
   static ThemeCustomizer instance = ThemeCustomizer();
 
@@ -32,7 +32,6 @@ class ThemeCustomizer {
   }
 
   static void _notify() {
-    AdminTheme.setTheme();
     for (final listener in List.of(_listeners)) {
       listener();
     }
@@ -49,9 +48,13 @@ class ThemeCustomizer {
     if (instance.theme == ThemeMode.system) _notify();
   }
 
-  static void toggleLeftBarCondensed() {
+  static void toggleLeftBarCondensed({bool tablet = false}) {
     Logging.logger('Theme').t('Call ThemeCustomizer.toggleLeftBarCondensed');
-    instance.leftBarCondensed = !instance.leftBarCondensed;
+    if (tablet) {
+      instance.tabletExpanded = !instance.tabletExpanded;
+    } else {
+      instance.leftBarCondensed = !instance.leftBarCondensed;
+    }
     _notify();
   }
 

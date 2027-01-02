@@ -18,15 +18,24 @@
   <url type="vcs-browser">https://github.com/canokeys/canokey-console</url>
   <screenshots>
     <screenshot type="default">
-      <image width="1290" height="754">https://github.com/canokeys/canokey-console/releases/download/v1.3.5/canokey-settings-linux.png</image>
+      <image width="1290" height="754">https://github.com/canokeys/canokey-console/releases/download/v1.4.0/canokey-settings-linux.png</image>
       <caption>View device information and change CanoKey settings</caption>
     </screenshot>
     <screenshot>
-      <image width="1290" height="754">https://github.com/canokeys/canokey-console/releases/download/v1.3.5/canokey-pass-linux.png</image>
+      <image width="1290" height="754">https://github.com/canokeys/canokey-console/releases/download/v1.4.0/canokey-pass-linux.png</image>
       <caption>Configure password outputs for short and long presses</caption>
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.4.0" date="2027-01-02">
+      <url type="details">https://github.com/canokeys/canokey-console/releases/tag/v1.4.0</url>
+      <description>
+        <ul>
+          <li>Improved the user interface.</li>
+          <li>Improved hardware compatibility.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.3.7" date="2026-12-04">
       <url type="details">https://github.com/canokeys/canokey-console/releases/tag/v1.3.7</url>
       <description>

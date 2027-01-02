@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:canokey_console/controller/base/polling_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/storage/local_storage.dart';
-import 'package:canokey_console/helper/theme/admin_theme.dart';
 import 'package:canokey_console/helper/utils/applet_switches.dart';
 import 'package:canokey_console/helper/utils/logging.dart';
 import 'package:canokey_console/helper/utils/prompts.dart';
@@ -37,9 +36,8 @@ class WebAuthnController extends PollingController {
   /// authenticatorConfig (0x0D) always fails on 2.0.x firmware; on 3.x it is
   /// offered only once getInfo reports one of the related options.
   bool get supportsConfig =>
-      CanoKey.functionSet(
-        functionSetVersion,
-      ).contains(Func.webAuthnAuthenticatorConfig) &&
+      CanoKey.functionSet(functionSetVersion)
+          .contains(Func.webAuthnAuthenticatorConfig) &&
       hasConfigInfo;
 
   bool get hasConfigInfo =>
@@ -63,7 +61,7 @@ class WebAuthnController extends PollingController {
   @override
   Future<void> doRefreshData() async {
     log.t('Call WebAuthnController.doRefreshData');
-    await SmartCard.process((String sn) async {
+    await readCard((String sn) async {
       final switchStatus = await AppletSwitches.readStatus();
       firmwareVersion = switchStatus.firmwareVersion;
       functionSetVersion = switchStatus.functionSetVersion;
@@ -82,26 +80,26 @@ class WebAuthnController extends PollingController {
         return;
       }
 
-      webAuthnItems.clear();
+      final items = <WebAuthnItem>[];
 
       try {
         for (var rp in await pinToken.enumerateRps()) {
           for (var credential in await pinToken.enumerateCredentials(
             rp.idHash,
           )) {
-            webAuthnItems.add(
+            items.add(
               WebAuthnItem(
                 rpId: rp.id,
                 userName: credential.userName ?? '<unknown>',
                 userDisplayName: credential.userDisplayName ?? '<unknown>',
                 userId: credential.userId ?? const [],
                 credentialId: credential.credentialId,
-                algorithmLabel:
-                    credential.coseAlgorithm == -48 &&
-                        firmwareVersion.major == 4 &&
-                        (_info?.supportsMlDsa44 ?? false)
-                    ? 'ML-DSA-44'
-                    : null,
+                algorithmLabel: WebAuthnItem.credentialAlgorithmLabel(
+                  credential.coseAlgorithm,
+                  firmware40:
+                      firmwareVersion.major == 4 && firmwareVersion.minor == 0,
+                  supportsMlDsa44: _info?.supportsMlDsa44 ?? false,
+                ),
               ),
             );
           }
@@ -110,24 +108,37 @@ class WebAuthnController extends PollingController {
         pinToken.close();
       }
 
+      webAuthnItems
+        ..clear()
+        ..addAll(items);
       polled = true;
       update();
     });
   }
 
+  Future<WebAuthnPinSession?> _beginPinWrite(String newPin) async {
+    // NFC may have been disconnected while the dialog was open.
+    final info = await _refreshInfo();
+    final error = WebAuthnPinValidator(minLength: info.minPinLength ?? 4)
+        .check(newPin);
+    if (error != null) {
+      Prompts.showPrompt(error, PromptType.danger);
+      return null;
+    }
+    return _client.beginPinSession(info);
+  }
+
   Future<void> changePin(String newPin, bool savePin) async {
     log.t('Call WebAuthnController.changePin');
-    await SmartCard.process((String sn) async {
+    await processForCard((String sn) async {
       String? pinToTry = _loadPin(sn);
       if (pinToTry == null) {
-        Prompts.showPrompt(
-          S.current.webauthnPinRequired,
-          ContentThemeColor.danger,
-        );
+        Prompts.showPrompt(S.current.webauthnPinRequired, PromptType.danger);
         return;
       }
 
-      final session = await _client.beginPinSession(await _refreshInfo());
+      final session = await _beginPinWrite(newPin);
+      if (session == null) return;
       try {
         await session.changePin(pinToTry, newPin);
       } on ProtocolException catch (e) {
@@ -142,24 +153,17 @@ class WebAuthnController extends PollingController {
       final refreshed = await _refreshInfoAfterPinChange();
       Navigator.pop(Get.context!);
       if (refreshed) {
-        Prompts.showPrompt(
-          S.current.pinChanged,
-          ContentThemeColor.success,
-          forceSnackBar: true,
-        );
+        Prompts.showPrompt(S.current.pinChanged, PromptType.success);
       }
     });
   }
 
   Future<void> delete(List<int> credentialId) async {
     log.t('Call WebAuthnController.delete');
-    await SmartCard.process((String sn) async {
+    await processForCard((String sn) async {
       String? pinToTry = _loadPin(sn);
       if (pinToTry == null) {
-        Prompts.showPrompt(
-          S.current.webauthnPinRequired,
-          ContentThemeColor.danger,
-        );
+        Prompts.showPrompt(S.current.webauthnPinRequired, PromptType.danger);
         return;
       }
 
@@ -175,11 +179,7 @@ class WebAuthnController extends PollingController {
       log.i('Successfully deleted credential');
 
       Navigator.pop(Get.context!);
-      Prompts.showPrompt(
-        S.of(Get.context!).deleted,
-        ContentThemeColor.success,
-        forceSnackBar: true,
-      );
+      Prompts.showPrompt(S.of(Get.context!).deleted, PromptType.success);
       webAuthnItems.removeWhere(
         (element) => listEquals(element.credentialId, credentialId),
       );
@@ -202,22 +202,32 @@ class WebAuthnController extends PollingController {
     );
   }
 
+  Future<bool> canEnableLongTouch() async {
+    final status = await AppletSwitches.readStatus();
+    return status.webAuthnEnabled && status.device?.touch != false;
+  }
+
   Future<bool> enableLongTouchForReset() async {
     log.t('Call WebAuthnController.enableLongTouchForReset');
-    return _runAuthenticatorConfig((token) => token.enableLongTouchForReset());
+    return _runAuthenticatorConfig(
+      (token) => token.enableLongTouchForReset(),
+      requiresTouch: true,
+    );
   }
 
   /// Run one authenticatorConfig operation with a fresh cfg (0x20) token;
   /// never reuse the credmgmt (0x04) token.
   Future<bool> _runAuthenticatorConfig(
-    Future<void> Function(WebAuthnPinToken token) operation,
-  ) async {
+    Future<void> Function(WebAuthnPinToken token) operation, {
+    bool requiresTouch = false,
+  }) async {
     if (!supportsConfig) {
       return false;
     }
 
     var succeeded = false;
-    await SmartCard.process((String sn) async {
+    await processForCard((String sn) async {
+      if (requiresTouch && !await canEnableLongTouch()) return;
       final pinToken = await _getPinToken(
         sn,
         permissions: WebAuthnCardClient.permissionAuthenticatorConfig,
@@ -251,15 +261,14 @@ class WebAuthnController extends PollingController {
         );
         Prompts.showPrompt(
           S.current.webauthnConfigRefreshFailed,
-          ContentThemeColor.warning,
+          PromptType.warning,
         );
         return;
       }
       update();
       Prompts.showPrompt(
         S.of(Get.context!).successfullyChanged,
-        ContentThemeColor.success,
-        forceSnackBar: true,
+        PromptType.success,
       );
     });
     return succeeded;
@@ -269,7 +278,7 @@ class WebAuthnController extends PollingController {
     if (error.details.statusWord == 0x37) {
       Prompts.showPrompt(
         S.of(Get.context!).webauthnPinPolicyViolation,
-        ContentThemeColor.danger,
+        PromptType.danger,
       );
     } else {
       _showPinError(error);
@@ -304,7 +313,7 @@ class WebAuthnController extends PollingController {
     if (info.credMgmt != true || info.clientPin == null) {
       Prompts.showPrompt(
         S.of(Get.context!).webauthnClientPinNotSupported,
-        ContentThemeColor.danger,
+        PromptType.danger,
       );
       return null;
     }
@@ -360,7 +369,7 @@ class WebAuthnController extends PollingController {
       title: S.of(Get.context!).webauthnInputPinTitle,
       label: 'PIN',
       prompt: S.of(Get.context!).webauthnInputPinPrompt,
-      validators: [LengthValidator(min: 4, max: 63)],
+      validators: [const WebAuthnPinValidator()],
       showSaveOption: true,
       onSubmit: (pin, savePin) async {
         try {
@@ -403,14 +412,15 @@ class WebAuthnController extends PollingController {
     InputPinDialog.show(
       title: S.of(Get.context!).webauthnSetPinTitle,
       label: 'PIN',
-      prompt: S.of(Get.context!).webauthnSetPinPrompt,
+      prompt: S.of(Get.context!).webauthnSetPinPrompt(minPinLength ?? 4),
       confirmPin: true,
-      validators: [LengthValidator(min: 4, max: 63)],
+      validators: [WebAuthnPinValidator(minLength: minPinLength ?? 4)],
       showSaveOption: true,
       onSubmit: (pin, savePin) async {
         try {
           final set = await SmartCard.withInputCard<bool>(sn, () async {
-            final session = await _client.beginPinSession(await _refreshInfo());
+            final session = await _beginPinWrite(pin);
+            if (session == null) return null;
             try {
               await session.setPin(pin);
             } on ProtocolException catch (error) {
@@ -424,10 +434,7 @@ class WebAuthnController extends PollingController {
             await _setPinCache(sn, pin, savePin);
             final refreshed = await _refreshInfoAfterPinChange();
             if (refreshed) {
-              Prompts.showPrompt(
-                S.current.pinChanged,
-                ContentThemeColor.success,
-              );
+              Prompts.showPrompt(S.current.pinChanged, PromptType.success);
             }
             return true;
           });
@@ -480,9 +487,8 @@ class WebAuthnController extends PollingController {
           final changed = await SmartCard.withInputCard<(WebAuthnPinToken?,)>(
             sn,
             () async {
-              final session = await _client.beginPinSession(
-                await _refreshInfo(),
-              );
+              final session = await _beginPinWrite(newPin);
+              if (session == null) return null;
               try {
                 await session.changePin(currentPin, newPin);
               } on ProtocolException catch (error) {
@@ -502,10 +508,7 @@ class WebAuthnController extends PollingController {
                 token = await _doGetPinToken(newPin, permissions: permissions);
               });
               if (acquired && token != null) {
-                Prompts.showPrompt(
-                  S.current.pinChanged,
-                  ContentThemeColor.success,
-                );
+                Prompts.showPrompt(S.current.pinChanged, PromptType.success);
               }
               return (token,);
             },
@@ -539,30 +542,24 @@ class WebAuthnController extends PollingController {
   void _showPinError(ProtocolException error) {
     switch (error.details.statusWord) {
       case 0x31:
-        Prompts.showPrompt(
-          S.of(Get.context!).pinIncorrect,
-          ContentThemeColor.danger,
-        );
+        Prompts.showPrompt(S.of(Get.context!).pinIncorrect, PromptType.danger);
       case 0x34:
         Prompts.showPrompt(
           S.of(Get.context!).webauthnPinAuthBlocked,
-          ContentThemeColor.danger,
+          PromptType.danger,
         );
       case 0x32:
         Prompts.showPrompt(
           S.of(Get.context!).webauthnPinBlocked,
-          ContentThemeColor.danger,
+          PromptType.danger,
         );
       case 0x37:
         Prompts.showPrompt(
-          S.of(Get.context!).changePinPrompt(_info?.minPinLength ?? 4, 63),
-          ContentThemeColor.danger,
+          S.of(Get.context!).webauthnSetPinPrompt(minPinLength ?? 4),
+          PromptType.danger,
         );
       default:
-        Prompts.showPrompt(
-          S.current.pinVerificationFailed,
-          ContentThemeColor.danger,
-        );
+        Prompts.showPrompt(S.current.pinVerificationFailed, PromptType.danger);
     }
   }
 
