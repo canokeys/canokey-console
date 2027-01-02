@@ -47,83 +47,69 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m10(keyType) => "Change ${keyType} Key\'s Touch Policy";
 
-  static String m11(remaining) => "Retries: ${remaining}";
+  static String m11(seconds) => "${seconds} sec";
 
-  static String m12(seconds) => "${seconds} sec";
+  static String m12(retries) => "Incorrect PIN. ${retries} retries left.";
 
-  static String m13(retries) => "Incorrect PIN. ${retries} retries left.";
+  static String m13(algorithm) => "Algorithm: ${algorithm}";
 
-  static String m14(algorithm) => "Algorithm: ${algorithm}";
-
-  static String m15(slot) =>
+  static String m14(slot) =>
       "A self-signed certificate was written to slot ${slot}.";
 
-  static String m16(min, max) =>
+  static String m15(min, max) =>
       "The new PUK must contain ${min} to ${max} characters.";
 
-  static String m17(slot) => "Clear Slot ${slot}";
+  static String m16(slot) => "Clear Slot ${slot}";
 
-  static String m18(slot) =>
-      "Delete the key and certificate in slot ${slot}? This cannot be undone. Make sure you have another way to sign in or decrypt your data.";
-
-  static String m19(algorithm) => "Generating a ${algorithm} key";
-
-  static String m20(length) =>
+  static String m17(length) =>
       "The ciphertext file must contain ${length} bytes.";
 
-  static String m21(length) =>
+  static String m18(length) =>
       "Select a raw peer public key of ${length} bytes.";
 
-  static String m22(length) => "The seed file must contain ${length} bytes.";
+  static String m19(length) => "The seed file must contain ${length} bytes.";
 
-  static String m23(slot) => "Recommended settings applied to ${slot}";
+  static String m20(sourceSlot) => "Move Key from ${sourceSlot}";
 
-  static String m24(sourceSlot) => "Move Key from ${sourceSlot}";
+  static String m21(count) => "${count} occupied";
 
-  static String m25(count) => "${count} occupied";
+  static String m22(policy) => "PIN: ${policy}";
 
-  static String m26(action, slot) =>
-      "${action} will replace the private key in slot ${slot}. Existing authentication or signing that depends on this key may stop working.";
+  static String m23(index) => "Retired ${index}";
 
-  static String m27(policy) => "PIN: ${policy}";
+  static String m24(status) =>
+      "CanoKey rejected the signing request (status ${status}).";
 
-  static String m28(index) => "Retired ${index}";
+  static String m25(policy) => "Touch: ${policy}";
 
-  static String m29(remaining, total) => "Retries: ${remaining}/${total}";
+  static String m26(layout) => "Current: ${layout}";
 
-  static String m30(policy) => "Touch: ${policy}";
-
-  static String m31(layout) => "Current: ${layout}";
-
-  static String m32(applet) =>
+  static String m27(applet) =>
       "Resetting ${applet} will permanently delete all its data.";
 
-  static String m33(gesture) => "Disable ${gesture} output";
+  static String m28(gesture) => "Disable ${gesture} output";
 
-  static String m34(gesture) => "Replace ${gesture} output";
+  static String m29(gesture) => "Replace ${gesture} output";
 
-  static String m35(gesture) => "Touch output · ${gesture}";
+  static String m30(gesture) => "Touch output · ${gesture}";
 
-  static String m36(mode) =>
+  static String m31(mode) =>
       "The current ${mode} setting will be removed. This cannot be undone.";
 
-  static String m37(min) => "At least ${min} characters";
+  static String m32(min) => "At least ${min} characters";
 
-  static String m38(max) => "At most ${max} characters";
+  static String m33(max) => "At most ${max} characters";
 
-  static String m39(length) => "Enter exactly ${length} characters";
+  static String m34(length) => "Enter exactly ${length} characters";
 
-  static String m40(max) => "Enter a whole number of at most ${max}.";
+  static String m35(max) => "Enter a whole number of at most ${max}.";
 
-  static String m41(min) => "Enter a whole number of at least ${min}.";
+  static String m36(min) => "Enter a whole number of at least ${min}.";
 
-  static String m42(name) =>
-      "Delete the sign-in credential for ${name}? This cannot be undone. Make sure you have another way to sign in.";
+  static String m37(min) =>
+      "Currently ${min} characters. You can only increase this limit.";
 
-  static String m43(min) =>
-      "The minimum PIN length can only be increased, and must be at least ${min}.";
-
-  static String m44(min) =>
+  static String m38(min) =>
       "Use at least ${min} characters and at most 63 UTF-8 bytes.";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
@@ -173,13 +159,8 @@ class MessageLookup extends MessageLookupByLibrary {
       "Delete credential",
     ),
     "confirmNewPin": MessageLookupByLibrary.simpleMessage("Confirm new PIN"),
-    "connectFirst": MessageLookupByLibrary.simpleMessage(
-      "Please connect your CanoKey first.",
-    ),
     "copied": MessageLookupByLibrary.simpleMessage("Copied"),
     "copy": MessageLookupByLibrary.simpleMessage("Copy"),
-    "credentialSite": MessageLookupByLibrary.simpleMessage("Site / RP ID"),
-    "credentialUser": MessageLookupByLibrary.simpleMessage("User"),
     "delete": MessageLookupByLibrary.simpleMessage("Delete"),
     "deleteOtpAccount": MessageLookupByLibrary.simpleMessage(
       "Delete OTP account",
@@ -227,19 +208,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "homeAndroid": MessageLookupByLibrary.simpleMessage(
       "Select an app to use your CanoKey over NFC or USB.",
     ),
-    "homeDirectlySelect": MessageLookupByLibrary.simpleMessage(
-      "Select an applet to start",
-    ),
-    "homeIntro": MessageLookupByLibrary.simpleMessage(
-      "Open an app, then follow the instructions to read your CanoKey.",
-    ),
     "homeNfc": MessageLookupByLibrary.simpleMessage(
       "Open an app, then follow the instructions to scan your CanoKey.",
     ),
     "homePreference": MessageLookupByLibrary.simpleMessage(
       "Change the start page in Settings.",
     ),
-    "homePress": MessageLookupByLibrary.simpleMessage("Press"),
     "homeScreenTitle": MessageLookupByLibrary.simpleMessage("CanoKey Console"),
     "homeSelect": MessageLookupByLibrary.simpleMessage("Choose an app"),
     "homeShortcut": MessageLookupByLibrary.simpleMessage(
@@ -298,20 +272,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "ndefAndroidPackage": MessageLookupByLibrary.simpleMessage(
       "Android package name",
     ),
-    "ndefBluetoothAddressType": MessageLookupByLibrary.simpleMessage(
-      "Address type",
-    ),
     "ndefBluetoothClassic": MessageLookupByLibrary.simpleMessage(
       "Bluetooth Classic",
     ),
     "ndefBluetoothLowEnergy": MessageLookupByLibrary.simpleMessage(
       "Bluetooth Low Energy",
-    ),
-    "ndefBluetoothPublicAddress": MessageLookupByLibrary.simpleMessage(
-      "Public",
-    ),
-    "ndefBluetoothRandomAddress": MessageLookupByLibrary.simpleMessage(
-      "Random",
     ),
     "ndefBytesUsed": m4,
     "ndefCapacity": MessageLookupByLibrary.simpleMessage("Capacity"),
@@ -326,34 +291,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "ndefContactOrganization": MessageLookupByLibrary.simpleMessage(
       "Organization (optional)",
     ),
-    "ndefCustom": MessageLookupByLibrary.simpleMessage("Custom record"),
     "ndefDeviceInformation": MessageLookupByLibrary.simpleMessage(
       "Device Information",
-    ),
-    "ndefDeviceModel": MessageLookupByLibrary.simpleMessage("Model"),
-    "ndefDeviceName": MessageLookupByLibrary.simpleMessage(
-      "Device name (optional)",
-    ),
-    "ndefDeviceUniqueName": MessageLookupByLibrary.simpleMessage(
-      "Unique name (optional)",
-    ),
-    "ndefDeviceVendor": MessageLookupByLibrary.simpleMessage("Vendor"),
-    "ndefDeviceVersion": MessageLookupByLibrary.simpleMessage(
-      "Version (optional)",
     ),
     "ndefDiscardDraftDescription": MessageLookupByLibrary.simpleMessage(
       "Refreshing will discard your unsaved changes if the tag is read successfully.",
     ),
     "ndefEditRecord": MessageLookupByLibrary.simpleMessage("Edit record"),
     "ndefEncoding": MessageLookupByLibrary.simpleMessage("Text encoding"),
-    "ndefExternal": MessageLookupByLibrary.simpleMessage("External type"),
-    "ndefExternalType": MessageLookupByLibrary.simpleMessage(
-      "External type name",
-    ),
     "ndefHandover": MessageLookupByLibrary.simpleMessage("Connection Handover"),
-    "ndefHandoverType": MessageLookupByLibrary.simpleMessage(
-      "Handover record type",
-    ),
     "ndefInvalidEmail": MessageLookupByLibrary.simpleMessage(
       "Enter a valid email address.",
     ),
@@ -382,13 +328,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "ndefInvalidUri": MessageLookupByLibrary.simpleMessage(
       "Enter a full link, such as https://example.com or mailto:name@example.com.",
     ),
-    "ndefInvalidUuid": MessageLookupByLibrary.simpleMessage(
-      "Enter a UUID in canonical form.",
-    ),
     "ndefLanguage": MessageLookupByLibrary.simpleMessage("Language code"),
     "ndefMacAddress": MessageLookupByLibrary.simpleMessage("MAC address"),
     "ndefMime": MessageLookupByLibrary.simpleMessage("MIME"),
-    "ndefMimeType": MessageLookupByLibrary.simpleMessage("MIME type"),
     "ndefMoveDown": MessageLookupByLibrary.simpleMessage("Move down"),
     "ndefMoveUp": MessageLookupByLibrary.simpleMessage("Move up"),
     "ndefNoRecords": MessageLookupByLibrary.simpleMessage("No records yet"),
@@ -429,22 +371,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "ndefSaved": MessageLookupByLibrary.simpleMessage("NFC tag records saved"),
     "ndefSignature": MessageLookupByLibrary.simpleMessage("Signature"),
     "ndefSmartPoster": MessageLookupByLibrary.simpleMessage("Smart Poster"),
-    "ndefSmartPosterAction": MessageLookupByLibrary.simpleMessage(
-      "Suggested action",
-    ),
-    "ndefSmartPosterActionEdit": MessageLookupByLibrary.simpleMessage("Edit"),
-    "ndefSmartPosterActionOpen": MessageLookupByLibrary.simpleMessage("Open"),
-    "ndefSmartPosterActionSave": MessageLookupByLibrary.simpleMessage("Save"),
-    "ndefSmartPosterTitle": MessageLookupByLibrary.simpleMessage(
-      "Title (optional)",
-    ),
     "ndefSynced": MessageLookupByLibrary.simpleMessage(
       "Matches the last device data",
     ),
     "ndefTagContent": MessageLookupByLibrary.simpleMessage("NFC tag content"),
-    "ndefTagContentDescription": MessageLookupByLibrary.simpleMessage(
-      "Choose what other devices read when they scan CanoKey over NFC.",
-    ),
     "ndefText": MessageLookupByLibrary.simpleMessage("Text"),
     "ndefTextValue": MessageLookupByLibrary.simpleMessage("Text content"),
     "ndefTnfAbsoluteUri": MessageLookupByLibrary.simpleMessage("Absolute URI"),
@@ -496,9 +426,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "next": MessageLookupByLibrary.simpleMessage("Next"),
     "nfcReadingTitle": MessageLookupByLibrary.simpleMessage("Reading CanoKey"),
     "nfcSound": MessageLookupByLibrary.simpleMessage("NFC interaction sound"),
-    "nfcSoundPrompt": MessageLookupByLibrary.simpleMessage(
-      "Preview order: reading started, reading completed, reading failed",
-    ),
     "nfcWaitingMessage": MessageLookupByLibrary.simpleMessage(
       "Hold CanoKey near the NFC area on the back of your phone.",
     ),
@@ -529,11 +456,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "oathCodeChanged": MessageLookupByLibrary.simpleMessage(
       "Passphrase Changed",
     ),
-    "oathCopy": MessageLookupByLibrary.simpleMessage("Copy to Clipboard"),
     "oathCounter": MessageLookupByLibrary.simpleMessage("Counter"),
-    "oathCounterMustBeNumber": MessageLookupByLibrary.simpleMessage(
-      "Enter a whole number",
-    ),
     "oathDelete": m8,
     "oathDescription": MessageLookupByLibrary.simpleMessage(
       "Manage one-time codes for your accounts (TOTP / HOTP).",
@@ -550,14 +473,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "Invalid secret key",
     ),
     "oathIssuer": MessageLookupByLibrary.simpleMessage("Issuer"),
-    "oathNewCode": MessageLookupByLibrary.simpleMessage("New Passphrase"),
     "oathNewCodePrompt": MessageLookupByLibrary.simpleMessage(
       "Enter a new passphrase. Leave it empty and save to remove passphrase protection.",
     ),
     "oathNoQr": MessageLookupByLibrary.simpleMessage("No QR Code detected"),
-    "oathPeriod": MessageLookupByLibrary.simpleMessage(
-      "Update interval (seconds)",
-    ),
     "oathRequireTouch": MessageLookupByLibrary.simpleMessage("Require Touch"),
     "oathRequired": MessageLookupByLibrary.simpleMessage("Fill in this field"),
     "oathSearch": MessageLookupByLibrary.simpleMessage(
@@ -596,19 +515,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "openpgpChangeSignaturePinPolicy": MessageLookupByLibrary.simpleMessage(
       "Change Signature PIN Policy",
     ),
-    "openpgpChangeTouchCacheTime": MessageLookupByLibrary.simpleMessage(
-      "Change Touch Cache Time",
-    ),
     "openpgpCurrentAdminPin": MessageLookupByLibrary.simpleMessage(
       "Current Admin PIN",
-    ),
-    "openpgpDescription": MessageLookupByLibrary.simpleMessage(
-      "View OpenPGP card information and manage PINs and touch confirmation.",
     ),
     "openpgpEncryption": MessageLookupByLibrary.simpleMessage("Encryption"),
     "openpgpKeyEmpty": MessageLookupByLibrary.simpleMessage("Empty"),
     "openpgpKeyImported": MessageLookupByLibrary.simpleMessage("Imported"),
-    "openpgpKeyNone": MessageLookupByLibrary.simpleMessage("[none]"),
     "openpgpKeys": MessageLookupByLibrary.simpleMessage("Keys"),
     "openpgpManufacturer": MessageLookupByLibrary.simpleMessage("Manufacturer"),
     "openpgpNewAdminPin": MessageLookupByLibrary.simpleMessage("New Admin PIN"),
@@ -617,14 +529,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "openpgpPubkeyUrl": MessageLookupByLibrary.simpleMessage("Public Key URL"),
     "openpgpResetCode": MessageLookupByLibrary.simpleMessage("Reset Code"),
-    "openpgpRetries": m11,
-    "openpgpRetriesUnknown": MessageLookupByLibrary.simpleMessage(
-      "Retries: unknown",
-    ),
     "openpgpSN": MessageLookupByLibrary.simpleMessage("Serial Number"),
-    "openpgpSetPinRetries": MessageLookupByLibrary.simpleMessage(
-      "Set PIN Retries",
-    ),
     "openpgpSetPinRetriesPrompt": MessageLookupByLibrary.simpleMessage(
       "This resets User PIN to 123456 and Admin PIN to 12345678.",
     ),
@@ -651,7 +556,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Signature PIN Policy",
     ),
     "openpgpTouchCacheOff": MessageLookupByLibrary.simpleMessage("0 sec (off)"),
-    "openpgpTouchCacheSeconds": m12,
+    "openpgpTouchCacheSeconds": m11,
     "openpgpTouchCached": MessageLookupByLibrary.simpleMessage("Cached touch"),
     "openpgpTouchCachedLabel": MessageLookupByLibrary.simpleMessage(
       "Touch: Cached",
@@ -675,9 +580,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "openpgpUIF": MessageLookupByLibrary.simpleMessage("Touch Policies"),
     "openpgpUifCacheTime": MessageLookupByLibrary.simpleMessage(
       "Touch Cache Time",
-    ),
-    "openpgpUifCacheTimeChanged": MessageLookupByLibrary.simpleMessage(
-      "Touch cache time has been successfully changed.",
     ),
     "openpgpUifChanged": MessageLookupByLibrary.simpleMessage(
       "Touch policy has been successfully changed.",
@@ -732,27 +634,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "otpTouchPending": MessageLookupByLibrary.simpleMessage(
       "Waiting for touch…",
     ),
-    "otpValue": MessageLookupByLibrary.simpleMessage("Code"),
     "passConfigured": MessageLookupByLibrary.simpleMessage("Configured"),
-    "passDescription": MessageLookupByLibrary.simpleMessage(
-      "Choose the password output for a short or long press on CanoKey.",
-    ),
-    "passInputPinPrompt": MessageLookupByLibrary.simpleMessage(
-      "Enter the admin PIN used for Settings. The default is 123456.",
-    ),
     "passNotSupported": MessageLookupByLibrary.simpleMessage(
       "Your CanoKey does not support Pass.",
     ),
     "passSlotConfigPrompt": MessageLookupByLibrary.simpleMessage(
       "Choose what happens when you touch CanoKey. To output HOTP codes, configure an account on the OTP page.",
     ),
-    "passSlotConfigTitle": MessageLookupByLibrary.simpleMessage(
-      "Touch output settings",
-    ),
     "passSlotHmacSha1": MessageLookupByLibrary.simpleMessage("HMAC-SHA1"),
-    "passSlotHmacSha1Key": MessageLookupByLibrary.simpleMessage(
-      "20-byte HMAC-SHA1 key (hex)",
-    ),
     "passSlotHotp": MessageLookupByLibrary.simpleMessage("HOTP"),
     "passSlotLong": MessageLookupByLibrary.simpleMessage("Long press"),
     "passSlotOff": MessageLookupByLibrary.simpleMessage("Off"),
@@ -780,16 +669,12 @@ class MessageLookup extends MessageLookupByLibrary {
       "PIN confirmation does not match",
     ),
     "pinIncorrect": MessageLookupByLibrary.simpleMessage("Incorrect PIN."),
-    "pinInvalidLength": MessageLookupByLibrary.simpleMessage("Invalid length"),
     "pinLength": MessageLookupByLibrary.simpleMessage(
       "The provided PIN is too short or too long.",
     ),
-    "pinRetries": m13,
+    "pinRetries": m12,
     "pinVerificationFailed": MessageLookupByLibrary.simpleMessage(
       "PIN verification failed. Read CanoKey again and try again.",
-    ),
-    "pivActionsDescription": MessageLookupByLibrary.simpleMessage(
-      "Choose an operation for this slot.",
     ),
     "pivAdd": MessageLookupByLibrary.simpleMessage("Create"),
     "pivAdmin": MessageLookupByLibrary.simpleMessage("PIV management"),
@@ -801,7 +686,6 @@ class MessageLookup extends MessageLookupByLibrary {
       "Derive a shared secret with a peer. Cannot sign or create a CSR.",
     ),
     "pivAlgorithm": MessageLookupByLibrary.simpleMessage("Key algorithm"),
-    "pivAlgorithmColumn": MessageLookupByLibrary.simpleMessage("Algorithm"),
     "pivAlgorithmIds": MessageLookupByLibrary.simpleMessage("Algorithm IDs"),
     "pivAlgorithmIdsPrompt": MessageLookupByLibrary.simpleMessage(
       "Allow CanoKey to use extension algorithms.",
@@ -815,7 +699,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivAlgorithmIdsWarning": MessageLookupByLibrary.simpleMessage(
       "Keep the defaults unless your software or firmware requires different algorithm IDs. Incorrect IDs may prevent existing keys from being recognized until you restore the correct values.",
     ),
-    "pivAlgorithmValue": m14,
+    "pivAlgorithmValue": m13,
     "pivAllRetired": MessageLookupByLibrary.simpleMessage(
       "Show all retired slots",
     ),
@@ -839,9 +723,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivCertificateCreated": MessageLookupByLibrary.simpleMessage(
       "Certificate Created",
     ),
-    "pivCertificateCustom": MessageLookupByLibrary.simpleMessage(
-      "Custom settings",
-    ),
     "pivCertificateDoesNotMatchPrivateKey":
         MessageLookupByLibrary.simpleMessage(
           "The certificate public key does not match the selected private key.",
@@ -854,9 +735,6 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "pivCertificateInfo": MessageLookupByLibrary.simpleMessage(
       "Certificate information",
-    ),
-    "pivCertificateInfoDescription": MessageLookupByLibrary.simpleMessage(
-      "Certificate details for this slot.",
     ),
     "pivCertificateIssuer": MessageLookupByLibrary.simpleMessage("Issuer"),
     "pivCertificateKey": MessageLookupByLibrary.simpleMessage(
@@ -881,9 +759,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivCertificateSize": MessageLookupByLibrary.simpleMessage(
       "Certificate Size",
     ),
-    "pivCertificateStatus": MessageLookupByLibrary.simpleMessage(
-      "Certificate status",
-    ),
     "pivCertificateSubject": MessageLookupByLibrary.simpleMessage("Subject"),
     "pivCertificateSubjectAndExtensions": MessageLookupByLibrary.simpleMessage(
       "Certificate information and extensions",
@@ -898,7 +773,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Valid from",
     ),
     "pivCertificateValidTo": MessageLookupByLibrary.simpleMessage("Valid to"),
-    "pivCertificateWritten": m15,
+    "pivCertificateWritten": m14,
     "pivChangeManagementKey": MessageLookupByLibrary.simpleMessage(
       "Change Management Key",
     ),
@@ -906,7 +781,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "New Management Key should be 24 bytes long. Please save it in a safe place.",
     ),
     "pivChangePUK": MessageLookupByLibrary.simpleMessage("Change PUK"),
-    "pivChangePUKPrompt": m16,
+    "pivChangePUKPrompt": m15,
     "pivChanged": MessageLookupByLibrary.simpleMessage("Changed"),
     "pivCheckAgain": MessageLookupByLibrary.simpleMessage(
       "Check the original card",
@@ -918,7 +793,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivClearSlotPrompt": MessageLookupByLibrary.simpleMessage(
       "This removes both the private key and certificate from this slot. Make sure you have another way to authenticate.",
     ),
-    "pivClearSlotTitle": m17,
+    "pivClearSlotTitle": m16,
     "pivCommonName": MessageLookupByLibrary.simpleMessage("Common Name"),
     "pivCompared": MessageLookupByLibrary.simpleMessage(
       "Compared with the previous read",
@@ -939,22 +814,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivCreateReplace": MessageLookupByLibrary.simpleMessage(
       "Create key and replace certificate",
     ),
-    "pivCreatingSelfSignedCertificate": MessageLookupByLibrary.simpleMessage(
-      "Creating a self-signed certificate",
-    ),
-    "pivCredentials": MessageLookupByLibrary.simpleMessage("PIN and recovery"),
     "pivCsrCopied": MessageLookupByLibrary.simpleMessage("CSR Copied"),
     "pivCsrGenerated": MessageLookupByLibrary.simpleMessage("CSR Generated"),
-    "pivCsrGenerationPrompt": MessageLookupByLibrary.simpleMessage(
-      "Create a certificate signing request (CSR) to send to a certificate authority. A new key will be generated on CanoKey.",
-    ),
     "pivCsrHint": MessageLookupByLibrary.simpleMessage(
       "Create a certificate signing request to send to your certificate authority.",
     ),
     "pivCsrSubject": MessageLookupByLibrary.simpleMessage("CSR Subject"),
-    "pivDangerDescription": MessageLookupByLibrary.simpleMessage(
-      "Before moving or deleting a key, make sure you have another way to sign in or decrypt your data.",
-    ),
     "pivDangerZone": MessageLookupByLibrary.simpleMessage("Danger Zone"),
     "pivDataRefreshIncomplete": MessageLookupByLibrary.simpleMessage(
       "Status could not be fully refreshed. Showing the last card data; read the card again to update it.",
@@ -962,8 +827,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivDecapsulateFile": MessageLookupByLibrary.simpleMessage(
       "Decapsulate Ciphertext File",
     ),
-    "pivDelete": MessageLookupByLibrary.simpleMessage("Delete"),
-    "pivDeleteSlot": m18,
     "pivDeriveSecret": MessageLookupByLibrary.simpleMessage(
       "Derive Secret from Peer Public Key",
     ),
@@ -1019,9 +882,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivExportCertificate": MessageLookupByLibrary.simpleMessage(
       "Export Certificate",
     ),
-    "pivExportDescription": MessageLookupByLibrary.simpleMessage(
-      "Save a certificate or public key to a file.",
-    ),
     "pivExportPublicKey": MessageLookupByLibrary.simpleMessage(
       "Export Public Key",
     ),
@@ -1036,6 +896,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Configure constraints, key usage and extended key usage.",
     ),
     "pivFile": MessageLookupByLibrary.simpleMessage("File"),
+    "pivFileReadFailed": MessageLookupByLibrary.simpleMessage(
+      "Could not read the file. Select it again.",
+    ),
     "pivFileSigningFailed": MessageLookupByLibrary.simpleMessage(
       "File signing failed",
     ),
@@ -1053,22 +916,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivGenerateKey": MessageLookupByLibrary.simpleMessage("Generate Key"),
     "pivGenerateKeyFailed": MessageLookupByLibrary.simpleMessage(
       "Generate Key Failed",
-    ),
-    "pivGenerateX25519": MessageLookupByLibrary.simpleMessage(
-      "Generate X25519",
-    ),
-    "pivGenerateX25519Key": MessageLookupByLibrary.simpleMessage(
-      "Generate X25519 Key",
-    ),
-    "pivGenerateX25519KeyFailed": MessageLookupByLibrary.simpleMessage(
-      "Generate X25519 Key Failed",
-    ),
-    "pivGeneratingCsr": MessageLookupByLibrary.simpleMessage(
-      "Generating a CSR",
-    ),
-    "pivGeneratingKey": m19,
-    "pivGeneratingX25519Key": MessageLookupByLibrary.simpleMessage(
-      "Generating an X25519 key",
     ),
     "pivHideKey": MessageLookupByLibrary.simpleMessage("Hide management key"),
     "pivImport": MessageLookupByLibrary.simpleMessage("Import"),
@@ -1088,15 +935,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivImportWillReplacePrivateKey": MessageLookupByLibrary.simpleMessage(
       "This import will replace the private key currently stored in this slot.",
     ),
-    "pivImportingPrivateKey": MessageLookupByLibrary.simpleMessage(
-      "Importing a private key",
-    ),
     "pivInvalidAlgorithmId": MessageLookupByLibrary.simpleMessage(
       "Reserved or duplicate ID",
     ),
-    "pivInvalidCiphertextLength": m20,
-    "pivInvalidPeerLength": m21,
-    "pivInvalidSeedLength": m22,
+    "pivInvalidCiphertextLength": m17,
+    "pivInvalidPeerLength": m18,
+    "pivInvalidSeedLength": m19,
     "pivKeep": MessageLookupByLibrary.simpleMessage("Keep"),
     "pivKeepOldCert": MessageLookupByLibrary.simpleMessage(
       "The existing certificate will stay in this slot and may no longer match the new key.",
@@ -1113,9 +957,6 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "pivKeyOnlyKeepsCertificate": MessageLookupByLibrary.simpleMessage(
       "Key-only import leaves the existing certificate in place. Replace or clear the certificate if it no longer matches.",
-    ),
-    "pivKeyOperationsDescription": MessageLookupByLibrary.simpleMessage(
-      "Sign messages or files, or verify a file signature.",
     ),
     "pivKeyOptions": MessageLookupByLibrary.simpleMessage("Key Options"),
     "pivKeyPartial": MessageLookupByLibrary.simpleMessage(
@@ -1134,36 +975,20 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivMacOsApply": MessageLookupByLibrary.simpleMessage(
       "Apply Mac login settings",
     ),
-    "pivMacOsAuthenticationSlot": MessageLookupByLibrary.simpleMessage(
-      "9A · Sign in",
-    ),
     "pivMacOsDescription": MessageLookupByLibrary.simpleMessage(
       "Set up 9A to verify your identity when you sign in to your Mac. You also need a key and certificate in 9D to unlock your login keychain.",
-    ),
-    "pivMacOsGuide": MessageLookupByLibrary.simpleMessage(
-      "Set up 9A to verify your identity and 9D to unlock your login keychain. Once both are configured, reconnect CanoKey and pair it with your Mac account.",
-    ),
-    "pivMacOsGuideTitle": MessageLookupByLibrary.simpleMessage(
-      "Sign in to your Mac with CanoKey",
     ),
     "pivMacOsKeychainDescription": MessageLookupByLibrary.simpleMessage(
       "Set up 9D to unlock your Mac’s login keychain. Set up the login certificate in 9A as well.",
     ),
-    "pivMacOsKeychainSlot": MessageLookupByLibrary.simpleMessage(
-      "9D · Unlock keychain",
-    ),
     "pivMacOsOtherSlot": MessageLookupByLibrary.simpleMessage(
       "For Mac login, set up 9A and 9D.",
     ),
-    "pivMacOsSlotApplied": m23,
     "pivMacSetupConsent": MessageLookupByLibrary.simpleMessage(
       "I confirm the key or certificate replacements listed above. Replaced keys cannot be recovered.",
     ),
     "pivMacSetupCreate": MessageLookupByLibrary.simpleMessage(
       "Create key and certificate",
-    ),
-    "pivMacSetupCredentials": MessageLookupByLibrary.simpleMessage(
-      "Enter your PIV PIN and management key.",
     ),
     "pivMacSetupDone": MessageLookupByLibrary.simpleMessage(
       "CanoKey setup is complete. Reconnect it and follow the macOS prompt to pair it with your login account.",
@@ -1201,8 +1026,6 @@ class MessageLookup extends MessageLookupByLibrary {
       "Set up macOS login",
     ),
     "pivMacSetupWorking": MessageLookupByLibrary.simpleMessage("Configuring"),
-    "pivMainSlots": MessageLookupByLibrary.simpleMessage("Primary slots"),
-    "pivManage": MessageLookupByLibrary.simpleMessage("Manage"),
     "pivManagementKey": MessageLookupByLibrary.simpleMessage("Management Key"),
     "pivManagementKeyAuthentication": MessageLookupByLibrary.simpleMessage(
       "Management key verification",
@@ -1230,9 +1053,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivManagementKeyPreviousStillActive": MessageLookupByLibrary.simpleMessage(
       "The previous key is still valid; the requested change was not confirmed. Your inputs have been kept. Review them and save again to explicitly retry the change.",
     ),
-    "pivManagementKeyVerificationFailed": MessageLookupByLibrary.simpleMessage(
-      "Management Key verification failed",
-    ),
     "pivManualManagementKey": MessageLookupByLibrary.simpleMessage(
       "Manual management key",
     ),
@@ -1250,11 +1070,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivMoveKeyFailed": MessageLookupByLibrary.simpleMessage(
       "Could not move the key. Choose a destination slot with no key.",
     ),
-    "pivMoveKeyFrom": m24,
+    "pivMoveKeyFrom": m20,
     "pivMoveKeyPrompt": MessageLookupByLibrary.simpleMessage(
       "Only the private key is moved. Certificates remain in their current slots.",
     ),
-    "pivNameColumn": MessageLookupByLibrary.simpleMessage("Name"),
     "pivNewManagementKey": MessageLookupByLibrary.simpleMessage(
       "New Management Key",
     ),
@@ -1288,7 +1107,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivNothingWritten": MessageLookupByLibrary.simpleMessage(
       "No changes made. Check the card and credentials.",
     ),
-    "pivOccupiedSlots": m25,
+    "pivOccupiedSlots": m21,
     "pivOldManagementKey": MessageLookupByLibrary.simpleMessage(
       "Current Management Key",
     ),
@@ -1306,23 +1125,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivOrigin": MessageLookupByLibrary.simpleMessage("Origin"),
     "pivOriginGenerated": MessageLookupByLibrary.simpleMessage("Generated"),
     "pivOriginImported": MessageLookupByLibrary.simpleMessage("Imported"),
-    "pivOverwrite": MessageLookupByLibrary.simpleMessage("Overwrite"),
-    "pivOverwriteKey": MessageLookupByLibrary.simpleMessage("Overwrite Key"),
-    "pivOverwriteKeyPrompt": m26,
-    "pivPageDescription": MessageLookupByLibrary.simpleMessage(
-      "Manage PIV keys, certificates and PINs on CanoKey.",
-    ),
     "pivPageTitle": MessageLookupByLibrary.simpleMessage("PIV"),
     "pivPinAndTouchPolicy": MessageLookupByLibrary.simpleMessage(
       "PIN and Touch Policy",
     ),
-    "pivPinDescription": MessageLookupByLibrary.simpleMessage(
-      "For user authentication",
-    ),
     "pivPinManagement": MessageLookupByLibrary.simpleMessage("PIN Management"),
     "pivPinPolicy": MessageLookupByLibrary.simpleMessage("PIN Policy"),
     "pivPinPolicyAlways": MessageLookupByLibrary.simpleMessage("Always"),
-    "pivPinPolicyChip": m27,
+    "pivPinPolicyChip": m22,
     "pivPinPolicyDefault": MessageLookupByLibrary.simpleMessage("Default"),
     "pivPinPolicyNever": MessageLookupByLibrary.simpleMessage("Never"),
     "pivPinPolicyOnce": MessageLookupByLibrary.simpleMessage("Once"),
@@ -1343,13 +1153,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "pivPrivateKey": MessageLookupByLibrary.simpleMessage("Private Key"),
     "pivProvisioning": MessageLookupByLibrary.simpleMessage("Provisioning"),
-    "pivProvisioningDescription": MessageLookupByLibrary.simpleMessage(
-      "Generate or import keys and certificates for this slot.",
-    ),
     "pivPublicKey": MessageLookupByLibrary.simpleMessage("Public Key"),
-    "pivPukDescription": MessageLookupByLibrary.simpleMessage(
-      "For unblocking the PIN",
-    ),
     "pivPukRetries": MessageLookupByLibrary.simpleMessage("PUK retries"),
     "pivRandomManagementKey": MessageLookupByLibrary.simpleMessage(
       "Generate random",
@@ -1367,18 +1171,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivReplaceKey": MessageLookupByLibrary.simpleMessage(
       "Replace private key",
     ),
-    "pivRetired1": MessageLookupByLibrary.simpleMessage("Retired 1"),
-    "pivRetired2": MessageLookupByLibrary.simpleMessage("Retired 2"),
-    "pivRetiredSlot": m28,
+    "pivRetiredSlot": m23,
     "pivRetiredSlots": MessageLookupByLibrary.simpleMessage(
       "Retired key slots",
     ),
-    "pivRetries": m29,
     "pivRetriesRemaining": MessageLookupByLibrary.simpleMessage(
       "Attempts remaining",
-    ),
-    "pivRetriesUnknown": MessageLookupByLibrary.simpleMessage(
-      "Retries: unknown",
     ),
     "pivRetryReset": MessageLookupByLibrary.simpleMessage(
       "Reset PIN, PUK and retries",
@@ -1436,6 +1234,12 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "pivShowKey": MessageLookupByLibrary.simpleMessage("Show management key"),
     "pivSign": MessageLookupByLibrary.simpleMessage("Sign"),
+    "pivSignAuthorization": MessageLookupByLibrary.simpleMessage(
+      "CanoKey denied signing. Check the PIN and touch policies for this slot.",
+    ),
+    "pivSignConditions": MessageLookupByLibrary.simpleMessage(
+      "Signing requirements were not met. If CanoKey flashes, touch it to confirm.",
+    ),
     "pivSignFile": MessageLookupByLibrary.simpleMessage("Sign File"),
     "pivSignFilePrompt": MessageLookupByLibrary.simpleMessage(
       "Sign a file with this key. The signature is saved separately; the original file is not changed.",
@@ -1443,7 +1247,26 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivSignHint": MessageLookupByLibrary.simpleMessage(
       "Use for signatures. Check your software supports this algorithm.",
     ),
+    "pivSignInvalidInput": MessageLookupByLibrary.simpleMessage(
+      "The data or key format is invalid for this signing algorithm.",
+    ),
+    "pivSignInvalidResponse": MessageLookupByLibrary.simpleMessage(
+      "Could not read the signing response from CanoKey.",
+    ),
     "pivSignMessage": MessageLookupByLibrary.simpleMessage("Sign Message"),
+    "pivSignNoKey": MessageLookupByLibrary.simpleMessage(
+      "CanoKey could not find the signing key in this slot.",
+    ),
+    "pivSignPinBlocked": MessageLookupByLibrary.simpleMessage(
+      "The PIV PIN is blocked. Check recovery options in PIV management.",
+    ),
+    "pivSignPinFormat": MessageLookupByLibrary.simpleMessage(
+      "Enter a 6–8 character PIN using single-byte characters.",
+    ),
+    "pivSignStatus": m24,
+    "pivSignUnsupported": MessageLookupByLibrary.simpleMessage(
+      "This device does not support the selected signing operation.",
+    ),
     "pivSignature": MessageLookupByLibrary.simpleMessage("Digital Signature"),
     "pivSignatureAlgorithm": MessageLookupByLibrary.simpleMessage(
       "Signature Algorithm",
@@ -1473,7 +1296,6 @@ class MessageLookup extends MessageLookupByLibrary {
       "Certificate only",
     ),
     "pivSlotCleared": MessageLookupByLibrary.simpleMessage("Slot cleared"),
-    "pivSlotColumn": MessageLookupByLibrary.simpleMessage("Slot"),
     "pivSlotKeyAndCertificate": MessageLookupByLibrary.simpleMessage(
       "Key + certificate",
     ),
@@ -1490,21 +1312,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivSlotSignatureHint": MessageLookupByLibrary.simpleMessage(
       "For digital signatures. By default, the PIN is required for every signature.",
     ),
-    "pivSlots": MessageLookupByLibrary.simpleMessage("Slots"),
-    "pivSlotsDescription": MessageLookupByLibrary.simpleMessage(
-      "Each slot holds a key and certificate.",
-    ),
-    "pivSlotsHint": MessageLookupByLibrary.simpleMessage(
-      "Select a slot to view or manage its certificate",
-    ),
-    "pivSlotsTitle": MessageLookupByLibrary.simpleMessage("Certificate slots"),
     "pivStateChanged": MessageLookupByLibrary.simpleMessage(
       "The card or slot no longer matches the preview, or could not be checked. Nothing was written.",
     ),
     "pivStatusBlocked": MessageLookupByLibrary.simpleMessage("Blocked"),
-    "pivStatusConfigured": MessageLookupByLibrary.simpleMessage("Configured"),
-    "pivStatusEmpty": MessageLookupByLibrary.simpleMessage("Not configured"),
-    "pivStatusReady": MessageLookupByLibrary.simpleMessage("Ready"),
     "pivStatusUnknown": MessageLookupByLibrary.simpleMessage("Unknown"),
     "pivStoreManagementKeyOnCard": MessageLookupByLibrary.simpleMessage(
       "Store the new management key on this card",
@@ -1520,10 +1331,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivTouchPolicyCached": MessageLookupByLibrary.simpleMessage(
       "Cached for 15 seconds",
     ),
-    "pivTouchPolicyChip": m30,
+    "pivTouchPolicyChip": m25,
     "pivTouchPolicyDefault": MessageLookupByLibrary.simpleMessage("Default"),
     "pivTouchPolicyNever": MessageLookupByLibrary.simpleMessage("Never"),
-    "pivTransfer": MessageLookupByLibrary.simpleMessage("Import / export"),
     "pivUnblockPin": MessageLookupByLibrary.simpleMessage("Unblock PIN"),
     "pivUnblockPinPrompt": MessageLookupByLibrary.simpleMessage(
       "Enter the current PUK and set a new PIN.",
@@ -1581,9 +1391,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivVerifyManagementKey": MessageLookupByLibrary.simpleMessage(
       "Verify Management Key",
     ),
-    "pivVerifyPinAndManagementKey": MessageLookupByLibrary.simpleMessage(
-      "Enter PIN and management key",
-    ),
     "pivViewCertificate": MessageLookupByLibrary.simpleMessage(
       "View certificate",
     ),
@@ -1605,18 +1412,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivX25519CertificateDisabled": MessageLookupByLibrary.simpleMessage(
       "CSR and certificates are disabled for X25519 and X448.",
     ),
-    "pivX25519KeyGenerated": MessageLookupByLibrary.simpleMessage(
-      "X25519 Key Generated",
-    ),
     "pivX25519OnlyIn9D": MessageLookupByLibrary.simpleMessage(
       "X25519 and X448 keys are only supported in the key management slot 9D.",
     ),
     "play": MessageLookupByLibrary.simpleMessage("Play"),
     "pollCanceled": MessageLookupByLibrary.simpleMessage(
       "No CanoKey is selected.",
-    ),
-    "pollCanoKey": MessageLookupByLibrary.simpleMessage(
-      "Please read your CanoKey by clicking the refresh button",
     ),
     "privacyConsentAfterLink": MessageLookupByLibrary.simpleMessage(
       " before continuing. We collect, use, and protect your personal information in accordance with the policy.",
@@ -1658,7 +1459,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "readingAlertMessage": MessageLookupByLibrary.simpleMessage(
       "Keep CanoKey near your phone until reading finishes.",
     ),
-    "recoveryReset": MessageLookupByLibrary.simpleMessage("Recovery and reset"),
     "refresh": MessageLookupByLibrary.simpleMessage("Refresh"),
     "reset": MessageLookupByLibrary.simpleMessage("Reset"),
     "revealSecret": MessageLookupByLibrary.simpleMessage("Show secret"),
@@ -1671,9 +1471,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "select": MessageLookupByLibrary.simpleMessage("Select"),
     "settings": MessageLookupByLibrary.simpleMessage("Settings"),
     "settingsAppearance": MessageLookupByLibrary.simpleMessage("Appearance"),
-    "settingsAppletStorageUsage": MessageLookupByLibrary.simpleMessage(
-      "Storage used by each applet",
-    ),
     "settingsAppletSwitches": MessageLookupByLibrary.simpleMessage(
       "Applet Switches",
     ),
@@ -1693,21 +1490,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "settingsCoreCommit": MessageLookupByLibrary.simpleMessage(
       "Firmware source revision",
     ),
-    "settingsDescription": MessageLookupByLibrary.simpleMessage(
-      "View CanoKey information and change device and app settings.",
-    ),
-    "settingsDeviceActions": MessageLookupByLibrary.simpleMessage(
-      "Device Actions",
-    ),
     "settingsDeviceSettings": MessageLookupByLibrary.simpleMessage(
       "Device Settings",
     ),
     "settingsFirmwareVersion": MessageLookupByLibrary.simpleMessage(
       "Firmware Version",
-    ),
-    "settingsFixNFC": MessageLookupByLibrary.simpleMessage("Fix NFC"),
-    "settingsFixNFCSuccess": MessageLookupByLibrary.simpleMessage(
-      "NFC is successfully fixed",
     ),
     "settingsHotp": MessageLookupByLibrary.simpleMessage("Type HOTP on touch"),
     "settingsInfo": MessageLookupByLibrary.simpleMessage("CanoKey Info"),
@@ -1720,7 +1507,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "settingsKeyboardLayout": MessageLookupByLibrary.simpleMessage(
       "Keyboard Layout",
     ),
-    "settingsKeyboardLayoutCurrent": m31,
+    "settingsKeyboardLayoutCurrent": m26,
     "settingsKeyboardLayoutCustom": MessageLookupByLibrary.simpleMessage(
       "Custom layout",
     ),
@@ -1737,21 +1524,12 @@ class MessageLookup extends MessageLookupByLibrary {
       "Press Enter after typing an OTP",
     ),
     "settingsLanguage": MessageLookupByLibrary.simpleMessage("Language"),
-    "settingsModel": MessageLookupByLibrary.simpleMessage("Model"),
-    "settingsNDEF": MessageLookupByLibrary.simpleMessage("NFC Tag Mode"),
     "settingsNDEFReadonly": MessageLookupByLibrary.simpleMessage(
       "NFC Tag Readonly",
     ),
-    "settingsOpenPgpCcId": MessageLookupByLibrary.simpleMessage(
-      "OpenPGP (CCID)",
-    ),
-    "settingsOpenPgpNfc": MessageLookupByLibrary.simpleMessage("OpenPGP (NFC)"),
     "settingsOtherSettings": MessageLookupByLibrary.simpleMessage(
       "App preferences",
     ),
-    "settingsPassApplet": MessageLookupByLibrary.simpleMessage("Pass"),
-    "settingsPivCcId": MessageLookupByLibrary.simpleMessage("PIV (CCID)"),
-    "settingsPivNfc": MessageLookupByLibrary.simpleMessage("PIV (NFC)"),
     "settingsRead": MessageLookupByLibrary.simpleMessage(
       "Insert and read your CanoKey to see firmware and available features.",
     ),
@@ -1765,7 +1543,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "settingsResetAllPrompt": MessageLookupByLibrary.simpleMessage(
       "All data on your CanoKey will be permanently deleted. After confirming, touch your CanoKey every time the indicator flashes until the app reports that the reset is complete.",
     ),
-    "settingsResetApplet": m32,
+    "settingsResetApplet": m27,
     "settingsResetConditionNotSatisfying": MessageLookupByLibrary.simpleMessage(
       "Cannot reset while the PIN is not blocked.",
     ),
@@ -1814,17 +1592,16 @@ class MessageLookup extends MessageLookupByLibrary {
     "settingsThemeSystem": MessageLookupByLibrary.simpleMessage(
       "Follow system",
     ),
-    "settingsWebAuthnApplet": MessageLookupByLibrary.simpleMessage("WebAuthn"),
     "settingsWebAuthnSm2Support": MessageLookupByLibrary.simpleMessage(
       "WebAuthn SM2",
     ),
     "settingsWebUSB": MessageLookupByLibrary.simpleMessage(
       "Show WebUSB prompt when connected",
     ),
-    "slotDisable": m33,
-    "slotReplace": m34,
-    "slotTitle": m35,
-    "slotWarning": m36,
+    "slotDisable": m28,
+    "slotReplace": m29,
+    "slotTitle": m30,
+    "slotWarning": m31,
     "sm2AlgorithmId": MessageLookupByLibrary.simpleMessage("Algorithm ID"),
     "sm2ConfigWarning": MessageLookupByLibrary.simpleMessage(
       "Change SM2 settings with caution. Incorrect settings may affect WebAuthn authentication.",
@@ -1861,26 +1638,20 @@ class MessageLookup extends MessageLookupByLibrary {
     "useOriginalCard": MessageLookupByLibrary.simpleMessage(
       "Operation stopped. A different CanoKey was detected. Retry with the original CanoKey.",
     ),
-    "validationAtLeastCharacters": m37,
-    "validationAtMostCharacters": m38,
-    "validationExactLength": m39,
+    "validationAtLeastCharacters": m32,
+    "validationAtMostCharacters": m33,
+    "validationExactLength": m34,
     "validationHexString": MessageLookupByLibrary.simpleMessage(
       "Please input a valid hexadecimal string.",
     ),
     "validationNumber": MessageLookupByLibrary.simpleMessage(
       "Enter a whole number.",
     ),
-    "validationNumberMax": m40,
-    "validationNumberMin": m41,
+    "validationNumberMax": m35,
+    "validationNumberMin": m36,
     "viewUserId": MessageLookupByLibrary.simpleMessage("View User ID"),
     "waitingToRead": MessageLookupByLibrary.simpleMessage("Waiting to read"),
     "warning": MessageLookupByLibrary.simpleMessage("Warning"),
-    "webAuthnCredentials": MessageLookupByLibrary.simpleMessage(
-      "WebAuthn Credentials",
-    ),
-    "webAuthnDescription": MessageLookupByLibrary.simpleMessage(
-      "Manage WebAuthn sign-in credentials stored on your CanoKey.",
-    ),
     "webAuthnMissingCredentials": MessageLookupByLibrary.simpleMessage(
       "Why can\'t I see my credentials?",
     ),
@@ -1901,7 +1672,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Always Require User Verification",
     ),
     "webauthnAlwaysUvDescription": MessageLookupByLibrary.simpleMessage(
-      "When enabled, every WebAuthn sign-in requires PIN verification. Enabling it also disables the legacy U2F interface of CanoKey.",
+      "Require a PIN for every WebAuthn sign-in and disable the legacy U2F interface.",
     ),
     "webauthnAlwaysUvTogglePrompt": MessageLookupByLibrary.simpleMessage(
       "Toggle Always UV? The change is persistent and applies to all credentials on this CanoKey.",
@@ -1909,19 +1680,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "webauthnAuthenticatorSettings": MessageLookupByLibrary.simpleMessage(
       "Authenticator Settings",
     ),
-    "webauthnChangePinFailed": MessageLookupByLibrary.simpleMessage(
-      "Could not change the WebAuthn PIN. Read CanoKey again and try again.",
-    ),
     "webauthnClientPinNotSupported": MessageLookupByLibrary.simpleMessage(
       "This CanoKey does not support a WebAuthn PIN.",
     ),
     "webauthnConfigRefreshFailed": MessageLookupByLibrary.simpleMessage(
       "Settings were saved, but their status could not be refreshed. Read the CanoKey again.",
     ),
-    "webauthnDangerZone": MessageLookupByLibrary.simpleMessage("Danger Zone"),
-    "webauthnDelete": m42,
     "webauthnForcePinChange": MessageLookupByLibrary.simpleMessage(
-      "Force PIN change after applying",
+      "Require a PIN change at next verification",
     ),
     "webauthnInputPinPrompt": MessageLookupByLibrary.simpleMessage(
       "Please input your WebAuthn PIN.",
@@ -1932,13 +1698,16 @@ class MessageLookup extends MessageLookupByLibrary {
     "webauthnLongTouchEnablePrompt": MessageLookupByLibrary.simpleMessage(
       "Enable long touch for reset? This cannot be undone.",
     ),
+    "webauthnLongTouchTitle": MessageLookupByLibrary.simpleMessage(
+      "Require a long touch to reset",
+    ),
     "webauthnLongTouchWarning": MessageLookupByLibrary.simpleMessage(
-      "Once enabled, resetting WebAuthn requires touching CanoKey for 30 seconds. This cannot be undone; only resetting WebAuthn clears it.",
+      "Resetting WebAuthn will require touching CanoKey for 30 seconds. Only a WebAuthn reset can undo this setting.",
     ),
     "webauthnMinPinLength": MessageLookupByLibrary.simpleMessage(
       "Minimum PIN Length",
     ),
-    "webauthnMinPinLengthHint": m43,
+    "webauthnMinPinLengthHint": m37,
     "webauthnPinAuthBlocked": MessageLookupByLibrary.simpleMessage(
       "The WebAuthn PIN is temporarily blocked. Reconnect CanoKey and try again.",
     ),
@@ -1948,22 +1717,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "webauthnPinEncodingError": MessageLookupByLibrary.simpleMessage(
       "Use at most 63 UTF-8 bytes and no NUL characters.",
     ),
-    "webauthnPinPolicy": MessageLookupByLibrary.simpleMessage("PIN policy"),
     "webauthnPinPolicyViolation": MessageLookupByLibrary.simpleMessage(
       "CanoKey rejected the change: the minimum PIN length can only be increased.",
     ),
     "webauthnPinRequired": MessageLookupByLibrary.simpleMessage(
       "Refresh the page and enter your WebAuthn PIN before trying this operation again.",
     ),
-    "webauthnSetPinFailed": MessageLookupByLibrary.simpleMessage(
-      "Could not set the WebAuthn PIN. Read CanoKey again and try again.",
+    "webauthnSavePinPolicy": MessageLookupByLibrary.simpleMessage(
+      "Save PIN policy",
     ),
-    "webauthnSetPinPrompt": m44,
+    "webauthnSetPinPrompt": m38,
     "webauthnSetPinTitle": MessageLookupByLibrary.simpleMessage(
       "Set WebAuthn PIN",
-    ),
-    "webauthnUserVerification": MessageLookupByLibrary.simpleMessage(
-      "User verification",
     ),
   };
 }

@@ -19,12 +19,14 @@ import 'package:canokey_console/models/canokey.dart';
 import 'package:canokey_console/models/piv.dart';
 import 'package:canokey_console/models/piv_macos_setup.dart';
 import 'package:canokey_console/models/piv_self_sign_options.dart';
+import 'package:canokey_console/models/piv_signing_result.dart';
 import 'package:canokey_console/models/piv_slot_review.dart';
 import 'package:canokey_console/src/rust/api/crypto.dart';
 import 'package:canokey_console/src/rust/api/piv_crypto.dart';
 import 'package:convert/convert.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show PlatformInt64Util;
 import 'package:get/get.dart';
@@ -1579,51 +1581,96 @@ class PivController extends PollingController {
     return c.future;
   }
 
-  Future<Uint8List?> signData(
+  /// A null result means polling stopped before a card operation began.
+  Future<PivSigningResult?> signData(
     String slot,
     SlotInfo slotInfo,
     String pin,
     Uint8List data,
   ) async {
     log.t('Call PivController.signData');
-    if (!canUseStoredKey(slotInfo.algorithm)) return null;
-    final publicKey = publicKeyForSlot(slotInfo);
-    if (publicKey == null) {
-      return null;
+    if (!canUseStoredKey(slotInfo.algorithm)) {
+      return PivSigningError.unsupported;
     }
-    final c = Completer<Uint8List?>();
+    final publicKey = publicKeyForSlot(slotInfo);
+    if (publicKey == null) return PivSigningError.noPublicKey;
+
+    PivSigningResult? result;
     try {
       await _processPageCard(() async {
         try {
           await _client.prepare();
-          if (!await _verifyPinInSession(pin)) {
-            c.complete(null);
-            return;
-          }
-          final signature = await _signInSession(
+          result = await _signDataInSession(
             slot,
             slotInfo.algorithm,
+            pin,
             data,
             publicKey,
           );
-          c.complete(signature);
-        } catch (_) {
-          if (!c.isCompleted) {
-            c.complete(null);
-          }
+        } on ProtocolException {
+          result = PivSigningError.readFailed;
+        } on CardChangedError {
+          rethrow;
+        } on UserCanceledError {
+          rethrow;
+        } catch (error) {
+          // Never forward raw bridge errors or input data to the UI or log.
+          result = _signingFailure(error);
         }
       });
     } on CardChangedError {
       rethrow;
-    } catch (_) {
-      if (!c.isCompleted) {
-        c.complete(null);
+    } on UserCanceledError {
+      rethrow;
+    } catch (error) {
+      // Cleanup failures must not replace a known result from the card.
+      result ??= _signingFailure(error);
+    }
+    return result;
+  }
+
+  PivSigningError _signingFailure(Object error) => switch (error) {
+    PlatformException() || TimeoutException() => PivSigningError.connection,
+    _ => PivSigningError.unknown,
+  };
+
+  Future<PivSigningResult> _signDataInSession(
+    String slot,
+    AlgorithmType algorithm,
+    String pin,
+    Uint8List data,
+    PivPublicKey publicKey,
+  ) async {
+    // Let the signing dialog report the result once, after NFC cleanup.
+    try {
+      if (!await _client.verifyPin(pin)) {
+        return PivPinRejected.fromStatus(
+          int.tryParse(_client.lastStatusWord ?? '', radix: 16),
+        );
       }
+    } on ArgumentError {
+      return PivSigningError.pinFormat;
+    } on ProtocolException catch (error) {
+      final details = error.details;
+      if (details.kind == 'InvalidPin' ||
+          details.kind == 'InvalidArgument' ||
+          details.statusWord == 0x6700) {
+        return PivSigningError.pinFormat;
+      }
+      return PivSigningError.pinVerification;
     }
-    if (!c.isCompleted) {
-      c.complete(null);
+
+    try {
+      return PivSigned(
+        await _requestSignature(slot, algorithm, data, publicKey),
+      );
+    } on ProtocolException catch (error) {
+      return PivSigningError.fromSigningCommand(error.details);
+    } on ArgumentError {
+      return PivSigningError.invalidInput;
+    } on String {
+      return PivSigningError.invalidInput;
     }
-    return c.future;
   }
 
   Future<bool> verifySignature(
@@ -1961,54 +2008,64 @@ class PivController extends PollingController {
     return BigInt.parse(hex.encode(bytes), radix: 16);
   }
 
-  /// Sign through libcanokey; host-side digest/padding stays here. ML-DSA
-  /// messages and EdDSA messages outside the classic input budget use the
-  /// firmware streaming modes; SM2 keeps the host-computed ZA digest.
+  // CSR and certificate creation retain their existing nullable contract.
   Future<Uint8List?> _signInSession(
     String slot,
     AlgorithmType algorithm,
     Uint8List data,
     PivPublicKey? publicKey,
   ) async {
-    final slotId = int.parse(slot, radix: 16);
     try {
-      final mode = switch (algorithm) {
-        AlgorithmType.mldsa65 => 0,
-        AlgorithmType.mldsa44 => 3,
-        AlgorithmType.mldsa87 => 4,
-        AlgorithmType.ed25519 when data.isEmpty || data.length > 512 => 1,
-        AlgorithmType.ed448 when data.isEmpty || data.length > 544 => 5,
-        _ => null,
-      };
-      if (mode != null) {
-        return await _client.signStreaming(
-          slot: slotId,
-          mode: mode,
-          message: data,
-        );
-      }
-      return await _client.sign(
-        slot: slotId,
-        algorithm: algorithmExtensionConfig.idFor(algorithm),
-        input: preparePivSigningInput(
-          algorithm: algorithm.value,
-          data: data,
-          publicKey: publicKey?.rawPublicKey,
-        ),
-        inputKind: switch (algorithm) {
-          AlgorithmType.rsa1024 ||
-          AlgorithmType.rsa2048 ||
-          AlgorithmType.rsa3072 ||
-          AlgorithmType.rsa4096 => 0,
-          AlgorithmType.ed25519 || AlgorithmType.ed448 => 2,
-          _ => 1,
-        },
-      );
+      return await _requestSignature(slot, algorithm, data, publicKey);
     } on ProtocolException {
       return null;
     } on String {
       return null;
     }
+  }
+
+  /// Sign through libcanokey; host-side digest/padding stays here. ML-DSA
+  /// messages and EdDSA messages outside the classic input budget use the
+  /// firmware streaming modes; SM2 keeps the host-computed ZA digest.
+  Future<Uint8List> _requestSignature(
+    String slot,
+    AlgorithmType algorithm,
+    Uint8List data,
+    PivPublicKey? publicKey,
+  ) async {
+    final slotId = int.parse(slot, radix: 16);
+    final mode = switch (algorithm) {
+      AlgorithmType.mldsa65 => 0,
+      AlgorithmType.mldsa44 => 3,
+      AlgorithmType.mldsa87 => 4,
+      AlgorithmType.ed25519 when data.isEmpty || data.length > 512 => 1,
+      AlgorithmType.ed448 when data.isEmpty || data.length > 544 => 5,
+      _ => null,
+    };
+    if (mode != null) {
+      return await _client.signStreaming(
+        slot: slotId,
+        mode: mode,
+        message: data,
+      );
+    }
+    return await _client.sign(
+      slot: slotId,
+      algorithm: algorithmExtensionConfig.idFor(algorithm),
+      input: preparePivSigningInput(
+        algorithm: algorithm.value,
+        data: data,
+        publicKey: publicKey?.rawPublicKey,
+      ),
+      inputKind: switch (algorithm) {
+        AlgorithmType.rsa1024 ||
+        AlgorithmType.rsa2048 ||
+        AlgorithmType.rsa3072 ||
+        AlgorithmType.rsa4096 => 0,
+        AlgorithmType.ed25519 || AlgorithmType.ed448 => 2,
+        _ => 1,
+      },
+    );
   }
 
   Future<bool> _verifyPinInSession(String pin) async {

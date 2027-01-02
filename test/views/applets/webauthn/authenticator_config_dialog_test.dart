@@ -1,9 +1,11 @@
-import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/controller/applets/webauthn/webauthn_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/storage/local_storage.dart';
 import 'package:canokey_console/helper/theme/app_theme.dart';
+import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/models/canokey.dart';
+import 'package:canokey_console/src/rust/api/protocol.dart'
+    show DeviceFeatures, ProductKind;
 import 'package:canokey_console/views/applets/webauthn/dialogs/authenticator_config_dialog.dart';
 import 'package:canokey_console/views/applets/webauthn/webauthn_page.dart';
 import 'package:flutter/material.dart';
@@ -91,34 +93,62 @@ void main() {
     });
   }
 
-  testWidgets('dialog renders Always UV, min PIN and danger zone sections', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _app(
-        Scaffold(
-          body: AuthenticatorConfigDialog(
-            alwaysUv: false,
-            minPinLength: 6,
-            onToggleAlwaysUv: () async => true,
-            onSetMinPinLength: (min, force) async => true,
-            onEnableLongTouch: () async => true,
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text(S.current.webauthnAlwaysUv), findsOneWidget);
-    expect(find.byType(Switch), findsOneWidget);
-    expect(find.byType(AppDialogCheckbox), findsOneWidget);
-    expect(find.byType(AppDialogSwitch), findsOneWidget);
-    expect(find.text(S.current.webauthnMinPinLength), findsNWidgets(2));
-    expect(find.text(S.current.webauthnForcePinChange), findsOneWidget);
-    expect(find.text(S.current.webauthnDangerZone), findsOneWidget);
-    expect(find.text(S.current.webauthnLongTouchWarning), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
+  testWidgets(
+    'Air keeps Close and Save together and allows a force-only change',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(752, 642);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final previous = SmartCard.device.value;
+      addTearDown(() => SmartCard.device.value = previous);
+      SmartCard.device.value = const DeviceFeatures(
+        kind: ProductKind.air,
+        usb: false,
+        nfc: true,
+        nfcSwitch: false,
+        ndef: true,
+        pass: false,
+        keyboard: false,
+        webusb: false,
+        touch: false,
+        led: false,
+        featureMask: 0,
+        factoryReset: true,
+      );
+      final controller = _Controller();
+      await tester.pumpWidget(_app(const Scaffold()));
+      AuthenticatorConfigDialog.show(
+        alwaysUv: controller.alwaysUv,
+        minPinLength: controller.minPinLength,
+        onToggleAlwaysUv: controller.toggleAlwaysUv,
+        onSetMinPinLength: controller.setMinPinLength,
+        onEnableLongTouch: controller.enableLongTouchForReset,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(S.current.webauthnLongTouchWarning), findsNothing);
+      final close = find.widgetWithText(FilledButton, S.current.close);
+      final save = find.widgetWithText(
+        FilledButton,
+        S.current.webauthnSavePinPolicy,
+      );
+      expect(tester.getCenter(close).dy, tester.getCenter(save).dy);
+      expect(tester.getRect(close).right, lessThan(tester.getRect(save).left));
+      expect(tester.widget<FilledButton>(save).enabled, isFalse);
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(controller.minPinSubmissions, [(4, true)]);
+      expect(tester.widget<FilledButton>(save).enabled, isFalse);
+      await tester.enterText(find.byType(TextField), '8');
+      await tester.pumpAndSettle();
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      expect(find.byType(AuthenticatorConfigDialog), findsNothing);
+      expect(controller.minPinSubmissions, [(4, true)]);
+    },
+  );
 
   testWidgets('settings remain usable on narrow screens and in dark mode', (
     tester,
@@ -146,9 +176,12 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text(S.current.close).hitTestable(), findsOneWidget);
-        await tester.ensureVisible(find.text(S.current.save));
+        await tester.ensureVisible(find.text(S.current.webauthnSavePinPolicy));
         await tester.pumpAndSettle();
-        expect(find.text(S.current.save).hitTestable(), findsOneWidget);
+        expect(
+          find.text(S.current.webauthnSavePinPolicy).hitTestable(),
+          findsOneWidget,
+        );
         await tester.ensureVisible(find.text(S.current.enable));
         await tester.pumpAndSettle();
         expect(find.text(S.current.enable).hitTestable(), findsOneWidget);
@@ -182,26 +215,28 @@ void main() {
     // alwaysUv not reported by firmware: the section is hidden
     expect(find.byType(Switch), findsNothing);
 
-    final field = find.byType(TextFormField);
+    final field = find.byType(TextField);
     await tester.enterText(field, '5');
-    await tester.tap(find.text(S.current.save));
+    await tester.pump();
+    await tester.tap(find.text(S.current.webauthnSavePinPolicy));
     await tester.pumpAndSettle();
     expect(submissions, isEmpty);
-    expect(
-      find.text(S.current.webauthnMinPinLengthHint(6)),
-      findsNWidgets(2), // section hint plus the validation error
-    );
+    expect(find.text(S.current.validationNumberMin(6)), findsOneWidget);
 
     await tester.enterText(field, '8');
+    await tester.pump();
     await tester.tap(find.byType(Checkbox));
-    await tester.tap(find.text(S.current.save));
+    await tester.pump();
+    await tester.tap(find.text(S.current.webauthnSavePinPolicy));
     await tester.pumpAndSettle();
     expect(submissions, [(8, true)]);
 
     // After a successful change the lower bound follows the new value.
     await tester.enterText(field, '7');
-    await tester.tap(find.text(S.current.save));
+    await tester.pump();
+    await tester.tap(find.text(S.current.webauthnSavePinPolicy));
     await tester.pumpAndSettle();
+    expect(find.text(S.current.validationNumberMin(8)), findsOneWidget);
     expect(submissions, [(8, true)]);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -227,6 +262,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text(S.current.webauthnMinPinLength), findsNothing);
+    expect(find.text(S.current.webauthnSavePinPolicy), findsNothing);
 
     await tester.tap(find.text(S.current.webauthnAlwaysUv));
     await tester.pumpAndSettle();
@@ -305,6 +341,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text(S.current.webauthnLongTouchTitle), findsOneWidget);
+    expect(find.text(S.current.webauthnLongTouchWarning), findsOneWidget);
     final enableButton = find.text(S.current.enable);
     await tester.ensureVisible(enableButton);
     await tester.pumpAndSettle();

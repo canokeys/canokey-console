@@ -35,79 +35,15 @@ abstract final class PivStyle {
 }
 
 class PivSurface extends StatelessWidget {
-  const PivSurface({
-    super.key,
-    required this.child,
-    this.danger = false,
-    this.padding = EdgeInsets.zero,
-    this.tinted = false,
-  });
+  const PivSurface({super.key, required this.child, required this.padding});
   final Widget child;
-  final bool danger;
-  final bool tinted;
   final EdgeInsetsGeometry padding;
   @override
   Widget build(BuildContext context) => Material(
-    color: danger
-        ? Theme.of(context).colorScheme.errorContainer
-        : tinted
-        ? PivStyle.soft(context)
-        : Colors.transparent,
+    color: PivStyle.soft(context),
     borderRadius: ConsoleStyle.card,
     child: Padding(padding: padding, child: child),
   );
-}
-
-class PivStatus extends StatelessWidget {
-  const PivStatus(
-    this.label, {
-    super.key,
-    this.active = true,
-    this.danger = false,
-    this.pill = true,
-  });
-  final String label;
-  final bool active, danger, pill;
-  @override
-  Widget build(BuildContext context) {
-    final color = danger
-        ? PivStyle.danger(context)
-        : active
-        ? Theme.of(context).colorScheme.primary
-        : PivStyle.muted(context);
-    return Container(
-      padding: pill
-          ? const EdgeInsets.symmetric(horizontal: 10, vertical: 4)
-          : EdgeInsets.zero,
-      decoration: pill
-          ? BoxDecoration(
-              color: color.withValues(alpha: .10),
-              borderRadius: ConsoleStyle.control,
-            )
-          : null,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 7),
-          Flexible(
-            child: Text(
-              label,
-              style: PivStyle.text(
-                context,
-                12,
-                bold: true,
-              ).copyWith(color: pill ? color : PivStyle.ink(context)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class PivSectionHeader extends StatelessWidget {
@@ -116,12 +52,10 @@ class PivSectionHeader extends StatelessWidget {
     required this.icon,
     required this.title,
     this.description,
-    this.trailing,
   });
   final IconData icon;
   final String title;
   final String? description;
-  final Widget? trailing;
   @override
   Widget build(BuildContext context) => Row(
     children: [
@@ -142,7 +76,6 @@ class PivSectionHeader extends StatelessWidget {
           ],
         ),
       ),
-      if (trailing != null) ...[const SizedBox(width: 16), trailing!],
     ],
   );
 }
@@ -156,13 +89,12 @@ class PivButton extends StatelessWidget {
     this.primary = false,
     this.danger = false,
     this.compact = false,
-    this.plain = false,
     this.width = 120,
   });
   final String label;
   final FutureOr<void> Function()? onPressed;
   final IconData? icon;
-  final bool primary, danger, compact, plain;
+  final bool primary, danger, compact;
   final double? width;
   @override
   Widget build(BuildContext context) {
@@ -172,8 +104,6 @@ class PivButton extends StatelessWidget {
         ? PivStyle.danger(context)
         : primary
         ? Theme.of(context).colorScheme.onPrimary
-        : plain
-        ? Theme.of(context).colorScheme.link
         : Theme.of(context).colorScheme.onSecondaryContainer;
     return SizedBox(
       width: width,
@@ -185,20 +115,15 @@ class PivButton extends StatelessWidget {
           foregroundColor: foreground,
           disabledForegroundColor: PivStyle.muted(context)
               .withValues(alpha: .55),
-          backgroundColor: danger || plain
+          backgroundColor: danger
               ? Colors.transparent
               : primary
               ? Theme.of(context).colorScheme.primary
               : Theme.of(context).colorScheme.secondaryContainer,
           minimumSize: const Size(48, 40),
-
           visualDensity: VisualDensity.standard,
           padding: EdgeInsets.symmetric(
-            horizontal: plain
-                ? 8
-                : compact
-                ? 12
-                : 16,
+            horizontal: compact ? 12 : 16,
             vertical: compactMac ? 0 : 4,
           ),
           tapTargetSize: MaterialTapTargetSize.padded,
@@ -209,30 +134,16 @@ class PivButton extends StatelessWidget {
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: plain
-              ? MainAxisAlignment.start
-              : MainAxisAlignment.center,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (icon != null) ...[
               Icon(icon, size: 16),
               const SizedBox(width: 9),
             ],
-            Flexible(
-              child: Text(
-                label,
-                textAlign: plain ? TextAlign.start : TextAlign.center,
-              ),
-            ),
+            Flexible(child: Text(label, textAlign: TextAlign.center)),
           ],
         ),
       ),
     );
   }
-}
-
-class PivDialog extends StatelessWidget {
-  const PivDialog({super.key, required this.child});
-  final Widget child;
-  @override
-  Widget build(BuildContext context) => AppDialogSurface(child: child);
 }

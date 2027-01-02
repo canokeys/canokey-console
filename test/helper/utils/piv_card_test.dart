@@ -4,11 +4,14 @@ library;
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:canokey_console/controller/applets/piv/piv_controller.dart';
 import 'package:canokey_console/helper/utils/apdu_transport.dart';
 import 'package:canokey_console/helper/utils/piv_card.dart';
 import 'package:canokey_console/helper/utils/piv_metadata_directory.dart';
 import 'package:canokey_console/helper/utils/protocol_operation.dart';
+import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/models/piv.dart';
+import 'package:canokey_console/models/piv_signing_result.dart';
 import 'package:canokey_console/src/rust/api/piv_crypto.dart';
 import 'package:canokey_console/src/rust/frb_generated.dart';
 import 'package:convert/convert.dart';
@@ -126,6 +129,66 @@ void main() {
       });
     },
   );
+
+  test('signing distinguishes failed VERIFY from a later slot rejection without retrying', () async {
+    final connection = SmartCard.connectionType;
+    SmartCard.connectionType = ConnectionType.ccid;
+    addTearDown(() => SmartCard.connectionType = connection);
+    final slot = SlotInfo(
+      0x9c,
+      AlgorithmType.eccp256,
+      PinPolicy.always,
+      TouchPolicy.never,
+      Origin.generated,
+      hex.decode(
+        '864104'
+        '6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'
+        '4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5',
+      ),
+      false,
+      0,
+      0,
+    );
+    Future<PivSigningResult?> run(List<String> responses) async {
+      final transport = _QueueApduTransport([..._probeResponses, ...responses]);
+      final client = PivCardClient(transport: transport);
+      final controller = PivController(client: client);
+      final result = await client.withSession(
+        () => controller.signData(
+          '9C',
+          slot,
+          '123456',
+          Uint8List.fromList([1, 2, 3]),
+        ),
+      );
+      expect(
+        transport.commands
+            .skip(_probeResponses.length)
+            .map((command) => command.substring(2, 4)),
+        ['20', if (responses.length > 1) '87'],
+      );
+      return result;
+    }
+
+    expect(
+      await run(['63CA']),
+      isA<PivPinRejected>().having((e) => e.remaining, 'remaining', 10),
+    );
+    for (final status in ['63C0', '6983']) {
+      expect(
+        await run([status]),
+        isA<PivPinRejected>().having((e) => e.blocked, 'blocked', true),
+      );
+    }
+    expect(await run(['9000', '6982']), PivSigningError.authorization);
+    expect(await run(['9000', '6985']), PivSigningError.conditions);
+    expect(await run(['9000', '6A88']), PivSigningError.noKey);
+    expect(await run(['9000', '9000']), PivSigningError.invalidResponse);
+    expect(
+      await run(['9000', '7C0A820830060201010201019000']),
+      isA<PivSigned>(),
+    );
+  });
 
   test('management authentication succeeds for TDES and AES keys', () async {
     for (final vector in [

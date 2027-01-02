@@ -58,7 +58,6 @@ class PivChangeSummary extends StatelessWidget {
       if (writesKey && !writesCert && review.hasCertificate) s.pivKeepOldCert,
     ];
     return PivSurface(
-      tinted: true,
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

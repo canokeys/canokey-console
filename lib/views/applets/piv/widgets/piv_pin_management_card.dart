@@ -1,11 +1,10 @@
 import 'package:canokey_console/generated/l10n.dart';
-import 'package:canokey_console/helper/theme/console_style.dart';
 import 'package:canokey_console/helper/widgets/applet_section_card.dart';
+import 'package:canokey_console/helper/widgets/pin_management.dart';
 import 'package:canokey_console/models/piv.dart';
 import 'package:flutter/material.dart';
 
 import 'piv_slot_manager.dart';
-import 'piv_surface.dart';
 
 class PivPinManagementCard extends StatelessWidget {
   final SlotInfo? pinInfo;
@@ -44,147 +43,54 @@ class PivPinManagementCard extends StatelessWidget {
     final pukBlocked = pukInfo?.remainingCount == 0;
 
     final t = Theme.of(context);
-    Widget attempts(SlotInfo? info, int? count) {
-      final remaining = info?.remainingCount ?? count;
-      final style = t.textTheme.bodySmall!.copyWith(
-        color: remaining == 0
-            ? t.colorScheme.error
-            : remaining == 1
-            ? t.colorScheme.attention
-            : t.colorScheme.onSurfaceVariant,
-      );
-      return Wrap(
-        spacing: 6,
-        runSpacing: 3,
-        children: [
-          Text(s.pivRetriesRemaining, style: t.textTheme.bodySmall),
-          Text(
-            '${remaining ?? '—'} / ${info?.retriesCount ?? '—'}',
-            style: style,
-          ),
-        ],
-      );
-    }
-
-    Widget setting(
-      String title,
-      Widget? detail,
-      String action,
-      VoidCallback? onPressed, {
-      bool blocked = false,
-    }) {
-      final info = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 3,
-        children: [
-          Text(title, style: t.textTheme.bodyLarge),
-          ?detail,
-        ],
-      );
-      final control = blocked
-          ? Text(
-              s.pivStatusBlocked,
-              style: t.textTheme.labelLarge!.copyWith(
-                color: t.colorScheme.error,
-              ),
-            )
-          : onPressed == null
-          ? null
-          : PivButton(
-              label: action,
-              onPressed: onPressed,
-              width: null,
-              compact: true,
-              plain: true,
-            );
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: LayoutBuilder(
-          builder: (context, box) {
-            if (control == null) return info;
-            if (box.maxWidth <
-                276 * MediaQuery.textScalerOf(context).scale(14) / 14) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  info,
-                  Align(alignment: Alignment.centerLeft, child: control),
-                ],
-              );
-            }
-            return Row(
-              spacing: 8,
-              children: [
-                SizedBox(
-                  width: (box.maxWidth * .5).clamp(134.0, 212.0),
-                  child: info,
-                ),
-                Flexible(
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: 1,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 240),
-                      child: control,
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-      );
-    }
-
     final pins = [
-      setting(
-        'PIN',
-        attempts(pinInfo, pinRetriesRemaining),
-        s.changePin,
-        onChangePin,
+      PinManagementRow(
+        title: 'PIN',
+        detail: PinAttempts(
+          pinInfo?.remainingCount ?? pinRetriesRemaining,
+          total: pinInfo?.retriesCount,
+          showTotal: true,
+        ),
+        action: s.changePin,
+        onPressed: onChangePin,
         blocked: pinBlocked,
       ),
-      setting(
-        'PUK',
-        attempts(pukInfo, null),
-        s.pivChangePUK,
-        pinOnlyMode ? null : onChangePuk,
+      PinManagementRow(
+        title: 'PUK',
+        detail: PinAttempts(
+          pukInfo?.remainingCount,
+          total: pukInfo?.retriesCount,
+          showTotal: true,
+        ),
+        action: pinOnlyMode ? null : s.pivChangePUK,
+        onPressed: pinOnlyMode ? null : onChangePuk,
         blocked: pukBlocked,
       ),
     ];
     final management = [
-      setting(
-        s.pivManagementKey,
-        Text(
+      PinManagementRow(
+        title: s.pivManagementKey,
+        detail: Text(
           [
             managementKeyAlgorithm.label,
             if (supportsTouch) _touchPolicyLabel(context),
           ].join(' · '),
           style: t.textTheme.bodySmall,
         ),
-        s.pivChangeManagementKey,
-        onChangeManagementKey,
+        action: s.pivChangeManagementKey,
+        onPressed: onChangeManagementKey,
       ),
       if (supportsPinOnlyMode)
-        setting(
-          s.pivManagementKeyAuthentication,
-          Text(
+        PinManagementRow(
+          title: s.pivManagementKeyAuthentication,
+          detail: Text(
             pinOnlyMode ? s.pivPinProtectedKeyOnCard : s.pivManualManagementKey,
             style: t.textTheme.bodySmall,
           ),
-          s.change,
-          onTogglePinOnlyMode,
+          action: s.change,
+          onPressed: onTogglePinOnlyMode,
         ),
     ];
-    Widget entries(List<Widget> widgets) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (i, w) in widgets.indexed) ...[
-          if (i > 0) const Divider(height: 6),
-          w,
-        ],
-      ],
-    );
     return AppletSectionCard(
       title: s.pivAdmin,
       child: LayoutBuilder(
@@ -197,13 +103,13 @@ class PivPinManagementCard extends StatelessWidget {
               children: [
                 SizedBox(
                   width: slotColumnWidth(box.maxWidth),
-                  child: entries(pins),
+                  child: PinManagementList(pins),
                 ),
-                Expanded(child: entries(management)),
+                Expanded(child: PinManagementList(management)),
               ],
             );
           }
-          return entries([...pins, ...management]);
+          return PinManagementList([...pins, ...management]);
         },
       ),
     );

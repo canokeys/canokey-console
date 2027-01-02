@@ -1,7 +1,7 @@
-import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/localization/hints.dart';
 import 'package:canokey_console/helper/theme/console_style.dart';
 import 'package:canokey_console/helper/widgets/applet_section_card.dart';
+import 'package:canokey_console/helper/widgets/poll_canokey_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -15,11 +15,7 @@ class AppletDisabledScreen extends StatelessWidget {
     color: Theme.of(context).colorScheme.attention,
     title: message,
     action: onRead != null && Hints.canRead
-        ? OutlinedButton.icon(
-            onPressed: onRead,
-            icon: const Icon(LucideIcons.refreshCw),
-            label: Text(S.of(context).refresh),
-          )
+        ? ReadDeviceButton.refresh(onRead: onRead!)
         : null,
   );
 }

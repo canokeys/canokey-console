@@ -8,6 +8,41 @@ import 'package:canokey_console/helper/widgets/applet_section_card.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+class ReadDeviceButton extends StatelessWidget {
+  const ReadDeviceButton({super.key, required this.icon, required this.onRead})
+    : _refresh = false;
+
+  const ReadDeviceButton.refresh({super.key, required this.onRead})
+    : icon = LucideIcons.refreshCw,
+      _refresh = true;
+
+  final IconData icon;
+  final VoidCallback onRead;
+  final bool _refresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final iPhone = isIOSApp() && !AppleDevice.isIPad;
+    final style = iPhone
+        ? const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, 48)))
+        : null;
+    final button = _refresh
+        ? OutlinedButton.icon(
+            onPressed: onRead,
+            icon: Icon(icon),
+            label: Text(S.of(context).refresh),
+            style: style,
+          )
+        : FilledButton.icon(
+            onPressed: onRead,
+            icon: Icon(icon, size: 18),
+            label: Text(S.of(context).readDevice),
+            style: style,
+          );
+    return iPhone ? Center(child: button) : button;
+  }
+}
+
 class PollCanoKeyScreen extends StatelessWidget {
   const PollCanoKeyScreen({
     super.key,
@@ -50,13 +85,7 @@ class PollCanoKeyScreen extends StatelessWidget {
             : t.colorScheme.info,
         title: disconnected ? s.deviceDisconnected : s.readKey,
         description: Hints.pollCanoKeyPrompt,
-        action: canRead
-            ? FilledButton.icon(
-                onPressed: onRead,
-                icon: Icon(icon, size: 18),
-                label: Text(s.readDevice),
-              )
-            : null,
+        action: canRead ? ReadDeviceButton(icon: icon, onRead: onRead!) : null,
         footer: web && canRead
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

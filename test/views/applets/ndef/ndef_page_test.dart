@@ -127,6 +127,30 @@ void main() {
     );
   }
 
+  testWidgets('disabled NFC Tag centers the iPhone refresh action', (
+    tester,
+  ) async {
+    const size = Size(390, 844);
+    _setTestSize(tester, size);
+    final controller = _TestNdefController()
+      ..disabledMessage = 'NFC Tag is disabled';
+    Get.put<NdefController>(controller);
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    final refresh = find.ancestor(
+      of: find.text(S.current.refresh),
+      matching: find.bySubtype<ButtonStyleButton>(),
+    );
+    final bounds = tester.getRect(refresh);
+    expect(bounds.center.dx, closeTo(size.width / 2, 1));
+    expect(bounds.height, greaterThanOrEqualTo(48));
+    await tester.tap(refresh);
+    await tester.pumpAndSettle();
+    expect(controller.refreshCount, 1);
+    await _disposePage(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
   testWidgets('opens NFC Tag read-only settings from the iPhone toolbar', (
     tester,
   ) async {
@@ -305,6 +329,12 @@ NdefController _configuredController() {
 
 class _TestNdefController extends NdefController {
   final readOnlyChanges = <(bool, String)>[];
+  int refreshCount = 0;
+
+  @override
+  Future<void> refreshData() async {
+    refreshCount++;
+  }
 
   @override
   String get cardSerial => '01020304';

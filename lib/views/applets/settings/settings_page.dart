@@ -5,6 +5,7 @@ import 'package:canokey_console/helper/theme/console_style.dart';
 import 'package:canokey_console/helper/utils/app_platform.dart';
 import 'package:canokey_console/helper/utils/screenshot_mode.dart';
 import 'package:canokey_console/helper/widgets/applet_section_card.dart';
+import 'package:canokey_console/helper/widgets/poll_canokey_screen.dart';
 import 'package:canokey_console/models/canokey.dart';
 import 'package:canokey_console/views/applets/settings/widgets/action_card.dart';
 import 'package:canokey_console/views/applets/settings/widgets/info_card.dart';
@@ -142,11 +143,9 @@ class _UnreadInfo extends StatelessWidget {
         ),
       ],
     );
-    final button = FilledButton.icon(
-      onPressed: read,
-
-      icon: Icon(isWeb() ? Icons.usb : LucideIcons.nfc, size: 18),
-      label: Text(s.readDevice),
+    final button = ReadDeviceButton(
+      onRead: read,
+      icon: isWeb() ? Icons.usb : LucideIcons.nfc,
     );
     return AppletPanel(
       child: LayoutBuilder(

@@ -13,7 +13,7 @@ import 'package:canokey_console/helper/utils/serial_number.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/helper/widgets/app_dialog.dart';
 import 'package:canokey_console/helper/widgets/applet_disabled_screen.dart';
-import 'package:canokey_console/helper/widgets/field_validator.dart';
+import 'package:canokey_console/helper/widgets/change_pin_dialog.dart';
 import 'package:canokey_console/helper/widgets/form_validator.dart';
 import 'package:canokey_console/helper/widgets/input_pin_dialog.dart';
 import 'package:canokey_console/helper/widgets/keyboard_safe_dialog.dart';
@@ -31,6 +31,7 @@ import 'package:canokey_console/views/applets/piv/widgets/piv_macos_setup_dialog
 import 'package:canokey_console/views/applets/piv/widgets/piv_management_key_authentication.dart';
 import 'package:canokey_console/views/applets/piv/widgets/piv_pin_management_card.dart';
 import 'package:canokey_console/views/applets/piv/widgets/piv_provisioning.dart';
+import 'package:canokey_console/views/applets/piv/widgets/piv_signing_dialog.dart';
 import 'package:canokey_console/views/applets/piv/widgets/piv_slot_list_item.dart';
 import 'package:canokey_console/views/applets/piv/widgets/piv_slot_manager.dart';
 import 'package:canokey_console/views/applets/piv/widgets/piv_surface.dart';
@@ -382,13 +383,14 @@ class _PivPageState extends State<PivPage> with SingleTickerProviderStateMixin {
               PivButton(
                 width: null,
                 label: s.pivUnblockPin,
-                onPressed: () => _showChangePinDialog(
+                onPressed: () => ChangePinDialog.show(
                   title: s.pivUnblockPin,
                   oldValueLabel: s.pivOldPUK,
                   newValueLabel: s.newPin,
                   prompt: s.pivUnblockPinPrompt,
                   validators: [LengthValidator(min: 6, max: 8)],
-                  handler: controller.unblockPin,
+                  confirmNewPin: true,
+                  onSubmit: controller.unblockPin,
                 ),
               ),
           ],
@@ -556,21 +558,22 @@ class _PivPageState extends State<PivPage> with SingleTickerProviderStateMixin {
             managementKeyTouchPolicy: controller.managementKeyTouchPolicy,
             pinOnlyMode: controller.pinOnlyMode,
             supportsPinOnlyMode: controller.supportsPinOnlyMode,
-            onChangePin: () => _showChangePinDialog(
+            onChangePin: () => ChangePinDialog.show(
               title: S.of(context).changePin,
               oldValueLabel: S.of(context).oldPin,
               newValueLabel: S.of(context).newPin,
               prompt: S.of(context).changePinPrompt(6, 8),
               validators: [LengthValidator(min: 6, max: 8)],
-              handler: controller.changePin,
+              confirmNewPin: true,
+              onSubmit: controller.changePin,
             ),
-            onChangePuk: () => _showChangePinDialog(
+            onChangePuk: () => ChangePinDialog.show(
               title: S.of(context).pivChangePUK,
               oldValueLabel: S.of(context).pivOldPUK,
               newValueLabel: S.of(context).pivNewPUK,
               prompt: S.of(context).pivChangePUKPrompt(6, 8),
               validators: [LengthValidator(min: 6, max: 8)],
-              handler: controller.changePUK,
+              onSubmit: controller.changePUK,
             ),
             onChangeManagementKey: _showChangeManagementKeyDialog,
 
@@ -603,120 +606,6 @@ class _PivPageState extends State<PivPage> with SingleTickerProviderStateMixin {
           _macSetupButton(),
         ],
       ],
-    );
-  }
-
-  void _showChangePinDialog({
-    required String title,
-    required String oldValueLabel,
-    required String newValueLabel,
-    required String prompt,
-    List<FieldValidatorRule> validators = const [],
-    required Future<void> Function(String, String) handler,
-  }) {
-    controller.log.t('Call _PivPageState._showChangePinDialog');
-    RxBool showOldPin = false.obs;
-    RxBool showNewPin = false.obs;
-    FormValidator validator = FormValidator();
-    validator.addField(
-      'old',
-      required: true,
-      controller: TextEditingController(),
-      validators: validators,
-    );
-    validator.addField(
-      'new',
-      required: true,
-      controller: TextEditingController(),
-      validators: validators,
-    );
-
-    AppDialog.show(
-      KeyboardSafeDialog(
-        managesOwnScrolling: true,
-        child: SizedBox(
-          width: AppDialogWidth.compact,
-          child: AppDialogColumn(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AppDialogHeader(title: title),
-              Padding(
-                padding: Spacing.all(24),
-                child: Form(
-                  key: validator.formKey,
-                  child: Column(
-                    children: [
-                      Text(
-                        prompt,
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                      Spacing.height(16),
-                      Obx(
-                        () => TextFormField(
-                          autofocus: true,
-                          onTap: SmartCard.eject,
-                          obscureText: !showOldPin.value,
-                          controller: validator.getController('old'),
-                          validator: validator.getValidator('old'),
-                          decoration: InputDecoration(
-                            labelText: oldValueLabel,
-                            suffixIcon: SecretVisibilityButton(
-                              visible: showOldPin.value,
-                              onPressed: () =>
-                                  showOldPin.value = !showOldPin.value,
-                            ),
-                          ),
-                        ),
-                      ),
-                      Spacing.height(16),
-                      Obx(
-                        () => TextFormField(
-                          onTap: SmartCard.eject,
-                          obscureText: !showNewPin.value,
-                          controller: validator.getController('new'),
-                          validator: validator.getValidator('new'),
-                          decoration: InputDecoration(
-                            labelText: newValueLabel,
-                            suffixIcon: SecretVisibilityButton(
-                              visible: showNewPin.value,
-                              onPressed: () =>
-                                  showNewPin.value = !showNewPin.value,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              AppDialogActions(
-                children: [
-                  AppDialogAction(
-                    label: S.of(Get.context!).cancel,
-                    onPressed: () => Navigator.pop(Get.context!),
-                    secondary: true,
-                    destructive: false,
-                  ),
-                  AppDialogAction(
-                    label: S.of(Get.context!).save,
-                    onPressed: () async {
-                      if (validator.validateForm()) {
-                        await handler(
-                          validator.getController('old')!.text,
-                          validator.getController('new')!.text,
-                        );
-                      }
-                    },
-                    secondary: false,
-                    destructive: false,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -1969,15 +1858,31 @@ class _PivPageState extends State<PivPage> with SingleTickerProviderStateMixin {
         Builder(
           builder: (dialogContext) => _slotActionButton(
             text: S.of(context).pivSignMessage,
-            onPressed: () =>
-                _showMessageSignDialog(dialogContext, slotNumber, slot),
+            onPressed: () => AppDialog.replace(
+              dialogContext,
+              PivSigningDialog.message(
+                sign: (pin, data) =>
+                    controller.signData(slotNumber, slot, pin, data),
+              ),
+              useSafeArea: false,
+            ),
           ),
         ),
         _slotActionButton(
           text: S.of(context).pivSignFile,
           onPressed: () {
             Navigator.pop(Get.context!);
-            _showFileSignDialog(slotNumber, slot);
+            AppDialog.show(
+              PivSigningDialog.file(
+                sign: (pin, data) =>
+                    controller.signData(slotNumber, slot, pin, data),
+                saveFile: (name, signature) => _savePivFile(
+                  name: name,
+                  extension: 'sig',
+                  bytes: signature,
+                ),
+              ),
+            );
           },
         ),
         _slotActionButton(
@@ -2076,7 +1981,7 @@ class _PivPageState extends State<PivPage> with SingleTickerProviderStateMixin {
     final future = date(certificate?.notBefore)?.isAfter(now) ?? false;
     final scroll = ScrollController();
     await AppDialog.show(
-      PivDialog(
+      AppDialogSurface(
         child: SizedBox(
           width: empty
               ? 420
@@ -2138,7 +2043,6 @@ class _PivPageState extends State<PivPage> with SingleTickerProviderStateMixin {
                         children: [
                           if (previous != null) ...[
                             PivSurface(
-                              tinted: true,
                               padding: const EdgeInsets.all(12),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2190,7 +2094,6 @@ class _PivPageState extends State<PivPage> with SingleTickerProviderStateMixin {
                           ],
                           if (hasCert) ...[
                             PivSurface(
-                              tinted: true,
                               padding: const EdgeInsets.all(12),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2429,7 +2332,7 @@ class _PivPageState extends State<PivPage> with SingleTickerProviderStateMixin {
     final s = S.of(context);
     final pem = _certificatePem(bytes);
     AppDialog.show(
-      PivDialog(
+      AppDialogSurface(
         child: SizedBox(
           width: 720,
           child: ConstrainedBox(
@@ -2617,142 +2520,6 @@ class _PivPageState extends State<PivPage> with SingleTickerProviderStateMixin {
     );
   }
 
-  void _showMessageSignDialog(
-    BuildContext currentDialogContext,
-    String slotNumber,
-    SlotInfo slot,
-  ) {
-    controller.log.t('Call _PivPageState._showMessageSignDialog');
-    FormValidator validator = FormValidator();
-    validator.addField(
-      'pin',
-      required: true,
-      controller: TextEditingController(),
-      validators: [LengthValidator(min: 6, max: 8)],
-    );
-    validator.addField(
-      'message',
-      required: true,
-      controller: TextEditingController(text: 'hello canokey'),
-    );
-    final signature = ''.obs;
-
-    final dialog = KeyboardSafeDialog(
-      managesOwnScrolling: true,
-      useCompositedKeyboardMotion: true,
-      child: SizedBox(
-        width: AppDialogWidth.medium,
-        child: AppDialogColumn(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AppDialogHeader(title: S.of(context).pivSignMessage),
-            Padding(
-              padding: Spacing.all(24),
-              child: Form(
-                key: validator.formKey,
-                child: Column(
-                  children: [
-                    TextFormField(
-                      onTap: SmartCard.eject,
-                      obscureText: true,
-                      controller: validator.getController('pin'),
-                      validator: validator.getValidator('pin'),
-                      decoration: InputDecoration(labelText: 'PIN'),
-                    ),
-                    Spacing.height(16),
-                    TextFormField(
-                      controller: validator.getController('message'),
-                      validator: validator.getValidator('message'),
-                      maxLines: 3,
-                      decoration: InputDecoration(
-                        labelText: S.of(context).pivMessage,
-                      ),
-                    ),
-                    Obx(
-                      () => signature.value.isEmpty
-                          ? SizedBox.shrink()
-                          : Column(
-                              children: [
-                                Spacing.height(16),
-                                Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Text(
-                                    S.of(context).pivSignatureHex,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium!
-                                        .copyWith(fontWeight: FontWeight.w600),
-                                  ),
-                                ),
-                                Spacing.height(8),
-                                Container(
-                                  width: double.infinity,
-                                  constraints: BoxConstraints(maxHeight: 120),
-                                  padding: Spacing.all(12),
-                                  decoration: BoxDecoration(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .surfaceContainer,
-                                    borderRadius: ConsoleStyle.control,
-                                  ),
-                                  child: SingleChildScrollView(
-                                    child: SelectableText(signature.value),
-                                  ),
-                                ),
-                              ],
-                            ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            AppDialogActions(
-              children: [
-                AppDialogAction(
-                  label: S.of(context).cancel,
-                  onPressed: () => Get.back(),
-                  secondary: true,
-                  destructive: false,
-                ),
-                AppDialogAction(
-                  label: S.of(context).pivSign,
-                  onPressed: () async {
-                    if (!validator.validateForm()) return;
-                    AppLoaderOverlay.show();
-                    try {
-                      final result = await controller.signData(
-                        slotNumber,
-                        slot,
-                        validator.getController('pin')!.text,
-                        Uint8List.fromList(
-                          utf8.encode(validator.getController('message')!.text),
-                        ),
-                      );
-                      if (result == null) {
-                        Prompts.showPrompt(
-                          S.current.pivMessageSigningFailed,
-                          PromptType.danger,
-                        );
-                        return;
-                      }
-                      signature.value = hex.encode(result);
-                    } finally {
-                      AppLoaderOverlay.hide();
-                    }
-                  },
-                  secondary: false,
-                  destructive: false,
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-    AppDialog.replace(currentDialogContext, dialog, useSafeArea: false);
-  }
-
   Future<void> _sharedSecretFromFile(
     String slotNumber,
     AlgorithmType algorithm,
@@ -2804,139 +2571,6 @@ class _PivPageState extends State<PivPage> with SingleTickerProviderStateMixin {
           secret.fillRange(0, secret.length, 0);
         }
       },
-    );
-  }
-
-  void _showFileSignDialog(String slotNumber, SlotInfo slot) {
-    controller.log.t('Call _PivPageState._showFileSignDialog');
-    FormValidator validator = FormValidator();
-    validator.addField(
-      'pin',
-      required: true,
-      controller: TextEditingController(),
-      validators: [LengthValidator(min: 6, max: 8)],
-    );
-    final selectedFileName = ''.obs;
-    Uint8List? selectedBytes;
-
-    AppDialog.show(
-      KeyboardSafeDialog(
-        managesOwnScrolling: true,
-        child: Obx(
-          () => SizedBox(
-            width: AppDialogWidth.medium,
-            child: AppDialogColumn(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppDialogHeader(title: S.of(context).pivSignFile),
-                Padding(
-                  padding: Spacing.all(24),
-                  child: Form(
-                    key: validator.formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          S.of(context).pivSignFilePrompt,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        Spacing.height(16),
-                        TextFormField(
-                          autofocus: true,
-                          onTap: SmartCard.eject,
-                          obscureText: true,
-                          controller: validator.getController('pin'),
-                          validator: validator.getValidator('pin'),
-                          decoration: InputDecoration(labelText: 'PIN'),
-                        ),
-                        Spacing.height(16),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                selectedFileName.value.isEmpty
-                                    ? S.of(context).pivNoFileSelected
-                                    : selectedFileName.value,
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
-                            ),
-                            Spacing.width(12),
-                            FilledButton(
-                              onPressed: () async {
-                                final result = await FilePicker.pickFiles();
-                                final file = result.firstOrNull;
-                                if (file == null) return;
-                                selectedFileName.value = file.name;
-                                selectedBytes = await file.xFile.readAsBytes();
-                              },
-                              child: Text(S.of(context).select),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                AppDialogActions(
-                  children: [
-                    AppDialogAction(
-                      label: S.of(context).cancel,
-                      onPressed: () => Get.back(),
-                      secondary: true,
-                      destructive: false,
-                    ),
-                    AppDialogAction(
-                      label: S.of(context).pivSign,
-                      onPressed: () async {
-                        if (!validator.validateForm()) return;
-                        final data = selectedBytes;
-                        if (data == null) {
-                          Prompts.showPrompt(
-                            S.of(context).pivSelectFileFirst,
-                            PromptType.danger,
-                          );
-                          return;
-                        }
-                        AppLoaderOverlay.show();
-                        try {
-                          final signature = await controller.signData(
-                            slotNumber,
-                            slot,
-                            validator.getController('pin')!.text,
-                            data,
-                          );
-                          if (signature == null) {
-                            Prompts.showPrompt(
-                              S.current.pivFileSigningFailed,
-                              PromptType.danger,
-                            );
-                            return;
-                          }
-                          final saved = await _savePivFile(
-                            name: selectedFileName.value.isEmpty
-                                ? 'signature'
-                                : selectedFileName.value,
-                            extension: 'sig',
-                            bytes: signature,
-                          );
-                          if (saved) {
-                            Get.back();
-                          }
-                        } finally {
-                          AppLoaderOverlay.hide();
-                        }
-                      },
-                      secondary: false,
-                      destructive: false,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 
@@ -3801,7 +3435,7 @@ class _PivPageState extends State<PivPage> with SingleTickerProviderStateMixin {
     }
 
     AppDialog.show(
-      PivDialog(
+      AppDialogSurface(
         child: StatefulBuilder(
           builder: (context, setDialogState) {
             updateOptions = setDialogState;
@@ -4179,7 +3813,7 @@ class _PivPageState extends State<PivPage> with SingleTickerProviderStateMixin {
       algorithm: algorithm,
     );
     AppDialog.show(
-      PivDialog(
+      AppDialogSurface(
         child: StatefulBuilder(
           builder: (context, setDialogState) {
             final s = S.of(context);

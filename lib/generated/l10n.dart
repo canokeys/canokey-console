@@ -224,26 +224,11 @@ class S {
     );
   }
 
-  /// `Press`
-  String get homePress {
-    return Intl.message('Press', name: 'homePress', desc: '', args: []);
-  }
-
   /// `Choose an app`
   String get homeSelect {
     return Intl.message(
       'Choose an app',
       name: 'homeSelect',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Select an applet to start`
-  String get homeDirectlySelect {
-    return Intl.message(
-      'Select an applet to start',
-      name: 'homeDirectlySelect',
       desc: '',
       args: [],
     );
@@ -262,16 +247,6 @@ class S {
   /// `Close`
   String get close {
     return Intl.message('Close', name: 'close', desc: '', args: []);
-  }
-
-  /// `Please read your CanoKey by clicking the refresh button`
-  String get pollCanoKey {
-    return Intl.message(
-      'Please read your CanoKey by clicking the refresh button',
-      name: 'pollCanoKey',
-      desc: '',
-      args: [],
-    );
   }
 
   /// `Tap your CanoKey or insert it into the USB port`
@@ -484,16 +459,6 @@ class S {
     );
   }
 
-  /// `Invalid length`
-  String get pinInvalidLength {
-    return Intl.message(
-      'Invalid length',
-      name: 'pinInvalidLength',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `Warning`
   String get warning {
     return Intl.message('Warning', name: 'warning', desc: '', args: []);
@@ -522,16 +487,6 @@ class S {
   /// `Reset`
   String get reset {
     return Intl.message('Reset', name: 'reset', desc: '', args: []);
-  }
-
-  /// `Please connect your CanoKey first.`
-  String get connectFirst {
-    return Intl.message(
-      'Please connect your CanoKey first.',
-      name: 'connectFirst',
-      desc: '',
-      args: [],
-    );
   }
 
   /// `Copied`
@@ -804,31 +759,11 @@ class S {
     );
   }
 
-  /// `Change Touch Cache Time`
-  String get openpgpChangeTouchCacheTime {
-    return Intl.message(
-      'Change Touch Cache Time',
-      name: 'openpgpChangeTouchCacheTime',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `Touch policy has been successfully changed.`
   String get openpgpUifChanged {
     return Intl.message(
       'Touch policy has been successfully changed.',
       name: 'openpgpUifChanged',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Touch cache time has been successfully changed.`
-  String get openpgpUifCacheTimeChanged {
-    return Intl.message(
-      'Touch cache time has been successfully changed.',
-      name: 'openpgpUifCacheTimeChanged',
       desc: '',
       args: [],
     );
@@ -842,11 +777,6 @@ class S {
       desc: '',
       args: [keyType],
     );
-  }
-
-  /// `[none]`
-  String get openpgpKeyNone {
-    return Intl.message('[none]', name: 'openpgpKeyNone', desc: '', args: []);
   }
 
   /// `CanoKey Info`
@@ -914,11 +844,6 @@ class S {
     return Intl.message('Dark', name: 'settingsThemeDark', desc: '', args: []);
   }
 
-  /// `Model`
-  String get settingsModel {
-    return Intl.message('Model', name: 'settingsModel', desc: '', args: []);
-  }
-
   /// `Firmware Version`
   String get settingsFirmwareVersion {
     return Intl.message(
@@ -959,16 +884,6 @@ class S {
     return Intl.message(
       'Storage Usage',
       name: 'settingsStorageUsage',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Storage used by each applet`
-  String get settingsAppletStorageUsage {
-    return Intl.message(
-      'Storage used by each applet',
-      name: 'settingsAppletStorageUsage',
       desc: '',
       args: [],
     );
@@ -1044,71 +959,6 @@ class S {
     );
   }
 
-  /// `Pass`
-  String get settingsPassApplet {
-    return Intl.message('Pass', name: 'settingsPassApplet', desc: '', args: []);
-  }
-
-  /// `OpenPGP (CCID)`
-  String get settingsOpenPgpCcId {
-    return Intl.message(
-      'OpenPGP (CCID)',
-      name: 'settingsOpenPgpCcId',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `OpenPGP (NFC)`
-  String get settingsOpenPgpNfc {
-    return Intl.message(
-      'OpenPGP (NFC)',
-      name: 'settingsOpenPgpNfc',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `PIV (CCID)`
-  String get settingsPivCcId {
-    return Intl.message(
-      'PIV (CCID)',
-      name: 'settingsPivCcId',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `PIV (NFC)`
-  String get settingsPivNfc {
-    return Intl.message(
-      'PIV (NFC)',
-      name: 'settingsPivNfc',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `WebAuthn`
-  String get settingsWebAuthnApplet {
-    return Intl.message(
-      'WebAuthn',
-      name: 'settingsWebAuthnApplet',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `NFC Tag Mode`
-  String get settingsNDEF {
-    return Intl.message(
-      'NFC Tag Mode',
-      name: 'settingsNDEF',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `NFC Tag Readonly`
   String get settingsNDEFReadonly {
     return Intl.message(
@@ -1124,16 +974,6 @@ class S {
     return Intl.message(
       'NFC tag content',
       name: 'ndefTagContent',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Choose what other devices read when they scan CanoKey over NFC.`
-  String get ndefTagContentDescription {
-    return Intl.message(
-      'Choose what other devices read when they scan CanoKey over NFC.',
-      name: 'ndefTagContentDescription',
       desc: '',
       args: [],
     );
@@ -1434,16 +1274,6 @@ class S {
     );
   }
 
-  /// `External type`
-  String get ndefExternal {
-    return Intl.message(
-      'External type',
-      name: 'ndefExternal',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `Android app`
   String get ndefAndroidApplication {
     return Intl.message(
@@ -1474,16 +1304,6 @@ class S {
     return Intl.message(
       'Connection Handover',
       name: 'ndefHandover',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Custom record`
-  String get ndefCustom {
-    return Intl.message(
-      'Custom record',
-      name: 'ndefCustom',
       desc: '',
       args: [],
     );
@@ -1579,61 +1399,6 @@ class S {
     );
   }
 
-  /// `Title (optional)`
-  String get ndefSmartPosterTitle {
-    return Intl.message(
-      'Title (optional)',
-      name: 'ndefSmartPosterTitle',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Suggested action`
-  String get ndefSmartPosterAction {
-    return Intl.message(
-      'Suggested action',
-      name: 'ndefSmartPosterAction',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Open`
-  String get ndefSmartPosterActionOpen {
-    return Intl.message(
-      'Open',
-      name: 'ndefSmartPosterActionOpen',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Save`
-  String get ndefSmartPosterActionSave {
-    return Intl.message(
-      'Save',
-      name: 'ndefSmartPosterActionSave',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Edit`
-  String get ndefSmartPosterActionEdit {
-    return Intl.message(
-      'Edit',
-      name: 'ndefSmartPosterActionEdit',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `MIME type`
-  String get ndefMimeType {
-    return Intl.message('MIME type', name: 'ndefMimeType', desc: '', args: []);
-  }
-
   /// `Network password`
   String get ndefWifiPassword {
     return Intl.message(
@@ -1674,69 +1439,9 @@ class S {
     );
   }
 
-  /// `Device name (optional)`
-  String get ndefDeviceName {
-    return Intl.message(
-      'Device name (optional)',
-      name: 'ndefDeviceName',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Address type`
-  String get ndefBluetoothAddressType {
-    return Intl.message(
-      'Address type',
-      name: 'ndefBluetoothAddressType',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Public`
-  String get ndefBluetoothPublicAddress {
-    return Intl.message(
-      'Public',
-      name: 'ndefBluetoothPublicAddress',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Random`
-  String get ndefBluetoothRandomAddress {
-    return Intl.message(
-      'Random',
-      name: 'ndefBluetoothRandomAddress',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `Type name`
   String get ndefTypeName {
     return Intl.message('Type name', name: 'ndefTypeName', desc: '', args: []);
-  }
-
-  /// `Handover record type`
-  String get ndefHandoverType {
-    return Intl.message(
-      'Handover record type',
-      name: 'ndefHandoverType',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `External type name`
-  String get ndefExternalType {
-    return Intl.message(
-      'External type name',
-      name: 'ndefExternalType',
-      desc: '',
-      args: [],
-    );
   }
 
   /// `Android package name`
@@ -1744,36 +1449,6 @@ class S {
     return Intl.message(
       'Android package name',
       name: 'ndefAndroidPackage',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Vendor`
-  String get ndefDeviceVendor {
-    return Intl.message('Vendor', name: 'ndefDeviceVendor', desc: '', args: []);
-  }
-
-  /// `Model`
-  String get ndefDeviceModel {
-    return Intl.message('Model', name: 'ndefDeviceModel', desc: '', args: []);
-  }
-
-  /// `Unique name (optional)`
-  String get ndefDeviceUniqueName {
-    return Intl.message(
-      'Unique name (optional)',
-      name: 'ndefDeviceUniqueName',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Version (optional)`
-  String get ndefDeviceVersion {
-    return Intl.message(
-      'Version (optional)',
-      name: 'ndefDeviceVersion',
       desc: '',
       args: [],
     );
@@ -1854,16 +1529,6 @@ class S {
     return Intl.message(
       'Enter a MAC address such as AA:BB:CC:DD:EE:FF.',
       name: 'ndefInvalidMacAddress',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Enter a UUID in canonical form.`
-  String get ndefInvalidUuid {
-    return Intl.message(
-      'Enter a UUID in canonical form.',
-      name: 'ndefInvalidUuid',
       desc: '',
       args: [],
     );
@@ -2099,21 +1764,6 @@ class S {
     );
   }
 
-  /// `Fix NFC`
-  String get settingsFixNFC {
-    return Intl.message('Fix NFC', name: 'settingsFixNFC', desc: '', args: []);
-  }
-
-  /// `NFC is successfully fixed`
-  String get settingsFixNFCSuccess {
-    return Intl.message(
-      'NFC is successfully fixed',
-      name: 'settingsFixNFCSuccess',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `Press Enter after typing an OTP`
   String get settingsKeyboardWithReturn {
     return Intl.message(
@@ -2224,16 +1874,6 @@ class S {
     );
   }
 
-  /// `Copy to Clipboard`
-  String get oathCopy {
-    return Intl.message(
-      'Copy to Clipboard',
-      name: 'oathCopy',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `Set as Touch Output`
   String get oathSetDefault {
     return Intl.message(
@@ -2289,16 +1929,6 @@ class S {
     return Intl.message('Digits', name: 'oathDigits', desc: '', args: []);
   }
 
-  /// `Update interval (seconds)`
-  String get oathPeriod {
-    return Intl.message(
-      'Update interval (seconds)',
-      name: 'oathPeriod',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `Require Touch`
   String get oathRequireTouch {
     return Intl.message(
@@ -2332,16 +1962,6 @@ class S {
   /// `Counter`
   String get oathCounter {
     return Intl.message('Counter', name: 'oathCounter', desc: '', args: []);
-  }
-
-  /// `Enter a whole number`
-  String get oathCounterMustBeNumber {
-    return Intl.message(
-      'Enter a whole number',
-      name: 'oathCounterMustBeNumber',
-      desc: '',
-      args: [],
-    );
   }
 
   /// `Invalid secret key`
@@ -2404,16 +2024,6 @@ class S {
     return Intl.message(
       'Set Passphrase',
       name: 'oathSetCode',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `New Passphrase`
-  String get oathNewCode {
-    return Intl.message(
-      'New Passphrase',
-      name: 'oathNewCode',
       desc: '',
       args: [],
     );
@@ -2494,26 +2104,6 @@ class S {
     );
   }
 
-  /// `Enter the admin PIN used for Settings. The default is 123456.`
-  String get passInputPinPrompt {
-    return Intl.message(
-      'Enter the admin PIN used for Settings. The default is 123456.',
-      name: 'passInputPinPrompt',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Touch output settings`
-  String get passSlotConfigTitle {
-    return Intl.message(
-      'Touch output settings',
-      name: 'passSlotConfigTitle',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `Choose what happens when you touch CanoKey. To output HOTP codes, configure an account on the OTP page.`
   String get passSlotConfigPrompt {
     return Intl.message(
@@ -2569,16 +2159,6 @@ class S {
     return Intl.message(
       'HMAC-SHA1',
       name: 'passSlotHmacSha1',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `20-byte HMAC-SHA1 key (hex)`
-  String get passSlotHmacSha1Key {
-    return Intl.message(
-      '20-byte HMAC-SHA1 key (hex)',
-      name: 'passSlotHmacSha1Key',
       desc: '',
       args: [],
     );
@@ -2656,16 +2236,6 @@ class S {
       name: 'webauthnInputPinPrompt',
       desc: '',
       args: [],
-    );
-  }
-
-  /// `Delete the sign-in credential for {name}? This cannot be undone. Make sure you have another way to sign in.`
-  String webauthnDelete(Object name) {
-    return Intl.message(
-      'Delete the sign-in credential for $name? This cannot be undone. Make sure you have another way to sign in.',
-      name: 'webauthnDelete',
-      desc: '',
-      args: [name],
     );
   }
 
@@ -2794,21 +2364,6 @@ class S {
     );
   }
 
-  /// `Management Key verification failed`
-  String get pivManagementKeyVerificationFailed {
-    return Intl.message(
-      'Management Key verification failed',
-      name: 'pivManagementKeyVerificationFailed',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Slots`
-  String get pivSlots {
-    return Intl.message('Slots', name: 'pivSlots', desc: '', args: []);
-  }
-
   /// `Empty`
   String get pivEmpty {
     return Intl.message('Empty', name: 'pivEmpty', desc: '', args: []);
@@ -2852,16 +2407,6 @@ class S {
       desc: '',
       args: [],
     );
-  }
-
-  /// `Retired 1`
-  String get pivRetired1 {
-    return Intl.message('Retired 1', name: 'pivRetired1', desc: '', args: []);
-  }
-
-  /// `Retired 2`
-  String get pivRetired2 {
-    return Intl.message('Retired 2', name: 'pivRetired2', desc: '', args: []);
   }
 
   /// `Key algorithm`
@@ -3019,11 +2564,6 @@ class S {
     return Intl.message('Export', name: 'pivExport', desc: '', args: []);
   }
 
-  /// `Delete`
-  String get pivDelete {
-    return Intl.message('Delete', name: 'pivDelete', desc: '', args: []);
-  }
-
   /// `Export Certificate`
   String get pivExportCertificate {
     return Intl.message(
@@ -3031,16 +2571,6 @@ class S {
       name: 'pivExportCertificate',
       desc: '',
       args: [],
-    );
-  }
-
-  /// `Delete the key and certificate in slot {slot}? This cannot be undone. Make sure you have another way to sign in or decrypt your data.`
-  String pivDeleteSlot(Object slot) {
-    return Intl.message(
-      'Delete the key and certificate in slot $slot? This cannot be undone. Make sure you have another way to sign in or decrypt your data.',
-      name: 'pivDeleteSlot',
-      desc: '',
-      args: [slot],
     );
   }
 
@@ -3304,31 +2834,6 @@ class S {
     );
   }
 
-  /// `Overwrite Key`
-  String get pivOverwriteKey {
-    return Intl.message(
-      'Overwrite Key',
-      name: 'pivOverwriteKey',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `{action} will replace the private key in slot {slot}. Existing authentication or signing that depends on this key may stop working.`
-  String pivOverwriteKeyPrompt(Object action, Object slot) {
-    return Intl.message(
-      '$action will replace the private key in slot $slot. Existing authentication or signing that depends on this key may stop working.',
-      name: 'pivOverwriteKeyPrompt',
-      desc: '',
-      args: [action, slot],
-    );
-  }
-
-  /// `Overwrite`
-  String get pivOverwrite {
-    return Intl.message('Overwrite', name: 'pivOverwrite', desc: '', args: []);
-  }
-
   /// `Algorithm IDs`
   String get pivAlgorithmIds {
     return Intl.message(
@@ -3356,26 +2861,6 @@ class S {
       name: 'pivUnblockPinPrompt',
       desc: '',
       args: [],
-    );
-  }
-
-  /// `Retries: unknown`
-  String get pivRetriesUnknown {
-    return Intl.message(
-      'Retries: unknown',
-      name: 'pivRetriesUnknown',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Retries: {remaining}/{total}`
-  String pivRetries(Object remaining, Object total) {
-    return Intl.message(
-      'Retries: $remaining/$total',
-      name: 'pivRetries',
-      desc: '',
-      args: [remaining, total],
     );
   }
 
@@ -3674,16 +3159,6 @@ class S {
     return Intl.message('Self-sign', name: 'pivSelfSign', desc: '', args: []);
   }
 
-  /// `Generate X25519 Key`
-  String get pivGenerateX25519Key {
-    return Intl.message(
-      'Generate X25519 Key',
-      name: 'pivGenerateX25519Key',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `Generate Key`
   String get pivGenerateKey {
     return Intl.message(
@@ -3691,16 +3166,6 @@ class S {
       name: 'pivGenerateKey',
       desc: '',
       args: [],
-    );
-  }
-
-  /// `Generating a {algorithm} key`
-  String pivGeneratingKey(Object algorithm) {
-    return Intl.message(
-      'Generating a $algorithm key',
-      name: 'pivGeneratingKey',
-      desc: '',
-      args: [algorithm],
     );
   }
 
@@ -3776,6 +3241,96 @@ class S {
       name: 'pivSignatureHex',
       desc: '',
       args: [],
+    );
+  }
+
+  /// `The PIV PIN is blocked. Check recovery options in PIV management.`
+  String get pivSignPinBlocked {
+    return Intl.message(
+      'The PIV PIN is blocked. Check recovery options in PIV management.',
+      name: 'pivSignPinBlocked',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter a 6–8 character PIN using single-byte characters.`
+  String get pivSignPinFormat {
+    return Intl.message(
+      'Enter a 6–8 character PIN using single-byte characters.',
+      name: 'pivSignPinFormat',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This device does not support the selected signing operation.`
+  String get pivSignUnsupported {
+    return Intl.message(
+      'This device does not support the selected signing operation.',
+      name: 'pivSignUnsupported',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `CanoKey could not find the signing key in this slot.`
+  String get pivSignNoKey {
+    return Intl.message(
+      'CanoKey could not find the signing key in this slot.',
+      name: 'pivSignNoKey',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `CanoKey denied signing. Check the PIN and touch policies for this slot.`
+  String get pivSignAuthorization {
+    return Intl.message(
+      'CanoKey denied signing. Check the PIN and touch policies for this slot.',
+      name: 'pivSignAuthorization',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Signing requirements were not met. If CanoKey flashes, touch it to confirm.`
+  String get pivSignConditions {
+    return Intl.message(
+      'Signing requirements were not met. If CanoKey flashes, touch it to confirm.',
+      name: 'pivSignConditions',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The data or key format is invalid for this signing algorithm.`
+  String get pivSignInvalidInput {
+    return Intl.message(
+      'The data or key format is invalid for this signing algorithm.',
+      name: 'pivSignInvalidInput',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not read the signing response from CanoKey.`
+  String get pivSignInvalidResponse {
+    return Intl.message(
+      'Could not read the signing response from CanoKey.',
+      name: 'pivSignInvalidResponse',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `CanoKey rejected the signing request (status {status}).`
+  String pivSignStatus(Object status) {
+    return Intl.message(
+      'CanoKey rejected the signing request (status $status).',
+      name: 'pivSignStatus',
+      desc: '',
+      args: [status],
     );
   }
 
@@ -3959,6 +3514,16 @@ class S {
     );
   }
 
+  /// `Could not read the file. Select it again.`
+  String get pivFileReadFailed {
+    return Intl.message(
+      'Could not read the file. Select it again.',
+      name: 'pivFileReadFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `File signing failed`
   String get pivFileSigningFailed {
     return Intl.message(
@@ -4064,16 +3629,6 @@ class S {
     );
   }
 
-  /// `Importing a private key`
-  String get pivImportingPrivateKey {
-    return Intl.message(
-      'Importing a private key',
-      name: 'pivImportingPrivateKey',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `Import failed`
   String get pivImportFailed {
     return Intl.message(
@@ -4099,16 +3654,6 @@ class S {
     return Intl.message(
       'Unsupported file. Use PEM or DER certificate/private key files.',
       name: 'pivUnsupportedImportFile',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Enter PIN and management key`
-  String get pivVerifyPinAndManagementKey {
-    return Intl.message(
-      'Enter PIN and management key',
-      name: 'pivVerifyPinAndManagementKey',
       desc: '',
       args: [],
     );
@@ -4279,26 +3824,6 @@ class S {
     );
   }
 
-  /// `Creating a self-signed certificate`
-  String get pivCreatingSelfSignedCertificate {
-    return Intl.message(
-      'Creating a self-signed certificate',
-      name: 'pivCreatingSelfSignedCertificate',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Generating a CSR`
-  String get pivGeneratingCsr {
-    return Intl.message(
-      'Generating a CSR',
-      name: 'pivGeneratingCsr',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `Create Certificate Failed`
   String get pivCreateCertificateFailed {
     return Intl.message(
@@ -4454,56 +3979,6 @@ class S {
     return Intl.message(
       'You may need to manually trust a self-signed certificate in the software that uses it. Check that the software accepts self-signed certificates.',
       name: 'pivSelfSignedCertificateWarning',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Create a certificate signing request (CSR) to send to a certificate authority. A new key will be generated on CanoKey.`
-  String get pivCsrGenerationPrompt {
-    return Intl.message(
-      'Create a certificate signing request (CSR) to send to a certificate authority. A new key will be generated on CanoKey.',
-      name: 'pivCsrGenerationPrompt',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Generating an X25519 key`
-  String get pivGeneratingX25519Key {
-    return Intl.message(
-      'Generating an X25519 key',
-      name: 'pivGeneratingX25519Key',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Generate X25519 Key Failed`
-  String get pivGenerateX25519KeyFailed {
-    return Intl.message(
-      'Generate X25519 Key Failed',
-      name: 'pivGenerateX25519KeyFailed',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `X25519 Key Generated`
-  String get pivX25519KeyGenerated {
-    return Intl.message(
-      'X25519 Key Generated',
-      name: 'pivX25519KeyGenerated',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Generate X25519`
-  String get pivGenerateX25519 {
-    return Intl.message(
-      'Generate X25519',
-      name: 'pivGenerateX25519',
       desc: '',
       args: [],
     );
@@ -4914,26 +4389,6 @@ class S {
     );
   }
 
-  /// `Retries: unknown`
-  String get openpgpRetriesUnknown {
-    return Intl.message(
-      'Retries: unknown',
-      name: 'openpgpRetriesUnknown',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Retries: {remaining}`
-  String openpgpRetries(Object remaining) {
-    return Intl.message(
-      'Retries: $remaining',
-      name: 'openpgpRetries',
-      desc: '',
-      args: [remaining],
-    );
-  }
-
   /// `Unblock User PIN`
   String get openpgpUnblockUserPin {
     return Intl.message(
@@ -4949,16 +4404,6 @@ class S {
     return Intl.message(
       'Set Reset Code',
       name: 'openpgpSetResetCode',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Set PIN Retries`
-  String get openpgpSetPinRetries {
-    return Intl.message(
-      'Set PIN Retries',
-      name: 'openpgpSetPinRetries',
       desc: '',
       args: [],
     );
@@ -5234,16 +4679,6 @@ class S {
     return Intl.message('Play', name: 'play', desc: '', args: []);
   }
 
-  /// `Preview order: reading started, reading completed, reading failed`
-  String get nfcSoundPrompt {
-    return Intl.message(
-      'Preview order: reading started, reading completed, reading failed',
-      name: 'nfcSoundPrompt',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `Privacy Policy`
   String get privacyPolicy {
     return Intl.message(
@@ -5379,16 +4814,6 @@ class S {
     );
   }
 
-  /// `Custom settings`
-  String get pivCertificateCustom {
-    return Intl.message(
-      'Custom settings',
-      name: 'pivCertificateCustom',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `Certificate extensions`
   String get pivCertificateExtensions {
     return Intl.message(
@@ -5439,16 +4864,6 @@ class S {
     return Intl.message(
       'Leave all options unchecked to omit this usage restriction.',
       name: 'pivUsageOmitted',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Primary slots`
-  String get pivMainSlots {
-    return Intl.message(
-      'Primary slots',
-      name: 'pivMainSlots',
       desc: '',
       args: [],
     );
@@ -5514,56 +4929,6 @@ class S {
     return Intl.message(
       'Set up 9D to unlock your Mac’s login keychain. Set up the login certificate in 9A as well.',
       name: 'pivMacOsKeychainDescription',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Recommended settings applied to {slot}`
-  String pivMacOsSlotApplied(String slot) {
-    return Intl.message(
-      'Recommended settings applied to $slot',
-      name: 'pivMacOsSlotApplied',
-      desc: '',
-      args: [slot],
-    );
-  }
-
-  /// `Sign in to your Mac with CanoKey`
-  String get pivMacOsGuideTitle {
-    return Intl.message(
-      'Sign in to your Mac with CanoKey',
-      name: 'pivMacOsGuideTitle',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Set up 9A to verify your identity and 9D to unlock your login keychain. Once both are configured, reconnect CanoKey and pair it with your Mac account.`
-  String get pivMacOsGuide {
-    return Intl.message(
-      'Set up 9A to verify your identity and 9D to unlock your login keychain. Once both are configured, reconnect CanoKey and pair it with your Mac account.',
-      name: 'pivMacOsGuide',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `9A · Sign in`
-  String get pivMacOsAuthenticationSlot {
-    return Intl.message(
-      '9A · Sign in',
-      name: 'pivMacOsAuthenticationSlot',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `9D · Unlock keychain`
-  String get pivMacOsKeychainSlot {
-    return Intl.message(
-      '9D · Unlock keychain',
-      name: 'pivMacOsKeychainSlot',
       desc: '',
       args: [],
     );
@@ -5709,16 +5074,6 @@ class S {
     );
   }
 
-  /// `Enter your PIV PIN and management key.`
-  String get pivMacSetupCredentials {
-    return Intl.message(
-      'Enter your PIV PIN and management key.',
-      name: 'pivMacSetupCredentials',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `Management key (hex)`
   String get pivMacSetupManagementKey {
     return Intl.message(
@@ -5744,36 +5099,6 @@ class S {
     return Intl.message('PIV', name: 'pivPageTitle', desc: '', args: []);
   }
 
-  /// `Manage PIV keys, certificates and PINs on CanoKey.`
-  String get pivPageDescription {
-    return Intl.message(
-      'Manage PIV keys, certificates and PINs on CanoKey.',
-      name: 'pivPageDescription',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `For user authentication`
-  String get pivPinDescription {
-    return Intl.message(
-      'For user authentication',
-      name: 'pivPinDescription',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `For unblocking the PIN`
-  String get pivPukDescription {
-    return Intl.message(
-      'For unblocking the PIN',
-      name: 'pivPukDescription',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `Attempts remaining`
   String get pivRetriesRemaining {
     return Intl.message(
@@ -5782,11 +5107,6 @@ class S {
       desc: '',
       args: [],
     );
-  }
-
-  /// `Ready`
-  String get pivStatusReady {
-    return Intl.message('Ready', name: 'pivStatusReady', desc: '', args: []);
   }
 
   /// `Blocked`
@@ -5809,76 +5129,6 @@ class S {
     );
   }
 
-  /// `Configured`
-  String get pivStatusConfigured {
-    return Intl.message(
-      'Configured',
-      name: 'pivStatusConfigured',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Not configured`
-  String get pivStatusEmpty {
-    return Intl.message(
-      'Not configured',
-      name: 'pivStatusEmpty',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Certificate slots`
-  String get pivSlotsTitle {
-    return Intl.message(
-      'Certificate slots',
-      name: 'pivSlotsTitle',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Each slot holds a key and certificate.`
-  String get pivSlotsDescription {
-    return Intl.message(
-      'Each slot holds a key and certificate.',
-      name: 'pivSlotsDescription',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Select a slot to view or manage its certificate`
-  String get pivSlotsHint {
-    return Intl.message(
-      'Select a slot to view or manage its certificate',
-      name: 'pivSlotsHint',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Slot`
-  String get pivSlotColumn {
-    return Intl.message('Slot', name: 'pivSlotColumn', desc: '', args: []);
-  }
-
-  /// `Name`
-  String get pivNameColumn {
-    return Intl.message('Name', name: 'pivNameColumn', desc: '', args: []);
-  }
-
-  /// `Algorithm`
-  String get pivAlgorithmColumn {
-    return Intl.message(
-      'Algorithm',
-      name: 'pivAlgorithmColumn',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `View certificate`
   String get pivViewCertificate {
     return Intl.message(
@@ -5887,21 +5137,6 @@ class S {
       desc: '',
       args: [],
     );
-  }
-
-  /// `Import / export`
-  String get pivTransfer {
-    return Intl.message(
-      'Import / export',
-      name: 'pivTransfer',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Manage`
-  String get pivManage {
-    return Intl.message('Manage', name: 'pivManage', desc: '', args: []);
   }
 
   /// `Certificate information`
@@ -5914,81 +5149,11 @@ class S {
     );
   }
 
-  /// `Certificate details for this slot.`
-  String get pivCertificateInfoDescription {
-    return Intl.message(
-      'Certificate details for this slot.',
-      name: 'pivCertificateInfoDescription',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Certificate status`
-  String get pivCertificateStatus {
-    return Intl.message(
-      'Certificate status',
-      name: 'pivCertificateStatus',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `Certificate present`
   String get pivCertificatePresent {
     return Intl.message(
       'Certificate present',
       name: 'pivCertificatePresent',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Choose an operation for this slot.`
-  String get pivActionsDescription {
-    return Intl.message(
-      'Choose an operation for this slot.',
-      name: 'pivActionsDescription',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Generate or import keys and certificates for this slot.`
-  String get pivProvisioningDescription {
-    return Intl.message(
-      'Generate or import keys and certificates for this slot.',
-      name: 'pivProvisioningDescription',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Save a certificate or public key to a file.`
-  String get pivExportDescription {
-    return Intl.message(
-      'Save a certificate or public key to a file.',
-      name: 'pivExportDescription',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Sign messages or files, or verify a file signature.`
-  String get pivKeyOperationsDescription {
-    return Intl.message(
-      'Sign messages or files, or verify a file signature.',
-      name: 'pivKeyOperationsDescription',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Before moving or deleting a key, make sure you have another way to sign in or decrypt your data.`
-  String get pivDangerDescription {
-    return Intl.message(
-      'Before moving or deleting a key, make sure you have another way to sign in or decrypt your data.',
-      name: 'pivDangerDescription',
       desc: '',
       args: [],
     );
@@ -6014,51 +5179,11 @@ class S {
     );
   }
 
-  /// `View CanoKey information and change device and app settings.`
-  String get settingsDescription {
-    return Intl.message(
-      'View CanoKey information and change device and app settings.',
-      name: 'settingsDescription',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `Device Settings`
   String get settingsDeviceSettings {
     return Intl.message(
       'Device Settings',
       name: 'settingsDeviceSettings',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Device Actions`
-  String get settingsDeviceActions {
-    return Intl.message(
-      'Device Actions',
-      name: 'settingsDeviceActions',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `WebAuthn Credentials`
-  String get webAuthnCredentials {
-    return Intl.message(
-      'WebAuthn Credentials',
-      name: 'webAuthnCredentials',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Manage WebAuthn sign-in credentials stored on your CanoKey.`
-  String get webAuthnDescription {
-    return Intl.message(
-      'Manage WebAuthn sign-in credentials stored on your CanoKey.',
-      name: 'webAuthnDescription',
       desc: '',
       args: [],
     );
@@ -6109,26 +5234,6 @@ class S {
     return Intl.message(
       'Search account name or email',
       name: 'oathSearch',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Choose the password output for a short or long press on CanoKey.`
-  String get passDescription {
-    return Intl.message(
-      'Choose the password output for a short or long press on CanoKey.',
-      name: 'passDescription',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `View OpenPGP card information and manage PINs and touch confirmation.`
-  String get openpgpDescription {
-    return Intl.message(
-      'View OpenPGP card information and manage PINs and touch confirmation.',
-      name: 'openpgpDescription',
       desc: '',
       args: [],
     );
@@ -6194,41 +5299,11 @@ class S {
     );
   }
 
-  /// `Could not set the WebAuthn PIN. Read CanoKey again and try again.`
-  String get webauthnSetPinFailed {
+  /// `Save PIN policy`
+  String get webauthnSavePinPolicy {
     return Intl.message(
-      'Could not set the WebAuthn PIN. Read CanoKey again and try again.',
-      name: 'webauthnSetPinFailed',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Could not change the WebAuthn PIN. Read CanoKey again and try again.`
-  String get webauthnChangePinFailed {
-    return Intl.message(
-      'Could not change the WebAuthn PIN. Read CanoKey again and try again.',
-      name: 'webauthnChangePinFailed',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `User verification`
-  String get webauthnUserVerification {
-    return Intl.message(
-      'User verification',
-      name: 'webauthnUserVerification',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `PIN policy`
-  String get webauthnPinPolicy {
-    return Intl.message(
-      'PIN policy',
-      name: 'webauthnPinPolicy',
+      'Save PIN policy',
+      name: 'webauthnSavePinPolicy',
       desc: '',
       args: [],
     );
@@ -6264,10 +5339,10 @@ class S {
     );
   }
 
-  /// `When enabled, every WebAuthn sign-in requires PIN verification. Enabling it also disables the legacy U2F interface of CanoKey.`
+  /// `Require a PIN for every WebAuthn sign-in and disable the legacy U2F interface.`
   String get webauthnAlwaysUvDescription {
     return Intl.message(
-      'When enabled, every WebAuthn sign-in requires PIN verification. Enabling it also disables the legacy U2F interface of CanoKey.',
+      'Require a PIN for every WebAuthn sign-in and disable the legacy U2F interface.',
       name: 'webauthnAlwaysUvDescription',
       desc: '',
       args: [],
@@ -6294,40 +5369,40 @@ class S {
     );
   }
 
-  /// `The minimum PIN length can only be increased, and must be at least {min}.`
+  /// `Currently {min} characters. You can only increase this limit.`
   String webauthnMinPinLengthHint(Object min) {
     return Intl.message(
-      'The minimum PIN length can only be increased, and must be at least $min.',
+      'Currently $min characters. You can only increase this limit.',
       name: 'webauthnMinPinLengthHint',
       desc: '',
       args: [min],
     );
   }
 
-  /// `Force PIN change after applying`
+  /// `Require a PIN change at next verification`
   String get webauthnForcePinChange {
     return Intl.message(
-      'Force PIN change after applying',
+      'Require a PIN change at next verification',
       name: 'webauthnForcePinChange',
       desc: '',
       args: [],
     );
   }
 
-  /// `Danger Zone`
-  String get webauthnDangerZone {
+  /// `Require a long touch to reset`
+  String get webauthnLongTouchTitle {
     return Intl.message(
-      'Danger Zone',
-      name: 'webauthnDangerZone',
+      'Require a long touch to reset',
+      name: 'webauthnLongTouchTitle',
       desc: '',
       args: [],
     );
   }
 
-  /// `Once enabled, resetting WebAuthn requires touching CanoKey for 30 seconds. This cannot be undone; only resetting WebAuthn clears it.`
+  /// `Resetting WebAuthn will require touching CanoKey for 30 seconds. Only a WebAuthn reset can undo this setting.`
   String get webauthnLongTouchWarning {
     return Intl.message(
-      'Once enabled, resetting WebAuthn requires touching CanoKey for 30 seconds. This cannot be undone; only resetting WebAuthn clears it.',
+      'Resetting WebAuthn will require touching CanoKey for 30 seconds. Only a WebAuthn reset can undo this setting.',
       name: 'webauthnLongTouchWarning',
       desc: '',
       args: [],
@@ -7109,16 +6184,6 @@ class S {
     );
   }
 
-  /// `PIN and recovery`
-  String get pivCredentials {
-    return Intl.message(
-      'PIN and recovery',
-      name: 'pivCredentials',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `For signing documents and messages.`
   String get pivSelectForSigning {
     return Intl.message(
@@ -7254,16 +6319,6 @@ class S {
     return Intl.message(
       'Device security',
       name: 'deviceSecurity',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Recovery and reset`
-  String get recoveryReset {
-    return Intl.message(
-      'Recovery and reset',
-      name: 'recoveryReset',
       desc: '',
       args: [],
     );
@@ -7529,16 +6584,6 @@ class S {
     );
   }
 
-  /// `Open an app, then follow the instructions to read your CanoKey.`
-  String get homeIntro {
-    return Intl.message(
-      'Open an app, then follow the instructions to read your CanoKey.',
-      name: 'homeIntro',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `Manage passkeys and the authenticator PIN`
   String get taskWebAuthn {
     return Intl.message(
@@ -7679,11 +6724,6 @@ class S {
     );
   }
 
-  /// `Code`
-  String get otpValue {
-    return Intl.message('Code', name: 'otpValue', desc: '', args: []);
-  }
-
   /// `No OTP accounts yet`
   String get otpEmpty {
     return Intl.message(
@@ -7712,21 +6752,6 @@ class S {
       desc: '',
       args: [],
     );
-  }
-
-  /// `Site / RP ID`
-  String get credentialSite {
-    return Intl.message(
-      'Site / RP ID',
-      name: 'credentialSite',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `User`
-  String get credentialUser {
-    return Intl.message('User', name: 'credentialUser', desc: '', args: []);
   }
 
   /// `Insert and read your CanoKey to see firmware and available features.`

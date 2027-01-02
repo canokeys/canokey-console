@@ -43,74 +43,61 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m10(keyType) => "修改 ${keyType} 密钥的触摸设置";
 
-  static String m11(remaining) => "剩余次数：${remaining}";
+  static String m11(seconds) => "${seconds} 秒";
 
-  static String m12(seconds) => "${seconds} 秒";
+  static String m12(retries) => "PIN 输入错误，剩余重试次数：${retries}";
 
-  static String m13(retries) => "PIN 输入错误，剩余重试次数：${retries}";
+  static String m13(algorithm) => "算法：${algorithm}";
 
-  static String m14(algorithm) => "算法：${algorithm}";
+  static String m14(slot) => "自签名证书已写入 ${slot} 槽。";
 
-  static String m15(slot) => "自签名证书已写入 ${slot} 槽。";
+  static String m15(min, max) => "新 PUK 需要 ${min} 至 ${max} 个字符。";
 
-  static String m16(min, max) => "新 PUK 需要 ${min} 至 ${max} 个字符。";
+  static String m16(slot) => "清空槽位 ${slot}";
 
-  static String m17(slot) => "清空槽位 ${slot}";
+  static String m17(length) => "密文文件必须包含 ${length} 字节。";
 
-  static String m18(slot) => "删除 ${slot} 槽位中的密钥和证书？此操作无法撤销，请先确认您有其他登录或解密方式。";
+  static String m18(length) => "请选择 ${length} 字节的对方原始公钥文件。";
 
-  static String m19(algorithm) => "正在生成 ${algorithm} 密钥";
+  static String m19(length) => "种子文件必须包含 ${length} 字节。";
 
-  static String m20(length) => "密文文件必须包含 ${length} 字节。";
+  static String m20(sourceSlot) => "移动 ${sourceSlot} 中的密钥";
 
-  static String m21(length) => "请选择 ${length} 字节的对方原始公钥文件。";
+  static String m21(count) => "${count} 个已占用";
 
-  static String m22(length) => "种子文件必须包含 ${length} 字节。";
+  static String m22(policy) => "PIN：${policy}";
 
-  static String m23(slot) => "已为 ${slot} 槽位应用推荐设置";
+  static String m23(index) => "历史密钥 ${index}";
 
-  static String m24(sourceSlot) => "移动 ${sourceSlot} 中的密钥";
+  static String m24(status) => "CanoKey 拒绝了签名请求（状态码 ${status}）。";
 
-  static String m25(count) => "${count} 个已占用";
+  static String m25(policy) => "触摸：${policy}";
 
-  static String m26(action, slot) =>
-      "${action} 将替换 ${slot} 槽中的私钥。依赖此密钥的认证或签名可能会失效。";
+  static String m26(layout) => "当前：${layout}";
 
-  static String m27(policy) => "PIN：${policy}";
+  static String m27(applet) => "重置后，${applet} 中的所有数据都将被删除，无法恢复。";
 
-  static String m28(index) => "历史密钥 ${index}";
+  static String m28(gesture) => "关闭${gesture}输出";
 
-  static String m29(remaining, total) => "剩余次数：${remaining}/${total}";
+  static String m29(gesture) => "替换${gesture}输出";
 
-  static String m30(policy) => "触摸：${policy}";
+  static String m30(gesture) => "触摸输出 · ${gesture}";
 
-  static String m31(layout) => "当前：${layout}";
+  static String m31(mode) => "将移除原来的${mode}配置，无法撤销。";
 
-  static String m32(applet) => "重置后，${applet} 中的所有数据都将被删除，无法恢复。";
+  static String m32(min) => "至少 ${min} 个字符";
 
-  static String m33(gesture) => "关闭${gesture}输出";
+  static String m33(max) => "最多 ${max} 个字符";
 
-  static String m34(gesture) => "替换${gesture}输出";
+  static String m34(length) => "需要 ${length} 个字符";
 
-  static String m35(gesture) => "触摸输出 · ${gesture}";
+  static String m35(max) => "请输入不大于 ${max} 的整数。";
 
-  static String m36(mode) => "将移除原来的${mode}配置，无法撤销。";
+  static String m36(min) => "请输入不小于 ${min} 的整数。";
 
-  static String m37(min) => "至少 ${min} 个字符";
+  static String m37(min) => "当前最小长度为 ${min} 个字符，只能调高。";
 
-  static String m38(max) => "最多 ${max} 个字符";
-
-  static String m39(length) => "需要 ${length} 个字符";
-
-  static String m40(max) => "请输入不大于 ${max} 的整数。";
-
-  static String m41(min) => "请输入不小于 ${min} 的整数。";
-
-  static String m42(name) => "删除 ${name} 的登录凭据？此操作无法撤销，请先确认您有其他方式登录该服务。";
-
-  static String m43(min) => "最小 PIN 长度只能调大、不能调小，且不得小于 ${min}。";
-
-  static String m44(min) => "PIN 至少需要 ${min} 个字符，UTF-8 编码后最多 63 字节。";
+  static String m38(min) => "PIN 至少需要 ${min} 个字符，UTF-8 编码后最多 63 字节。";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -149,11 +136,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "confirm": MessageLookupByLibrary.simpleMessage("确定"),
     "confirmDeleteCredential": MessageLookupByLibrary.simpleMessage("删除凭据"),
     "confirmNewPin": MessageLookupByLibrary.simpleMessage("再次输入新 PIN"),
-    "connectFirst": MessageLookupByLibrary.simpleMessage("请先连接 CanoKey"),
     "copied": MessageLookupByLibrary.simpleMessage("已复制"),
     "copy": MessageLookupByLibrary.simpleMessage("复制"),
-    "credentialSite": MessageLookupByLibrary.simpleMessage("站点 / RP ID"),
-    "credentialUser": MessageLookupByLibrary.simpleMessage("用户"),
     "delete": MessageLookupByLibrary.simpleMessage("删除"),
     "deleteOtpAccount": MessageLookupByLibrary.simpleMessage("删除 OTP 账户"),
     "deleted": MessageLookupByLibrary.simpleMessage("删除成功"),
@@ -189,13 +173,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "homeAndroid": MessageLookupByLibrary.simpleMessage(
       "选择应用，通过 NFC 或 USB 读取 CanoKey。",
     ),
-    "homeDirectlySelect": MessageLookupByLibrary.simpleMessage("请选择应用"),
-    "homeIntro": MessageLookupByLibrary.simpleMessage(
-      "打开要用的应用，再按提示读取 CanoKey。",
-    ),
     "homeNfc": MessageLookupByLibrary.simpleMessage("选择应用，然后按提示扫描 CanoKey。"),
     "homePreference": MessageLookupByLibrary.simpleMessage("可在设置中更改起始页。"),
-    "homePress": MessageLookupByLibrary.simpleMessage("点击"),
     "homeScreenTitle": MessageLookupByLibrary.simpleMessage("CanoKey Console"),
     "homeSelect": MessageLookupByLibrary.simpleMessage("选择应用"),
     "homeShortcut": MessageLookupByLibrary.simpleMessage("想直接打开常用应用？"),
@@ -240,11 +219,8 @@ class MessageLookup extends MessageLookupByLibrary {
       "Android 应用",
     ),
     "ndefAndroidPackage": MessageLookupByLibrary.simpleMessage("Android 包名"),
-    "ndefBluetoothAddressType": MessageLookupByLibrary.simpleMessage("地址类型"),
     "ndefBluetoothClassic": MessageLookupByLibrary.simpleMessage("经典蓝牙"),
     "ndefBluetoothLowEnergy": MessageLookupByLibrary.simpleMessage("低功耗蓝牙"),
-    "ndefBluetoothPublicAddress": MessageLookupByLibrary.simpleMessage("公共地址"),
-    "ndefBluetoothRandomAddress": MessageLookupByLibrary.simpleMessage("随机地址"),
     "ndefBytesUsed": m4,
     "ndefCapacity": MessageLookupByLibrary.simpleMessage("容量"),
     "ndefCapacityExceeded": MessageLookupByLibrary.simpleMessage(
@@ -254,22 +230,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "ndefContactEmail": MessageLookupByLibrary.simpleMessage("邮箱（可选）"),
     "ndefContactName": MessageLookupByLibrary.simpleMessage("姓名"),
     "ndefContactOrganization": MessageLookupByLibrary.simpleMessage("组织（可选）"),
-    "ndefCustom": MessageLookupByLibrary.simpleMessage("自定义记录"),
     "ndefDeviceInformation": MessageLookupByLibrary.simpleMessage("设备信息"),
-    "ndefDeviceModel": MessageLookupByLibrary.simpleMessage("型号"),
-    "ndefDeviceName": MessageLookupByLibrary.simpleMessage("设备名称（可选）"),
-    "ndefDeviceUniqueName": MessageLookupByLibrary.simpleMessage("唯一名称（可选）"),
-    "ndefDeviceVendor": MessageLookupByLibrary.simpleMessage("厂商"),
-    "ndefDeviceVersion": MessageLookupByLibrary.simpleMessage("版本（可选）"),
     "ndefDiscardDraftDescription": MessageLookupByLibrary.simpleMessage(
       "刷新并成功读取标签后，未保存的修改将被丢弃。",
     ),
     "ndefEditRecord": MessageLookupByLibrary.simpleMessage("编辑记录"),
     "ndefEncoding": MessageLookupByLibrary.simpleMessage("文本编码"),
-    "ndefExternal": MessageLookupByLibrary.simpleMessage("外部类型"),
-    "ndefExternalType": MessageLookupByLibrary.simpleMessage("外部类型名称"),
     "ndefHandover": MessageLookupByLibrary.simpleMessage("连接切换"),
-    "ndefHandoverType": MessageLookupByLibrary.simpleMessage("切换记录类型"),
     "ndefInvalidEmail": MessageLookupByLibrary.simpleMessage("请输入有效的邮箱地址。"),
     "ndefInvalidExternalType": MessageLookupByLibrary.simpleMessage(
       "请输入小写外部类型，例如 example.com:record。",
@@ -296,11 +263,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "ndefInvalidUri": MessageLookupByLibrary.simpleMessage(
       "请输入完整的链接，例如 https://example.com 或 mailto:name@example.com。",
     ),
-    "ndefInvalidUuid": MessageLookupByLibrary.simpleMessage("请输入标准格式的 UUID。"),
     "ndefLanguage": MessageLookupByLibrary.simpleMessage("语言代码"),
     "ndefMacAddress": MessageLookupByLibrary.simpleMessage("MAC 地址"),
     "ndefMime": MessageLookupByLibrary.simpleMessage("MIME"),
-    "ndefMimeType": MessageLookupByLibrary.simpleMessage("MIME 类型"),
     "ndefMoveDown": MessageLookupByLibrary.simpleMessage("下移"),
     "ndefMoveUp": MessageLookupByLibrary.simpleMessage("上移"),
     "ndefNoRecords": MessageLookupByLibrary.simpleMessage("暂无记录"),
@@ -331,16 +296,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "ndefSaved": MessageLookupByLibrary.simpleMessage("NFC 标签记录已保存"),
     "ndefSignature": MessageLookupByLibrary.simpleMessage("签名"),
     "ndefSmartPoster": MessageLookupByLibrary.simpleMessage("智能海报"),
-    "ndefSmartPosterAction": MessageLookupByLibrary.simpleMessage("建议操作"),
-    "ndefSmartPosterActionEdit": MessageLookupByLibrary.simpleMessage("编辑"),
-    "ndefSmartPosterActionOpen": MessageLookupByLibrary.simpleMessage("打开"),
-    "ndefSmartPosterActionSave": MessageLookupByLibrary.simpleMessage("保存"),
-    "ndefSmartPosterTitle": MessageLookupByLibrary.simpleMessage("标题（可选）"),
     "ndefSynced": MessageLookupByLibrary.simpleMessage("与上次读取或写入的内容一致"),
     "ndefTagContent": MessageLookupByLibrary.simpleMessage("NFC 标签内容"),
-    "ndefTagContentDescription": MessageLookupByLibrary.simpleMessage(
-      "设置其他设备通过 NFC 读取 CanoKey 时获得的内容。",
-    ),
     "ndefText": MessageLookupByLibrary.simpleMessage("文本"),
     "ndefTextValue": MessageLookupByLibrary.simpleMessage("文本内容"),
     "ndefTnfAbsoluteUri": MessageLookupByLibrary.simpleMessage("绝对 URI"),
@@ -376,9 +333,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "next": MessageLookupByLibrary.simpleMessage("下一步"),
     "nfcReadingTitle": MessageLookupByLibrary.simpleMessage("正在读取 CanoKey"),
     "nfcSound": MessageLookupByLibrary.simpleMessage("NFC 交互音效"),
-    "nfcSoundPrompt": MessageLookupByLibrary.simpleMessage(
-      "播放顺序：读卡开始、读卡结束、读卡失败",
-    ),
     "nfcWaitingMessage": MessageLookupByLibrary.simpleMessage(
       "请将 CanoKey 靠近手机背面的 NFC 感应区域。",
     ),
@@ -401,9 +355,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "oathAlgorithm": MessageLookupByLibrary.simpleMessage("算法"),
     "oathCode": MessageLookupByLibrary.simpleMessage("口令"),
     "oathCodeChanged": MessageLookupByLibrary.simpleMessage("口令已修改"),
-    "oathCopy": MessageLookupByLibrary.simpleMessage("复制"),
     "oathCounter": MessageLookupByLibrary.simpleMessage("计数器初始值"),
-    "oathCounterMustBeNumber": MessageLookupByLibrary.simpleMessage("请输入整数"),
     "oathDelete": m8,
     "oathDescription": MessageLookupByLibrary.simpleMessage(
       "管理账户的一次性验证码（TOTP / HOTP）。",
@@ -416,12 +368,10 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "oathInvalidKey": MessageLookupByLibrary.simpleMessage("密钥无效"),
     "oathIssuer": MessageLookupByLibrary.simpleMessage("服务商"),
-    "oathNewCode": MessageLookupByLibrary.simpleMessage("新口令"),
     "oathNewCodePrompt": MessageLookupByLibrary.simpleMessage(
       "输入新口令。留空并保存可取消口令保护。",
     ),
     "oathNoQr": MessageLookupByLibrary.simpleMessage("未检测到二维码"),
-    "oathPeriod": MessageLookupByLibrary.simpleMessage("更新间隔（秒）"),
     "oathRequireTouch": MessageLookupByLibrary.simpleMessage("需要触摸"),
     "oathRequired": MessageLookupByLibrary.simpleMessage("请填写此项"),
     "oathSearch": MessageLookupByLibrary.simpleMessage("搜索账户名称或邮箱"),
@@ -450,17 +400,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "openpgpChangeSignaturePinPolicy": MessageLookupByLibrary.simpleMessage(
       "修改签名 PIN 策略",
     ),
-    "openpgpChangeTouchCacheTime": MessageLookupByLibrary.simpleMessage(
-      "修改触摸确认有效时间",
-    ),
     "openpgpCurrentAdminPin": MessageLookupByLibrary.simpleMessage("当前管理员 PIN"),
-    "openpgpDescription": MessageLookupByLibrary.simpleMessage(
-      "查看 OpenPGP 卡片信息，管理 PIN 和触摸确认方式。",
-    ),
     "openpgpEncryption": MessageLookupByLibrary.simpleMessage("加密"),
     "openpgpKeyEmpty": MessageLookupByLibrary.simpleMessage("空"),
     "openpgpKeyImported": MessageLookupByLibrary.simpleMessage("已导入"),
-    "openpgpKeyNone": MessageLookupByLibrary.simpleMessage("未配置"),
     "openpgpKeys": MessageLookupByLibrary.simpleMessage("密钥信息"),
     "openpgpManufacturer": MessageLookupByLibrary.simpleMessage("制造商"),
     "openpgpNewAdminPin": MessageLookupByLibrary.simpleMessage("新管理员 PIN"),
@@ -469,10 +412,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "openpgpPubkeyUrl": MessageLookupByLibrary.simpleMessage("公钥地址"),
     "openpgpResetCode": MessageLookupByLibrary.simpleMessage("重置码"),
-    "openpgpRetries": m11,
-    "openpgpRetriesUnknown": MessageLookupByLibrary.simpleMessage("剩余次数：未知"),
     "openpgpSN": MessageLookupByLibrary.simpleMessage("序列号"),
-    "openpgpSetPinRetries": MessageLookupByLibrary.simpleMessage("设置 PIN 重试次数"),
     "openpgpSetPinRetriesPrompt": MessageLookupByLibrary.simpleMessage(
       "此操作会将用户 PIN 重置为 123456，管理员 PIN 重置为 12345678。",
     ),
@@ -495,7 +435,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "签名 PIN 策略",
     ),
     "openpgpTouchCacheOff": MessageLookupByLibrary.simpleMessage("0 秒（每次触摸）"),
-    "openpgpTouchCacheSeconds": m12,
+    "openpgpTouchCacheSeconds": m11,
     "openpgpTouchCached": MessageLookupByLibrary.simpleMessage("限时免触摸"),
     "openpgpTouchCachedLabel": MessageLookupByLibrary.simpleMessage("触摸：限时免确认"),
     "openpgpTouchNone": MessageLookupByLibrary.simpleMessage("无需触摸"),
@@ -514,9 +454,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "openpgpTouchRequired": MessageLookupByLibrary.simpleMessage("需要触摸"),
     "openpgpUIF": MessageLookupByLibrary.simpleMessage("触摸设置"),
     "openpgpUifCacheTime": MessageLookupByLibrary.simpleMessage("触摸确认有效时间"),
-    "openpgpUifCacheTimeChanged": MessageLookupByLibrary.simpleMessage(
-      "触摸确认有效时间已修改",
-    ),
     "openpgpUifChanged": MessageLookupByLibrary.simpleMessage("触摸设置修改成功"),
     "openpgpUifOff": MessageLookupByLibrary.simpleMessage("关闭"),
     "openpgpUifOn": MessageLookupByLibrary.simpleMessage("打开"),
@@ -556,25 +493,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "otpTitle": MessageLookupByLibrary.simpleMessage("一次性密码"),
     "otpTouch": MessageLookupByLibrary.simpleMessage("触摸获取"),
     "otpTouchPending": MessageLookupByLibrary.simpleMessage("等待触摸…"),
-    "otpValue": MessageLookupByLibrary.simpleMessage("验证码"),
     "passConfigured": MessageLookupByLibrary.simpleMessage("已配置"),
-    "passDescription": MessageLookupByLibrary.simpleMessage(
-      "设置短按或长按 CanoKey 时输出的密码。",
-    ),
-    "passInputPinPrompt": MessageLookupByLibrary.simpleMessage(
-      "请输入设置页面使用的管理 PIN，默认值为 123456。",
-    ),
     "passNotSupported": MessageLookupByLibrary.simpleMessage(
       "您的 CanoKey 不支持 Pass 功能。",
     ),
     "passSlotConfigPrompt": MessageLookupByLibrary.simpleMessage(
       "选择触摸 CanoKey 时执行的操作。如需输出 HOTP 验证码，请在 OTP 页面设置。",
     ),
-    "passSlotConfigTitle": MessageLookupByLibrary.simpleMessage("触摸输出设置"),
     "passSlotHmacSha1": MessageLookupByLibrary.simpleMessage("HMAC-SHA1"),
-    "passSlotHmacSha1Key": MessageLookupByLibrary.simpleMessage(
-      "20 字节 HMAC-SHA1 密钥（十六进制）",
-    ),
     "passSlotHotp": MessageLookupByLibrary.simpleMessage("HOTP"),
     "passSlotLong": MessageLookupByLibrary.simpleMessage("长按"),
     "passSlotOff": MessageLookupByLibrary.simpleMessage("关闭"),
@@ -596,14 +522,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "两次输入的 PIN 不一致",
     ),
     "pinIncorrect": MessageLookupByLibrary.simpleMessage("PIN 输入错误"),
-    "pinInvalidLength": MessageLookupByLibrary.simpleMessage("长度错误"),
     "pinLength": MessageLookupByLibrary.simpleMessage("输入的 PIN 长度错误"),
-    "pinRetries": m13,
+    "pinRetries": m12,
     "pinVerificationFailed": MessageLookupByLibrary.simpleMessage(
       "PIN 验证失败，请重新读取 CanoKey 后重试。",
-    ),
-    "pivActionsDescription": MessageLookupByLibrary.simpleMessage(
-      "选择此槽位要执行的操作。",
     ),
     "pivAdd": MessageLookupByLibrary.simpleMessage("新建"),
     "pivAdmin": MessageLookupByLibrary.simpleMessage("PIV 管理"),
@@ -613,7 +535,6 @@ class MessageLookup extends MessageLookupByLibrary {
       "与对方协商共享密钥。不能签名或生成 CSR。",
     ),
     "pivAlgorithm": MessageLookupByLibrary.simpleMessage("密钥算法"),
-    "pivAlgorithmColumn": MessageLookupByLibrary.simpleMessage("算法"),
     "pivAlgorithmIds": MessageLookupByLibrary.simpleMessage("算法 ID"),
     "pivAlgorithmIdsPrompt": MessageLookupByLibrary.simpleMessage(
       "允许 CanoKey 使用扩展算法。",
@@ -625,7 +546,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivAlgorithmIdsWarning": MessageLookupByLibrary.simpleMessage(
       "通常无需修改。只有软件或固件要求使用其他算法 ID 时才需要更改。填错后，已有密钥可能无法识别；恢复正确的 ID 后可重新识别。",
     ),
-    "pivAlgorithmValue": m14,
+    "pivAlgorithmValue": m13,
     "pivAllRetired": MessageLookupByLibrary.simpleMessage("查看全部历史槽位"),
     "pivAttestationUnavailable": MessageLookupByLibrary.simpleMessage(
       "无法生成证明证书。设备必须已配置 F9 证明密钥和证书。",
@@ -643,7 +564,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivCertificate": MessageLookupByLibrary.simpleMessage("证书"),
     "pivCertificateCopied": MessageLookupByLibrary.simpleMessage("证书已复制"),
     "pivCertificateCreated": MessageLookupByLibrary.simpleMessage("证书已创建"),
-    "pivCertificateCustom": MessageLookupByLibrary.simpleMessage("自定义设置"),
     "pivCertificateDoesNotMatchPrivateKey":
         MessageLookupByLibrary.simpleMessage("证书公钥与所选私钥不匹配。"),
     "pivCertificateExportOnly": MessageLookupByLibrary.simpleMessage(
@@ -651,9 +571,6 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "pivCertificateExtensions": MessageLookupByLibrary.simpleMessage("证书扩展"),
     "pivCertificateInfo": MessageLookupByLibrary.simpleMessage("证书信息"),
-    "pivCertificateInfoDescription": MessageLookupByLibrary.simpleMessage(
-      "当前槽位中的证书详细信息。",
-    ),
     "pivCertificateIssuer": MessageLookupByLibrary.simpleMessage("签发者"),
     "pivCertificateKey": MessageLookupByLibrary.simpleMessage("证书公钥"),
     "pivCertificateMatchesPrivateKey": MessageLookupByLibrary.simpleMessage(
@@ -671,7 +588,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivCertificatePresent": MessageLookupByLibrary.simpleMessage("已存有证书"),
     "pivCertificateSerial": MessageLookupByLibrary.simpleMessage("序列号"),
     "pivCertificateSize": MessageLookupByLibrary.simpleMessage("证书大小"),
-    "pivCertificateStatus": MessageLookupByLibrary.simpleMessage("证书状态"),
     "pivCertificateSubject": MessageLookupByLibrary.simpleMessage("证书主体"),
     "pivCertificateSubjectAndExtensions": MessageLookupByLibrary.simpleMessage(
       "证书信息与扩展",
@@ -682,13 +598,13 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "pivCertificateValidFrom": MessageLookupByLibrary.simpleMessage("生效时间"),
     "pivCertificateValidTo": MessageLookupByLibrary.simpleMessage("失效时间"),
-    "pivCertificateWritten": m15,
+    "pivCertificateWritten": m14,
     "pivChangeManagementKey": MessageLookupByLibrary.simpleMessage("修改管理密钥"),
     "pivChangeManagementKeyPrompt": MessageLookupByLibrary.simpleMessage(
       "新管理密钥的长度应当为 24 字节。请妥善保管管理密钥，否则您将无法管理 PIV 应用。",
     ),
     "pivChangePUK": MessageLookupByLibrary.simpleMessage("修改 PUK"),
-    "pivChangePUKPrompt": m16,
+    "pivChangePUKPrompt": m15,
     "pivChanged": MessageLookupByLibrary.simpleMessage("已变化"),
     "pivCheckAgain": MessageLookupByLibrary.simpleMessage("重新核对原卡"),
     "pivClearSlot": MessageLookupByLibrary.simpleMessage("清空槽位"),
@@ -698,7 +614,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivClearSlotPrompt": MessageLookupByLibrary.simpleMessage(
       "此操作会删除此槽位中的私钥和证书。请确认您仍有其他认证方式。",
     ),
-    "pivClearSlotTitle": m17,
+    "pivClearSlotTitle": m16,
     "pivCommonName": MessageLookupByLibrary.simpleMessage("通用名称（CN）"),
     "pivCompared": MessageLookupByLibrary.simpleMessage("与上次读卡对比"),
     "pivContinueManagementKeyChange": MessageLookupByLibrary.simpleMessage(
@@ -711,27 +627,15 @@ class MessageLookup extends MessageLookupByLibrary {
       "创建证书失败",
     ),
     "pivCreateReplace": MessageLookupByLibrary.simpleMessage("生成密钥并替换证书"),
-    "pivCreatingSelfSignedCertificate": MessageLookupByLibrary.simpleMessage(
-      "创建自签名证书",
-    ),
-    "pivCredentials": MessageLookupByLibrary.simpleMessage("PIN 与恢复"),
     "pivCsrCopied": MessageLookupByLibrary.simpleMessage("CSR 已复制"),
     "pivCsrGenerated": MessageLookupByLibrary.simpleMessage("CSR 已生成"),
-    "pivCsrGenerationPrompt": MessageLookupByLibrary.simpleMessage(
-      "生成证书签名请求（CSR），用于向证书颁发机构申请证书。新密钥将在 CanoKey 中生成。",
-    ),
     "pivCsrHint": MessageLookupByLibrary.simpleMessage("生成证书签名请求，提交给证书颁发机构。"),
     "pivCsrSubject": MessageLookupByLibrary.simpleMessage("证书请求信息"),
-    "pivDangerDescription": MessageLookupByLibrary.simpleMessage(
-      "移动或删除密钥前，请确认您有其他登录或解密方式。",
-    ),
     "pivDangerZone": MessageLookupByLibrary.simpleMessage("危险操作"),
     "pivDataRefreshIncomplete": MessageLookupByLibrary.simpleMessage(
       "状态未能完整刷新，当前显示上次读到的数据；可重新读卡更新。",
     ),
     "pivDecapsulateFile": MessageLookupByLibrary.simpleMessage("解封装密文文件"),
-    "pivDelete": MessageLookupByLibrary.simpleMessage("删除"),
-    "pivDeleteSlot": m18,
     "pivDeriveSecret": MessageLookupByLibrary.simpleMessage("用对方公钥协商密钥"),
     "pivDestinationSlot": MessageLookupByLibrary.simpleMessage("目标槽位"),
     "pivDiagnostics": MessageLookupByLibrary.simpleMessage("密钥操作"),
@@ -769,9 +673,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivExpired": MessageLookupByLibrary.simpleMessage("证书已过期"),
     "pivExport": MessageLookupByLibrary.simpleMessage("导出"),
     "pivExportCertificate": MessageLookupByLibrary.simpleMessage("导出证书"),
-    "pivExportDescription": MessageLookupByLibrary.simpleMessage(
-      "将证书或公钥保存到文件。",
-    ),
     "pivExportPublicKey": MessageLookupByLibrary.simpleMessage("导出公钥"),
     "pivExtendedAlgorithmCompatibilityWarning":
         MessageLookupByLibrary.simpleMessage("请先确认您要使用的软件支持此算法。"),
@@ -780,6 +681,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "设置证书的基本约束、密钥用途和扩展密钥用途。",
     ),
     "pivFile": MessageLookupByLibrary.simpleMessage("文件"),
+    "pivFileReadFailed": MessageLookupByLibrary.simpleMessage("无法读取文件，请重新选择。"),
     "pivFileSigningFailed": MessageLookupByLibrary.simpleMessage("文件签名失败"),
     "pivGeneralGroup": MessageLookupByLibrary.simpleMessage("RSA 与椭圆曲线"),
     "pivGeneralHint": MessageLookupByLibrary.simpleMessage(
@@ -790,18 +692,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivGenerateCsrFailed": MessageLookupByLibrary.simpleMessage("生成 CSR 失败"),
     "pivGenerateKey": MessageLookupByLibrary.simpleMessage("生成密钥"),
     "pivGenerateKeyFailed": MessageLookupByLibrary.simpleMessage("生成密钥失败"),
-    "pivGenerateX25519": MessageLookupByLibrary.simpleMessage("生成 X25519"),
-    "pivGenerateX25519Key": MessageLookupByLibrary.simpleMessage(
-      "生成 X25519 密钥",
-    ),
-    "pivGenerateX25519KeyFailed": MessageLookupByLibrary.simpleMessage(
-      "生成 X25519 密钥失败",
-    ),
-    "pivGeneratingCsr": MessageLookupByLibrary.simpleMessage("生成 CSR"),
-    "pivGeneratingKey": m19,
-    "pivGeneratingX25519Key": MessageLookupByLibrary.simpleMessage(
-      "生成 X25519 密钥",
-    ),
     "pivHideKey": MessageLookupByLibrary.simpleMessage("隐藏管理密钥"),
     "pivImport": MessageLookupByLibrary.simpleMessage("导入"),
     "pivImportFailed": MessageLookupByLibrary.simpleMessage("导入失败"),
@@ -814,11 +704,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivImportWillReplacePrivateKey": MessageLookupByLibrary.simpleMessage(
       "本次导入会替换此槽位中现有的私钥。",
     ),
-    "pivImportingPrivateKey": MessageLookupByLibrary.simpleMessage("导入私钥"),
     "pivInvalidAlgorithmId": MessageLookupByLibrary.simpleMessage("ID 已保留或重复"),
-    "pivInvalidCiphertextLength": m20,
-    "pivInvalidPeerLength": m21,
-    "pivInvalidSeedLength": m22,
+    "pivInvalidCiphertextLength": m17,
+    "pivInvalidPeerLength": m18,
+    "pivInvalidSeedLength": m19,
     "pivKeep": MessageLookupByLibrary.simpleMessage("保留"),
     "pivKeepOldCert": MessageLookupByLibrary.simpleMessage(
       "原证书会保留在槽位中，可能与新密钥不匹配。",
@@ -838,9 +727,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivKeyOnlyKeepsCertificate": MessageLookupByLibrary.simpleMessage(
       "只导入私钥会保留现有证书。如证书不再匹配，请替换或清空证书。",
     ),
-    "pivKeyOperationsDescription": MessageLookupByLibrary.simpleMessage(
-      "为消息或文件签名，或验证文件签名。",
-    ),
     "pivKeyOptions": MessageLookupByLibrary.simpleMessage("密钥选项"),
     "pivKeyPartial": MessageLookupByLibrary.simpleMessage(
       "密钥已生成，后续步骤未完成。请核对后使用已有密钥继续。",
@@ -852,33 +738,19 @@ class MessageLookup extends MessageLookupByLibrary {
       "算法 ID 信息不完整，仅显示标准算法。",
     ),
     "pivMacOsApply": MessageLookupByLibrary.simpleMessage("应用 macOS 登录推荐设置"),
-    "pivMacOsAuthenticationSlot": MessageLookupByLibrary.simpleMessage(
-      "9A · 身份验证",
-    ),
     "pivMacOsDescription": MessageLookupByLibrary.simpleMessage(
       "9A 槽位中的密钥和证书用于 macOS 登录时的身份验证。还需配置 9D 槽位，用于解锁登录钥匙串。",
-    ),
-    "pivMacOsGuide": MessageLookupByLibrary.simpleMessage(
-      "配置 9A 槽位用于登录时的身份验证，配置 9D 槽位用于解锁登录钥匙串。完成后，请重新插入 CanoKey，并按照 macOS 的提示，将智能卡与您的用户账户配对。",
-    ),
-    "pivMacOsGuideTitle": MessageLookupByLibrary.simpleMessage(
-      "使用 CanoKey 登录 macOS",
     ),
     "pivMacOsKeychainDescription": MessageLookupByLibrary.simpleMessage(
       "9D 槽位中的密钥和证书用于解锁 macOS 登录钥匙串。还需配置 9A 槽位，用于登录时的身份验证。",
     ),
-    "pivMacOsKeychainSlot": MessageLookupByLibrary.simpleMessage("9D · 解锁钥匙串"),
     "pivMacOsOtherSlot": MessageLookupByLibrary.simpleMessage(
       "使用 CanoKey 登录 macOS，需要配置 9A 和 9D 两个槽位。",
     ),
-    "pivMacOsSlotApplied": m23,
     "pivMacSetupConsent": MessageLookupByLibrary.simpleMessage(
       "我确认替换上面列出的密钥或证书。被替换的密钥无法恢复。",
     ),
     "pivMacSetupCreate": MessageLookupByLibrary.simpleMessage("生成密钥和证书"),
-    "pivMacSetupCredentials": MessageLookupByLibrary.simpleMessage(
-      "请输入 PIV PIN 和管理密钥。",
-    ),
     "pivMacSetupDone": MessageLookupByLibrary.simpleMessage(
       "CanoKey 配置完成。请重新插入 CanoKey，按照 macOS 提示与您的登录账户配对。",
     ),
@@ -905,8 +777,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivMacSetupStart": MessageLookupByLibrary.simpleMessage("开始配置"),
     "pivMacSetupTitle": MessageLookupByLibrary.simpleMessage("配置 macOS 登录"),
     "pivMacSetupWorking": MessageLookupByLibrary.simpleMessage("正在配置"),
-    "pivMainSlots": MessageLookupByLibrary.simpleMessage("主要槽位"),
-    "pivManage": MessageLookupByLibrary.simpleMessage("管理"),
     "pivManagementKey": MessageLookupByLibrary.simpleMessage("管理密钥"),
     "pivManagementKeyAuthentication": MessageLookupByLibrary.simpleMessage(
       "管理密钥验证方式",
@@ -935,9 +805,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivManagementKeyPreviousStillActive": MessageLookupByLibrary.simpleMessage(
       "原密钥仍然有效，本次更改尚未确认。已保留输入，请核对后再次保存，明确重试本次更改。",
     ),
-    "pivManagementKeyVerificationFailed": MessageLookupByLibrary.simpleMessage(
-      "管理密钥验证失败",
-    ),
     "pivManualManagementKey": MessageLookupByLibrary.simpleMessage("手动输入管理密钥"),
     "pivManualManagementKeyDescription": MessageLookupByLibrary.simpleMessage(
       "为本次操作输入 24 字节管理密钥。",
@@ -949,11 +816,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivMoveKeyFailed": MessageLookupByLibrary.simpleMessage(
       "移动失败，请选择没有密钥的目标槽位。",
     ),
-    "pivMoveKeyFrom": m24,
+    "pivMoveKeyFrom": m20,
     "pivMoveKeyPrompt": MessageLookupByLibrary.simpleMessage(
       "仅移动私钥；证书会保留在原来的槽中。",
     ),
-    "pivNameColumn": MessageLookupByLibrary.simpleMessage("名称"),
     "pivNewManagementKey": MessageLookupByLibrary.simpleMessage("新管理密钥"),
     "pivNewPUK": MessageLookupByLibrary.simpleMessage("新 PUK"),
     "pivNoCertificate": MessageLookupByLibrary.simpleMessage("无证书"),
@@ -975,7 +841,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivNothingWritten": MessageLookupByLibrary.simpleMessage(
       "未写入，请检查卡片和验证信息。",
     ),
-    "pivOccupiedSlots": m25,
+    "pivOccupiedSlots": m21,
     "pivOldManagementKey": MessageLookupByLibrary.simpleMessage("当前管理密钥"),
     "pivOldPUK": MessageLookupByLibrary.simpleMessage("当前 PUK"),
     "pivOpenSlot": MessageLookupByLibrary.simpleMessage("密钥与证书操作"),
@@ -987,19 +853,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivOrigin": MessageLookupByLibrary.simpleMessage("来源"),
     "pivOriginGenerated": MessageLookupByLibrary.simpleMessage("在 CanoKey 上生成"),
     "pivOriginImported": MessageLookupByLibrary.simpleMessage("从文件导入"),
-    "pivOverwrite": MessageLookupByLibrary.simpleMessage("覆盖"),
-    "pivOverwriteKey": MessageLookupByLibrary.simpleMessage("覆盖密钥"),
-    "pivOverwriteKeyPrompt": m26,
-    "pivPageDescription": MessageLookupByLibrary.simpleMessage(
-      "管理 CanoKey 中的 PIV 密钥、证书和 PIN。",
-    ),
     "pivPageTitle": MessageLookupByLibrary.simpleMessage("PIV"),
     "pivPinAndTouchPolicy": MessageLookupByLibrary.simpleMessage("PIN 和触摸策略"),
-    "pivPinDescription": MessageLookupByLibrary.simpleMessage("用于用户身份验证"),
     "pivPinManagement": MessageLookupByLibrary.simpleMessage("管理 PIN"),
     "pivPinPolicy": MessageLookupByLibrary.simpleMessage("PIN 策略"),
     "pivPinPolicyAlways": MessageLookupByLibrary.simpleMessage("每次验证"),
-    "pivPinPolicyChip": m27,
+    "pivPinPolicyChip": m22,
     "pivPinPolicyDefault": MessageLookupByLibrary.simpleMessage("默认"),
     "pivPinPolicyNever": MessageLookupByLibrary.simpleMessage("从不验证"),
     "pivPinPolicyOnce": MessageLookupByLibrary.simpleMessage("会话内验证一次"),
@@ -1018,11 +877,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "pivPrivateKey": MessageLookupByLibrary.simpleMessage("私钥"),
     "pivProvisioning": MessageLookupByLibrary.simpleMessage("配置"),
-    "pivProvisioningDescription": MessageLookupByLibrary.simpleMessage(
-      "为此槽位生成或导入密钥和证书。",
-    ),
     "pivPublicKey": MessageLookupByLibrary.simpleMessage("公钥"),
-    "pivPukDescription": MessageLookupByLibrary.simpleMessage("用于解锁 PIN"),
     "pivPukRetries": MessageLookupByLibrary.simpleMessage("PUK 重试次数"),
     "pivRandomManagementKey": MessageLookupByLibrary.simpleMessage("随机生成"),
     "pivRecovery": MessageLookupByLibrary.simpleMessage("PIN 已锁定，请使用 PUK 解锁。"),
@@ -1030,13 +885,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivReplaceBoth": MessageLookupByLibrary.simpleMessage("替换密钥和证书"),
     "pivReplaceCertificate": MessageLookupByLibrary.simpleMessage("替换证书"),
     "pivReplaceKey": MessageLookupByLibrary.simpleMessage("替换私钥"),
-    "pivRetired1": MessageLookupByLibrary.simpleMessage("历史密钥 1"),
-    "pivRetired2": MessageLookupByLibrary.simpleMessage("历史密钥 2"),
-    "pivRetiredSlot": m28,
+    "pivRetiredSlot": m23,
     "pivRetiredSlots": MessageLookupByLibrary.simpleMessage("历史密钥槽位"),
-    "pivRetries": m29,
     "pivRetriesRemaining": MessageLookupByLibrary.simpleMessage("剩余尝试次数"),
-    "pivRetriesUnknown": MessageLookupByLibrary.simpleMessage("剩余次数：未知"),
     "pivRetryReset": MessageLookupByLibrary.simpleMessage("重置 PIN、PUK 和重试次数"),
     "pivReuse": MessageLookupByLibrary.simpleMessage("使用已有密钥"),
     "pivReview": MessageLookupByLibrary.simpleMessage("确认"),
@@ -1077,12 +928,37 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivSha256Fingerprint": MessageLookupByLibrary.simpleMessage("SHA-256 指纹"),
     "pivShowKey": MessageLookupByLibrary.simpleMessage("显示管理密钥"),
     "pivSign": MessageLookupByLibrary.simpleMessage("签名"),
+    "pivSignAuthorization": MessageLookupByLibrary.simpleMessage(
+      "CanoKey 拒绝签名，请检查此槽位的 PIN 和触摸策略。",
+    ),
+    "pivSignConditions": MessageLookupByLibrary.simpleMessage(
+      "未满足签名条件。如果 CanoKey 闪烁，请触摸确认。",
+    ),
     "pivSignFile": MessageLookupByLibrary.simpleMessage("文件签名"),
     "pivSignFilePrompt": MessageLookupByLibrary.simpleMessage(
       "使用此密钥为文件签名。签名将单独保存，不会修改原文件。",
     ),
     "pivSignHint": MessageLookupByLibrary.simpleMessage("仅用于签名，请确认目标软件支持该算法。"),
+    "pivSignInvalidInput": MessageLookupByLibrary.simpleMessage(
+      "数据或密钥格式不符合当前签名算法的要求。",
+    ),
+    "pivSignInvalidResponse": MessageLookupByLibrary.simpleMessage(
+      "无法解析 CanoKey 返回的签名响应。",
+    ),
     "pivSignMessage": MessageLookupByLibrary.simpleMessage("消息签名"),
+    "pivSignNoKey": MessageLookupByLibrary.simpleMessage(
+      "CanoKey 在此槽位中未找到签名密钥。",
+    ),
+    "pivSignPinBlocked": MessageLookupByLibrary.simpleMessage(
+      "PIV PIN 已锁定。请在 PIV 管理中查看恢复选项。",
+    ),
+    "pivSignPinFormat": MessageLookupByLibrary.simpleMessage(
+      "请输入 6 至 8 个单字节字符作为 PIN。",
+    ),
+    "pivSignStatus": m24,
+    "pivSignUnsupported": MessageLookupByLibrary.simpleMessage(
+      "当前设备不支持所选签名操作。",
+    ),
     "pivSignature": MessageLookupByLibrary.simpleMessage(
       "签名（Digital Signature）",
     ),
@@ -1108,7 +984,6 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "pivSlotCertificateOnly": MessageLookupByLibrary.simpleMessage("仅证书"),
     "pivSlotCleared": MessageLookupByLibrary.simpleMessage("槽位已清空"),
-    "pivSlotColumn": MessageLookupByLibrary.simpleMessage("槽位"),
     "pivSlotKeyAndCertificate": MessageLookupByLibrary.simpleMessage("密钥与证书"),
     "pivSlotKeyManagementHint": MessageLookupByLibrary.simpleMessage(
       "用于解密或密钥协商。X25519 和 X448 仅支持密钥协商。",
@@ -1121,19 +996,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivSlotSignatureHint": MessageLookupByLibrary.simpleMessage(
       "用于数字签名，默认每次签名都需要验证 PIN。",
     ),
-    "pivSlots": MessageLookupByLibrary.simpleMessage("证书槽位"),
-    "pivSlotsDescription": MessageLookupByLibrary.simpleMessage(
-      "每个槽位用于存放一组密钥和证书。",
-    ),
-    "pivSlotsHint": MessageLookupByLibrary.simpleMessage("选择槽位查看或管理证书"),
-    "pivSlotsTitle": MessageLookupByLibrary.simpleMessage("证书槽位"),
     "pivStateChanged": MessageLookupByLibrary.simpleMessage(
       "卡片或槽位与预览不符，或无法核对。未执行写入。",
     ),
     "pivStatusBlocked": MessageLookupByLibrary.simpleMessage("已锁定"),
-    "pivStatusConfigured": MessageLookupByLibrary.simpleMessage("已配置"),
-    "pivStatusEmpty": MessageLookupByLibrary.simpleMessage("未配置"),
-    "pivStatusReady": MessageLookupByLibrary.simpleMessage("正常"),
     "pivStatusUnknown": MessageLookupByLibrary.simpleMessage("未知"),
     "pivStoreManagementKeyOnCard": MessageLookupByLibrary.simpleMessage(
       "将新管理密钥保存在卡内",
@@ -1149,10 +1015,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivTouchPolicyCached": MessageLookupByLibrary.simpleMessage(
       "触摸后 15 秒内免确认",
     ),
-    "pivTouchPolicyChip": m30,
+    "pivTouchPolicyChip": m25,
     "pivTouchPolicyDefault": MessageLookupByLibrary.simpleMessage("默认"),
     "pivTouchPolicyNever": MessageLookupByLibrary.simpleMessage("无需触摸"),
-    "pivTransfer": MessageLookupByLibrary.simpleMessage("导入/导出"),
     "pivUnblockPin": MessageLookupByLibrary.simpleMessage("解锁 PIN"),
     "pivUnblockPinPrompt": MessageLookupByLibrary.simpleMessage(
       "输入当前 PUK 并设置新的 PIN。",
@@ -1184,9 +1049,6 @@ class MessageLookup extends MessageLookupByLibrary {
       "选择原文件和对应的签名文件，使用此槽位的公钥验证签名。",
     ),
     "pivVerifyManagementKey": MessageLookupByLibrary.simpleMessage("验证管理密钥"),
-    "pivVerifyPinAndManagementKey": MessageLookupByLibrary.simpleMessage(
-      "输入 PIN 和管理密钥",
-    ),
     "pivViewCertificate": MessageLookupByLibrary.simpleMessage("查看证书"),
     "pivWillKeepKey": MessageLookupByLibrary.simpleMessage("私钥和使用策略保持不变。"),
     "pivWriteCertWarning": MessageLookupByLibrary.simpleMessage(
@@ -1204,15 +1066,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "pivX25519CertificateDisabled": MessageLookupByLibrary.simpleMessage(
       "X25519 和 X448 不支持 CSR 和证书。",
     ),
-    "pivX25519KeyGenerated": MessageLookupByLibrary.simpleMessage(
-      "X25519 密钥已生成",
-    ),
     "pivX25519OnlyIn9D": MessageLookupByLibrary.simpleMessage(
       "X25519 和 X448 密钥只支持导入密钥管理槽 9D。",
     ),
     "play": MessageLookupByLibrary.simpleMessage("播放"),
     "pollCanceled": MessageLookupByLibrary.simpleMessage("您没有选择任何 CanoKey"),
-    "pollCanoKey": MessageLookupByLibrary.simpleMessage("请点击右上角刷新按钮读取 CanoKey"),
     "privacyConsentAfterLink": MessageLookupByLibrary.simpleMessage(
       "》后继续使用。我们将严格按照政策收集、使用和保护您的个人信息。",
     ),
@@ -1239,7 +1097,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "readingAlertMessage": MessageLookupByLibrary.simpleMessage(
       "请保持 CanoKey 靠近手机，直到读取完成。",
     ),
-    "recoveryReset": MessageLookupByLibrary.simpleMessage("恢复与重置"),
     "refresh": MessageLookupByLibrary.simpleMessage("刷新"),
     "reset": MessageLookupByLibrary.simpleMessage("重置"),
     "revealSecret": MessageLookupByLibrary.simpleMessage("显示密钥"),
@@ -1250,9 +1107,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "select": MessageLookupByLibrary.simpleMessage("选择"),
     "settings": MessageLookupByLibrary.simpleMessage("设置"),
     "settingsAppearance": MessageLookupByLibrary.simpleMessage("外观"),
-    "settingsAppletStorageUsage": MessageLookupByLibrary.simpleMessage(
-      "各应用占用空间",
-    ),
     "settingsAppletSwitches": MessageLookupByLibrary.simpleMessage("应用开关"),
     "settingsAppletSwitchesDescription": MessageLookupByLibrary.simpleMessage(
       "选择要启用的应用及其可用的通信方式。",
@@ -1266,14 +1120,8 @@ class MessageLookup extends MessageLookupByLibrary {
       "确定要清除本机保存的所有 PIN 吗？",
     ),
     "settingsCoreCommit": MessageLookupByLibrary.simpleMessage("固件源码版本"),
-    "settingsDescription": MessageLookupByLibrary.simpleMessage(
-      "查看 CanoKey 信息，设置设备功能和应用偏好。",
-    ),
-    "settingsDeviceActions": MessageLookupByLibrary.simpleMessage("设备操作"),
     "settingsDeviceSettings": MessageLookupByLibrary.simpleMessage("设备设置"),
     "settingsFirmwareVersion": MessageLookupByLibrary.simpleMessage("固件版本"),
-    "settingsFixNFC": MessageLookupByLibrary.simpleMessage("修复 NFC"),
-    "settingsFixNFCSuccess": MessageLookupByLibrary.simpleMessage("修复 NFC 成功"),
     "settingsHotp": MessageLookupByLibrary.simpleMessage("触摸时输出 HOTP"),
     "settingsInfo": MessageLookupByLibrary.simpleMessage("CanoKey 信息"),
     "settingsInputPin": MessageLookupByLibrary.simpleMessage("管理 PIN 验证"),
@@ -1281,7 +1129,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "请输入管理 PIN，默认值为 123456。它与 WebAuthn、OpenPGP、PIV 等应用的 PIN 分别设置。",
     ),
     "settingsKeyboardLayout": MessageLookupByLibrary.simpleMessage("键盘布局"),
-    "settingsKeyboardLayoutCurrent": m31,
+    "settingsKeyboardLayoutCurrent": m26,
     "settingsKeyboardLayoutCustom": MessageLookupByLibrary.simpleMessage(
       "自定义布局",
     ),
@@ -1296,17 +1144,8 @@ class MessageLookup extends MessageLookupByLibrary {
       "输出验证码后按回车",
     ),
     "settingsLanguage": MessageLookupByLibrary.simpleMessage("语言"),
-    "settingsModel": MessageLookupByLibrary.simpleMessage("型号"),
-    "settingsNDEF": MessageLookupByLibrary.simpleMessage("NFC 标签模式"),
     "settingsNDEFReadonly": MessageLookupByLibrary.simpleMessage("NFC 标签只读"),
-    "settingsOpenPgpCcId": MessageLookupByLibrary.simpleMessage(
-      "OpenPGP (CCID)",
-    ),
-    "settingsOpenPgpNfc": MessageLookupByLibrary.simpleMessage("OpenPGP (NFC)"),
     "settingsOtherSettings": MessageLookupByLibrary.simpleMessage("应用偏好"),
-    "settingsPassApplet": MessageLookupByLibrary.simpleMessage("Pass"),
-    "settingsPivCcId": MessageLookupByLibrary.simpleMessage("PIV (CCID)"),
-    "settingsPivNfc": MessageLookupByLibrary.simpleMessage("PIV (NFC)"),
     "settingsRead": MessageLookupByLibrary.simpleMessage(
       "插入 CanoKey 后读取设备，查看固件版本和可用功能。",
     ),
@@ -1320,7 +1159,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "settingsResetAllPrompt": MessageLookupByLibrary.simpleMessage(
       "这会删除设备上的全部数据，无法恢复。确认后，每次指示灯闪烁时都要触摸 CanoKey，直到应用提示重置成功。",
     ),
-    "settingsResetApplet": m32,
+    "settingsResetApplet": m27,
     "settingsResetConditionNotSatisfying": MessageLookupByLibrary.simpleMessage(
       "当前 PIN 尚未锁定，无法重置。",
     ),
@@ -1355,15 +1194,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "settingsThemeDark": MessageLookupByLibrary.simpleMessage("深色"),
     "settingsThemeLight": MessageLookupByLibrary.simpleMessage("浅色"),
     "settingsThemeSystem": MessageLookupByLibrary.simpleMessage("跟随系统"),
-    "settingsWebAuthnApplet": MessageLookupByLibrary.simpleMessage("WebAuthn"),
     "settingsWebAuthnSm2Support": MessageLookupByLibrary.simpleMessage(
       "WebAuthn SM2",
     ),
     "settingsWebUSB": MessageLookupByLibrary.simpleMessage("插入时显示 WebUSB 提示"),
-    "slotDisable": m33,
-    "slotReplace": m34,
-    "slotTitle": m35,
-    "slotWarning": m36,
+    "slotDisable": m28,
+    "slotReplace": m29,
+    "slotTitle": m30,
+    "slotWarning": m31,
     "sm2AlgorithmId": MessageLookupByLibrary.simpleMessage("算法 ID"),
     "sm2ConfigWarning": MessageLookupByLibrary.simpleMessage(
       "请谨慎修改 SM2 配置，不正确的设置可能影响 WebAuthn 认证。",
@@ -1386,20 +1224,16 @@ class MessageLookup extends MessageLookupByLibrary {
     "useOriginalCard": MessageLookupByLibrary.simpleMessage(
       "检测到另一把 CanoKey，操作已中止。请换回原来的 CanoKey 后重试。",
     ),
-    "validationAtLeastCharacters": m37,
-    "validationAtMostCharacters": m38,
-    "validationExactLength": m39,
+    "validationAtLeastCharacters": m32,
+    "validationAtMostCharacters": m33,
+    "validationExactLength": m34,
     "validationHexString": MessageLookupByLibrary.simpleMessage("请输入十六进制字符串"),
     "validationNumber": MessageLookupByLibrary.simpleMessage("请输入整数。"),
-    "validationNumberMax": m40,
-    "validationNumberMin": m41,
+    "validationNumberMax": m35,
+    "validationNumberMin": m36,
     "viewUserId": MessageLookupByLibrary.simpleMessage("查看用户 ID"),
     "waitingToRead": MessageLookupByLibrary.simpleMessage("等待读取"),
     "warning": MessageLookupByLibrary.simpleMessage("警告"),
-    "webAuthnCredentials": MessageLookupByLibrary.simpleMessage("WebAuthn 凭据"),
-    "webAuthnDescription": MessageLookupByLibrary.simpleMessage(
-      "管理存储在 CanoKey 中的 WebAuthn 登录凭据。",
-    ),
     "webAuthnMissingCredentials": MessageLookupByLibrary.simpleMessage(
       "为什么看不到我的凭据？",
     ),
@@ -1417,7 +1251,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "webauthnAlwaysUv": MessageLookupByLibrary.simpleMessage("始终要求用户验证"),
     "webauthnAlwaysUvDescription": MessageLookupByLibrary.simpleMessage(
-      "启用后，每次 WebAuthn 登录都需要验证 PIN。启用后还会禁用 CanoKey 的传统 U2F 接口。",
+      "每次 WebAuthn 登录须验证 PIN，传统 U2F 将停用。",
     ),
     "webauthnAlwaysUvTogglePrompt": MessageLookupByLibrary.simpleMessage(
       "切换「始终要求用户验证」？此更改持久生效，并应用于 CanoKey 上的所有凭据。",
@@ -1425,19 +1259,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "webauthnAuthenticatorSettings": MessageLookupByLibrary.simpleMessage(
       "验证器设置",
     ),
-    "webauthnChangePinFailed": MessageLookupByLibrary.simpleMessage(
-      "无法修改 WebAuthn PIN，请重新读取 CanoKey 后重试。",
-    ),
     "webauthnClientPinNotSupported": MessageLookupByLibrary.simpleMessage(
       "此 CanoKey 不支持设置 WebAuthn PIN。",
     ),
     "webauthnConfigRefreshFailed": MessageLookupByLibrary.simpleMessage(
       "设置已保存，但无法刷新状态。请重新读取 CanoKey。",
     ),
-    "webauthnDangerZone": MessageLookupByLibrary.simpleMessage("危险操作"),
-    "webauthnDelete": m42,
     "webauthnForcePinChange": MessageLookupByLibrary.simpleMessage(
-      "应用后强制修改 PIN",
+      "下次验证时要求修改 PIN",
     ),
     "webauthnInputPinPrompt": MessageLookupByLibrary.simpleMessage(
       "请输入您的 WebAuthn PIN。",
@@ -1448,11 +1277,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "webauthnLongTouchEnablePrompt": MessageLookupByLibrary.simpleMessage(
       "启用重置长按确认？此操作无法撤销。",
     ),
+    "webauthnLongTouchTitle": MessageLookupByLibrary.simpleMessage("重置时要求长按"),
     "webauthnLongTouchWarning": MessageLookupByLibrary.simpleMessage(
-      "启用后，重置 WebAuthn 需要长按触摸 CanoKey 30 秒。此设置无法撤销，只有重置 WebAuthn 才能清除。",
+      "重置 WebAuthn 时须长按 CanoKey 30 秒。此设置一旦启用，只有重置 WebAuthn 才能清除。",
     ),
     "webauthnMinPinLength": MessageLookupByLibrary.simpleMessage("最小 PIN 长度"),
-    "webauthnMinPinLengthHint": m43,
+    "webauthnMinPinLengthHint": m37,
     "webauthnPinAuthBlocked": MessageLookupByLibrary.simpleMessage(
       "WebAuthn PIN 已暂时锁定。请重新插拔 CanoKey 后重试。",
     ),
@@ -1462,20 +1292,16 @@ class MessageLookup extends MessageLookupByLibrary {
     "webauthnPinEncodingError": MessageLookupByLibrary.simpleMessage(
       "PIN 最多为 63 个 UTF-8 字节，且不能包含空字符。",
     ),
-    "webauthnPinPolicy": MessageLookupByLibrary.simpleMessage("PIN 策略"),
     "webauthnPinPolicyViolation": MessageLookupByLibrary.simpleMessage(
       "CanoKey 拒绝了此更改：最小 PIN 长度只能调大、不能调小。",
     ),
     "webauthnPinRequired": MessageLookupByLibrary.simpleMessage(
       "请先刷新页面并输入 WebAuthn PIN，再重试此操作。",
     ),
-    "webauthnSetPinFailed": MessageLookupByLibrary.simpleMessage(
-      "无法设置 WebAuthn PIN，请重新读取 CanoKey 后重试。",
-    ),
-    "webauthnSetPinPrompt": m44,
+    "webauthnSavePinPolicy": MessageLookupByLibrary.simpleMessage("保存 PIN 策略"),
+    "webauthnSetPinPrompt": m38,
     "webauthnSetPinTitle": MessageLookupByLibrary.simpleMessage(
       "设置 WebAuthn PIN",
     ),
-    "webauthnUserVerification": MessageLookupByLibrary.simpleMessage("用户验证"),
   };
 }

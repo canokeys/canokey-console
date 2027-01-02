@@ -3,23 +3,29 @@ import 'dart:typed_data';
 import 'package:canokey_console/controller/applets/piv/piv_controller.dart';
 import 'package:canokey_console/generated/l10n.dart';
 import 'package:canokey_console/helper/theme/app_theme.dart';
+import 'package:canokey_console/helper/theme/console_style.dart';
+import 'package:canokey_console/helper/utils/piv_card.dart';
 import 'package:canokey_console/helper/utils/piv_csr.dart';
 import 'package:canokey_console/helper/utils/smartcard.dart';
 import 'package:canokey_console/helper/widgets/poll_canokey_screen.dart';
 import 'package:canokey_console/models/canokey.dart';
 import 'package:canokey_console/models/piv.dart';
 import 'package:canokey_console/models/piv_macos_setup.dart';
+import 'package:canokey_console/models/piv_signing_result.dart';
 import 'package:canokey_console/models/piv_slot_review.dart';
 import 'package:canokey_console/src/rust/frb_generated.dart';
 import 'package:canokey_console/views/applets/piv.dart';
 import 'package:canokey_console/views/applets/piv/widgets/piv_pin_management_card.dart';
 import 'package:canokey_console/views/applets/piv/widgets/piv_slot_list_item.dart';
 import 'package:canokey_console/views/applets/piv/widgets/piv_surface.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:loader_overlay/loader_overlay.dart';
+import 'package:share_plus/share_plus.dart' show XFile;
 
 import '../../../support/piv_certificate_api.dart';
 
@@ -33,6 +39,51 @@ void main() {
     SmartCard.connectionType = ConnectionType.none;
     Get.reset();
   });
+
+  for (final unblock in [false, true]) {
+    testWidgets(
+      'PIV ${unblock ? "unblock" : "change"} requires the current credential and matching new PINs',
+      (tester) async {
+        final controller = _TestPivController()
+          ..polled = true
+          ..legacyPinRetriesRemaining = unblock ? 0 : 3;
+        _setFirmware(controller, '1.6.2');
+        Get.put<PivController>(controller);
+        await tester.pumpWidget(_app(theme: AppTheme.lightTheme));
+        await tester.pumpAndSettle();
+        final s = S.current;
+        final action = find.text(unblock ? s.pivUnblockPin : s.changePin);
+        await tester.ensureVisible(action);
+        await tester.pumpAndSettle();
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+
+        final current = _inputField(unblock ? s.pivOldPUK : s.oldPin);
+        final replacement = _inputField(s.newPin);
+        final confirmation = _inputField(s.confirmNewPin);
+        final save = find.widgetWithText(FilledButton, s.save);
+        await tester.enterText(replacement, '654321');
+        await tester.enterText(confirmation, '654321');
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+        expect(find.text(s.oathRequired), findsOneWidget);
+        expect(controller.pinRequests, isEmpty);
+
+        final credential = unblock ? '12345678' : '123456';
+        await tester.enterText(current, credential);
+        await tester.enterText(confirmation, '654320');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(find.text(s.pinConfirmationMismatch), findsOneWidget);
+        expect(controller.pinRequests, isEmpty);
+
+        await tester.enterText(confirmation, '654321');
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+        expect(controller.pinRequests, [(unblock, credential, '654321')]);
+      },
+    );
+  }
 
   testWidgets('manual rotation removing protection still requests PIN', (
     tester,
@@ -501,7 +552,7 @@ void main() {
         S.current.changePin,
         S.current.pivChangeManagementKey,
       ]) {
-        final button = find.widgetWithText(PivButton, label);
+        final button = find.widgetWithText(TextButton, label);
         await tester.ensureVisible(button);
         await tester.pumpAndSettle();
         expect(button.hitTestable(), findsOneWidget);
@@ -513,6 +564,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(S.current.pivMacSetupIntro), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('blocked PUK aligns with the change PIN label on resize', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final controller = _TestPivController()
+      ..polled = true
+      ..legacyPinRetriesRemaining = 3
+      ..pukInfo = _slot(0x81, AlgorithmType.pin);
+    Get.put<PivController>(controller);
+    await tester.pumpWidget(_app(theme: AppTheme.lightTheme));
+    for (final width in [390.0, 1920.0]) {
+      tester.view.physicalSize = Size(width, 1000);
+      await tester.pumpAndSettle();
+      final action = find.text(S.current.changePin);
+      final status = find.text(S.current.pivStatusBlocked);
+      expect(
+        tester.getTopLeft(status).dx,
+        closeTo(tester.getTopLeft(action).dx, 0.5),
+      );
+      expect(find.text(S.current.pivChangePUK), findsNothing);
+    }
+  });
 
   testWidgets('PIV surfaces fit desktop and mobile with the app theme', (
     tester,
@@ -949,6 +1025,126 @@ void main() {
     expect(find.text('Sign / Verify'), findsNothing);
   });
 
+  for (final file in [false, true]) {
+    testWidgets(
+      '${file ? "file" : "message"} signing keeps the device PIN error in the form',
+      (tester) async {
+        final client = _PinFailureClient();
+        await _openSigningDialog(
+          tester,
+          _TestPivController(client: client),
+          file: file,
+        );
+        final s = S.current;
+        if (file) {
+          final picker = FilePickerPlatform.instance;
+          addTearDown(() => FilePickerPlatform.instance = picker);
+          FilePickerPlatform.instance = _SigningFilePicker();
+          await _tapDialog(tester, s.select);
+          expect(find.text('example.txt'), findsOneWidget);
+        }
+        await tester.enterText(_inputField('PIN'), '123456');
+        await _tapDialog(tester, s.pivSign);
+        expect(
+          find.descendant(
+            of: _inputField('PIN'),
+            matching: find.text(s.pinRetries(2)),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text(file ? s.pivFileSigningFailed : s.pivMessageSigningFailed),
+          findsNothing,
+        );
+        expect(client.verifications, 1);
+        await tester.enterText(_inputField('PIN'), '654321');
+        await tester.pumpAndSettle();
+        expect(find.text(s.pinRetries(2)), findsNothing);
+        expect(client.verifications, 1);
+        await _tapDialog(tester, s.cancel);
+      },
+    );
+  }
+
+  testWidgets('failed file replacement cannot sign the previous file', (
+    tester,
+  ) async {
+    final picker = FilePickerPlatform.instance;
+    addTearDown(() => FilePickerPlatform.instance = picker);
+    final selection = _SigningFilePicker();
+    FilePickerPlatform.instance = selection;
+    final client = _PinFailureClient();
+    await _openSigningDialog(
+      tester,
+      _TestPivController(client: client),
+      file: true,
+    );
+    final s = S.current;
+    await _tapDialog(tester, s.select);
+    expect(find.text('example.txt'), findsOneWidget);
+    selection.failRead = true;
+    await _tapDialog(tester, s.select);
+    expect(find.text(s.pivFileReadFailed), findsOneWidget);
+    expect(find.text(s.pivNoFileSelected), findsOneWidget);
+    await tester.enterText(_inputField('PIN'), '123456');
+    await _tapDialog(tester, s.pivSign);
+    expect(client.verifications, 0);
+    await tester.pump(const Duration(seconds: 3));
+    await _tapDialog(tester, s.cancel);
+  });
+
+  testWidgets(
+    'message signature copies the full hex result without signing again',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 720);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final controller = _SignedMessageController();
+      await _openSigningDialog(tester, controller);
+      final s = S.current;
+      final copy = _inDialog(find.byTooltip(s.copy));
+      expect(copy, findsNothing);
+      await tester.enterText(_inputField('PIN'), '123456');
+      await _tapDialog(tester, s.pivSign);
+      final signature = _inDialog(find.byType(SelectableText));
+      final result = tester.widget<SelectableText>(signature);
+      final expected = '0001abff' * 128;
+      expect(result.data, expected);
+      expect(result.style?.fontFamily, ConsoleStyle.mono);
+      final before = tester.getTopLeft(signature).dy;
+      await tester.dragFrom(
+        tester.getTopLeft(signature) + const Offset(20, 90),
+        const Offset(0, -60),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(signature).dy, lessThan(before));
+
+      String? copied;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await tester.tap(copy);
+      await tester.pumpAndSettle();
+      expect(copied, expected);
+      expect(find.text(s.copied), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.enterText(_inputField(s.pivMessage), 'different message');
+      await tester.pumpAndSettle();
+      expect(copy, findsNothing);
+      expect(signature, findsNothing);
+      expect(controller.signCount, 1);
+      await _tapDialog(tester, s.cancel);
+    },
+  );
+
   testWidgets('message signing dialog suspends page NFC refresh', (
     tester,
   ) async {
@@ -970,19 +1166,11 @@ void main() {
     expect(find.text('Sign Message'), findsOneWidget);
     expect(SmartCard.nfcState, NfcState.input);
 
-    final pinDecorator = find.byWidgetPredicate(
-      (widget) =>
-          widget is InputDecorator && widget.decoration.labelText == 'PIN',
-    );
     final pinField = tester.widget<EditableText>(
-      find.descendant(of: pinDecorator, matching: find.byType(EditableText)),
-    );
-    expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is InputDecorator && widget.decoration.labelText == 'PIN',
+      find.descendant(
+        of: _inputField('PIN'),
+        matching: find.byType(EditableText),
       ),
-      findsOneWidget,
     );
     expect(pinField.autofocus, isFalse);
 
@@ -1476,6 +1664,45 @@ void main() {
   );
 }
 
+Finder _inDialog(Finder finder) =>
+    find.descendant(of: find.byType(Dialog), matching: finder);
+
+Future<void> _tapDialog(WidgetTester tester, String label) async {
+  final target = _inDialog(find.text(label));
+  await tester.ensureVisible(target);
+  await tester.tap(target);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openSigningDialog(
+  WidgetTester tester,
+  _TestPivController controller, {
+  bool file = false,
+}) async {
+  controller
+    ..polled = true
+    ..slots[0x9C] = SlotInfo(
+      0x9C,
+      AlgorithmType.eccp256,
+      PinPolicy.always,
+      TouchPolicy.never,
+      Origin.generated,
+      const [1],
+      false,
+      0,
+      0,
+    );
+  Get.put<PivController>(controller);
+  await tester.pumpWidget(_app(theme: AppTheme.lightTheme));
+  await tester.pumpAndSettle();
+  tester.widget<PivSlotListItem>(_slotItem('9C')).onTap();
+  await tester.pumpAndSettle();
+  await _tapDialog(
+    tester,
+    file ? S.current.pivSignFile : S.current.pivSignMessage,
+  );
+}
+
 Finder _inputField(String label) => find.ancestor(
   of: find.byWidgetPredicate(
     (widget) => widget is TextField && widget.decoration?.labelText == label,
@@ -1507,7 +1734,97 @@ SlotInfo _slot(int number, AlgorithmType algorithm) => SlotInfo(
   0,
 );
 
+class _SignedMessageController extends _TestPivController {
+  int signCount = 0;
+
+  @override
+  Future<PivSigningResult> signData(
+    String slot,
+    SlotInfo slotInfo,
+    String pin,
+    Uint8List data,
+  ) async {
+    signCount++;
+    return PivSigned(
+      Uint8List.fromList([
+        for (var i = 0; i < 128; i++) ...[0, 1, 0xab, 0xff],
+      ]),
+    );
+  }
+}
+
+class _PinFailureClient extends PivCardClient {
+  int verifications = 0;
+
+  @override
+  Future<void> prepare() async {}
+
+  @override
+  Future<bool> verifyPin(String pin) async {
+    verifications++;
+    lastStatusWord = '63C2';
+    return false;
+  }
+}
+
+class _SigningFilePicker extends FilePickerPlatform {
+  bool failRead = false;
+
+  @override
+  Future<List<PlatformFile>> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    int compressionQuality = 0,
+    AndroidOptions androidOptions = const AndroidOptions(),
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async => [_SigningFile(failRead)];
+}
+
+final class _SigningFile extends PlatformFile {
+  _SigningFile(this.failRead);
+  final bool failRead;
+
+  @override
+  Uri get uri => Uri.parse('memory:example.txt');
+  @override
+  int lengthSync() => 3;
+  @override
+  Future<int> length() => xFile.length();
+  @override
+  Future<Uint8List> readAsBytes() async {
+    if (failRead) throw StateError('File unavailable');
+    return xFile.readAsBytes();
+  }
+
+  @override
+  Stream<Uint8List> readAsByteStream() => xFile.openRead();
+  @override
+  String get name => 'example.txt';
+  @override
+  XFile get xFile => XFile.fromData(Uint8List.fromList([1, 2, 3]));
+}
+
 class _TestPivController extends PivController {
+  _TestPivController({super.client});
+
+  final pinRequests = <(bool, String, String)>[];
+
+  @override
+  Future<void> changePin(String oldPin, String newPin) async {
+    pinRequests.add((false, oldPin, newPin));
+  }
+
+  @override
+  Future<void> unblockPin(String puk, String newPin) async {
+    pinRequests.add((true, puk, newPin));
+  }
+
   @override
   Future<PivMacOsSetupPlan?> inspectMacOsSetup() async => null;
 

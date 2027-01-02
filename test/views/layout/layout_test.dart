@@ -221,7 +221,7 @@ void main() {
   });
 
   testWidgets(
-    'iOS can pull to refresh when content is shorter than the screen',
+    'iPhone centers Read device and supports pull to refresh on short pages',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 844);
@@ -234,6 +234,7 @@ void main() {
       });
 
       var refreshCount = 0;
+      Future<void> read() async => refreshCount++;
       await tester.pumpWidget(
         GetMaterialApp(
           locale: const Locale('en'),
@@ -246,10 +247,11 @@ void main() {
           supportedLocales: S.delegate.supportedLocales,
           home: Layout(
             title: 'NFC Tag',
-            onRefresh: () async {
-              refreshCount++;
-            },
-            child: const PollCanoKeyScreen(key: Key('refresh-content')),
+            onRefresh: read,
+            child: PollCanoKeyScreen(
+              key: const Key('refresh-content'),
+              onRead: read,
+            ),
           ),
         ),
       );
@@ -267,6 +269,13 @@ void main() {
       expect(tester.getSize(scrollView).height, greaterThan(700));
       expect(content, findsOneWidget);
       final scrollCenter = tester.getCenter(scrollView);
+      final button = find.widgetWithText(FilledButton, S.current.readDevice);
+      expect(tester.getCenter(button).dx, closeTo(scrollCenter.dx, 0.5));
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+      expect(refreshCount, 0);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(refreshCount, 1);
       final target = find.text(
         'Pull down or tap Read device, then hold your iPhone near your CanoKey, '
         'or insert it into the USB port',
@@ -285,7 +294,7 @@ void main() {
       await gesture.up();
       await tester.pumpAndSettle();
 
-      expect(refreshCount, 1);
+      expect(refreshCount, 2);
       await tester.pumpWidget(const SizedBox.shrink());
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
